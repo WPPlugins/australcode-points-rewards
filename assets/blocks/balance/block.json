@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/balance",
+	"title": "Points balance",
+	"category": "woocommerce",
+	"icon": "star-filled",
+	"description": "Shows the logged-in customer's points balance.",
+	"keywords": [ "points", "rewards", "loyalty", "balance" ],
+	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"label": {
+			"type": "string",
+			"default": "yes"
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}

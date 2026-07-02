@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/earn-message",
+	"title": "Earn points message",
+	"category": "woocommerce",
+	"icon": "money-alt",
+	"description": "Shows how many points a product earns. Place it on a product template or page.",
+	"keywords": [ "points", "rewards", "loyalty", "earn" ],
+	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"product_id": {
+			"type": "number",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}

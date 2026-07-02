@@ -1,0 +1,15 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/redeem",
+	"title": "Redeem points",
+	"category": "woocommerce",
+	"icon": "tickets-alt",
+	"description": "Shows the “use your points” form for the customer's current cart.",
+	"keywords": [ "points", "rewards", "loyalty", "redeem", "discount" ],
+	"textdomain": "australcode-points-rewards",
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}

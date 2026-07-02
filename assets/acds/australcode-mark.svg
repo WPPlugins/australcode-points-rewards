@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-label="Australcode">
+  <!-- mark v2 (8.109 / AC-0): bloque de terminal + prompt (chevron + cursor). currentColor only. -->
+  <rect x="2.1" y="2.1" width="19.8" height="19.8" rx="4.6" stroke="currentColor" stroke-width="2.2"/>
+  <path d="M7.2 8.6 L10.8 12 L7.2 15.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="12.6" y="14.1" width="4.8" height="2.4" rx="0.7" fill="currentColor"/>
+</svg>

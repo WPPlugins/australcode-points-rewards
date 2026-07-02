@@ -1,0 +1,343 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Australcode\Rewards\Domain\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Immutable settings value object.
+ *
+ * readonly properties (PHP 8.1). Persisted as JSON-ish array in wp_options
+ * (key acrwd_settings, autoload=no). The constructor is fail-fast; fromArray()
+ * is tolerant (sanitizes DB data). Pro-only earning settings (signup/login/
+ * first-order/review bonuses) are forced to 0 in Free by the FeatureMap overlay
+ * in OptionsSettingsRepository.
+ */
+final class Settings {
+
+	/**
+	 * @param array<string,float>  $role_earning_multipliers Map of role slug => earning multiplier (FREE).
+	 * @param array<int,string>    $earning_trigger_statuses Order statuses that award purchase points.
+	 */
+	public function __construct(
+		public readonly bool $earning_enabled = true,
+		public readonly bool $redemption_enabled = true,
+		public readonly float $points_per_currency_unit = 1.0,
+		public readonly int $redemption_rate = 100,
+		public readonly string $points_label_singular = 'point',
+		public readonly string $points_label_plural = 'points',
+		public readonly bool $dark_mode_default = false,
+		public readonly string $accent_color = '#0e7a5f',
+		public readonly array $earning_trigger_statuses = array( 'completed' ),
+		public readonly bool $earning_include_tax = false,
+		public readonly int $min_points_to_redeem = 0,
+		public readonly int $max_redemption_percent = 100,
+		public readonly int $signup_points = 0,
+		public readonly int $daily_login_points = 0,
+		public readonly int $daily_login_streak_bonus = 0,
+		public readonly int $first_order_points = 0,
+		public readonly int $review_points = 0,
+		public readonly int $points_expiration_months = 0,
+		public readonly int $birthday_points = 0,
+		public readonly int $referrer_points = 0,
+		public readonly int $referee_points = 0,
+		public readonly bool $show_floating_widget = false,
+		public readonly bool $review_require_verified = false,
+		public readonly array $role_earning_multipliers = array(),
+		public readonly bool $delete_data_on_uninstall = false,
+		public readonly bool $show_product_message = true,
+		public readonly bool $show_cart_notice = true,
+		public readonly bool $show_account_tab = true,
+		public readonly bool $show_order_email = true,
+		public readonly string $floating_widget_position = 'bottom-right',
+		public readonly bool $show_points_value = true,
+		public readonly string $msg_product = '',
+		public readonly string $msg_cart = '',
+		public readonly string $msg_redeem = '',
+		public readonly string $msg_email = '',
+		public readonly string $product_message_position = 'summary',
+		public readonly string $earning_rounding = 'floor',
+		public readonly bool $earning_exclude_sale = false,
+		public readonly string $earning_base = 'after_discounts',
+		public readonly bool $earning_exclude_redeemed = true,
+		public readonly bool $earning_link_guest_orders = false,
+		public readonly int $profile_points = 0,
+		public readonly int $orders_milestone_count = 0,
+		public readonly int $orders_milestone_points = 0,
+		public readonly float $cart_threshold_amount = 0.0,
+		public readonly int $cart_threshold_points = 0,
+		public readonly float $lifetime_spend_amount = 0.0,
+		public readonly int $lifetime_spend_points = 0,
+		public readonly int $expiry_reminder_days = 0,
+		public readonly bool $notify_points_updated = false,
+	) {
+		if ( $points_per_currency_unit < 0 ) {
+			throw new \InvalidArgumentException( 'points_per_currency_unit must be >= 0.' );
+		}
+		if ( $redemption_rate < 1 ) {
+			throw new \InvalidArgumentException( 'redemption_rate must be >= 1.' );
+		}
+		if ( 1 !== preg_match( '/^#[0-9a-fA-F]{6}$/', $accent_color ) ) {
+			throw new \InvalidArgumentException( 'accent_color must be a 6-digit hex color.' );
+		}
+		if ( array() === $earning_trigger_statuses ) {
+			throw new \InvalidArgumentException( 'earning_trigger_statuses must list at least one status.' );
+		}
+		foreach ( $earning_trigger_statuses as $status ) {
+			if ( ! in_array( $status, array( 'processing', 'completed' ), true ) ) {
+				throw new \InvalidArgumentException( 'earning_trigger_statuses may only contain "processing" or "completed".' );
+			}
+		}
+		if ( ! in_array( $earning_rounding, array( 'floor', 'round', 'ceil' ), true ) ) {
+			throw new \InvalidArgumentException( 'earning_rounding must be "floor", "round" or "ceil".' );
+		}
+		if ( ! in_array( $earning_base, array( 'after_discounts', 'before_discounts' ), true ) ) {
+			throw new \InvalidArgumentException( 'earning_base must be "after_discounts" or "before_discounts".' );
+		}
+		if ( $min_points_to_redeem < 0 ) {
+			throw new \InvalidArgumentException( 'min_points_to_redeem must be >= 0.' );
+		}
+		if ( $max_redemption_percent < 1 || $max_redemption_percent > 100 ) {
+			throw new \InvalidArgumentException( 'max_redemption_percent must be between 1 and 100.' );
+		}
+		if ( $signup_points < 0 || $daily_login_points < 0 || $daily_login_streak_bonus < 0 ) {
+			throw new \InvalidArgumentException( 'earning bonus points must be >= 0.' );
+		}
+		if ( $first_order_points < 0 || $review_points < 0 ) {
+			throw new \InvalidArgumentException( 'earning bonus points must be >= 0.' );
+		}
+		if ( $points_expiration_months < 0 ) {
+			throw new \InvalidArgumentException( 'points_expiration_months must be >= 0.' );
+		}
+		if ( $birthday_points < 0 ) {
+			throw new \InvalidArgumentException( 'birthday_points must be >= 0.' );
+		}
+		if ( $referrer_points < 0 || $referee_points < 0 ) {
+			throw new \InvalidArgumentException( 'referral points must be >= 0.' );
+		}
+		if ( ! in_array( $floating_widget_position, array( 'bottom-right', 'bottom-left' ), true ) ) {
+			throw new \InvalidArgumentException( 'floating_widget_position must be "bottom-right" or "bottom-left".' );
+		}
+		if ( ! in_array( $product_message_position, array( 'summary', 'before_cart', 'after_cart', 'after_meta' ), true ) ) {
+			throw new \InvalidArgumentException( 'product_message_position is invalid.' );
+		}
+		foreach ( $role_earning_multipliers as $multiplier ) {
+			if ( $multiplier < 0 ) {
+				throw new \InvalidArgumentException( 'role earning multipliers must be >= 0.' );
+			}
+		}
+		if ( $profile_points < 0 || $orders_milestone_points < 0 || $cart_threshold_points < 0 || $lifetime_spend_points < 0 ) {
+			throw new \InvalidArgumentException( 'milestone bonus points must be >= 0.' );
+		}
+		if ( $orders_milestone_count < 0 ) {
+			throw new \InvalidArgumentException( 'orders_milestone_count must be >= 0.' );
+		}
+		if ( $cart_threshold_amount < 0 || $lifetime_spend_amount < 0 ) {
+			throw new \InvalidArgumentException( 'milestone thresholds must be >= 0.' );
+		}
+		if ( $expiry_reminder_days < 0 ) {
+			throw new \InvalidArgumentException( 'expiry_reminder_days must be >= 0.' );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $data
+	 */
+	public static function from_array( array $data ): self {
+		return new self(
+			earning_enabled: (bool) ( $data['earning_enabled'] ?? true ),
+			redemption_enabled: (bool) ( $data['redemption_enabled'] ?? true ),
+			points_per_currency_unit: max( 0.0, (float) ( $data['points_per_currency_unit'] ?? 1.0 ) ),
+			redemption_rate: max( 1, (int) ( $data['redemption_rate'] ?? 100 ) ),
+			points_label_singular: (string) ( $data['points_label_singular'] ?? 'point' ),
+			points_label_plural: (string) ( $data['points_label_plural'] ?? 'points' ),
+			dark_mode_default: (bool) ( $data['dark_mode_default'] ?? false ),
+			accent_color: self::sanitize_hex( (string) ( $data['accent_color'] ?? '#0e7a5f' ) ),
+			earning_trigger_statuses: self::sanitize_trigger_statuses(
+				$data['earning_trigger_statuses'] ?? ( isset( $data['earning_trigger_status'] ) ? array( $data['earning_trigger_status'] ) : null )
+			),
+			earning_include_tax: (bool) ( $data['earning_include_tax'] ?? false ),
+			min_points_to_redeem: max( 0, (int) ( $data['min_points_to_redeem'] ?? 0 ) ),
+			max_redemption_percent: min( 100, max( 1, (int) ( $data['max_redemption_percent'] ?? 100 ) ) ),
+			signup_points: max( 0, (int) ( $data['signup_points'] ?? 0 ) ),
+			daily_login_points: max( 0, (int) ( $data['daily_login_points'] ?? 0 ) ),
+			daily_login_streak_bonus: max( 0, (int) ( $data['daily_login_streak_bonus'] ?? 0 ) ),
+			first_order_points: max( 0, (int) ( $data['first_order_points'] ?? 0 ) ),
+			review_points: max( 0, (int) ( $data['review_points'] ?? 0 ) ),
+			points_expiration_months: max( 0, (int) ( $data['points_expiration_months'] ?? 0 ) ),
+			birthday_points: max( 0, (int) ( $data['birthday_points'] ?? 0 ) ),
+			referrer_points: max( 0, (int) ( $data['referrer_points'] ?? 0 ) ),
+			referee_points: max( 0, (int) ( $data['referee_points'] ?? 0 ) ),
+			show_floating_widget: (bool) ( $data['show_floating_widget'] ?? false ),
+			review_require_verified: (bool) ( $data['review_require_verified'] ?? false ),
+			role_earning_multipliers: self::sanitize_role_map( $data['role_earning_multipliers'] ?? array() ),
+			delete_data_on_uninstall: (bool) ( $data['delete_data_on_uninstall'] ?? false ),
+			show_product_message: (bool) ( $data['show_product_message'] ?? true ),
+			show_cart_notice: (bool) ( $data['show_cart_notice'] ?? true ),
+			show_account_tab: (bool) ( $data['show_account_tab'] ?? true ),
+			show_order_email: (bool) ( $data['show_order_email'] ?? true ),
+			floating_widget_position: self::sanitize_widget_position( (string) ( $data['floating_widget_position'] ?? 'bottom-right' ) ),
+			show_points_value: (bool) ( $data['show_points_value'] ?? true ),
+			msg_product: (string) ( $data['msg_product'] ?? '' ),
+			msg_cart: (string) ( $data['msg_cart'] ?? '' ),
+			msg_redeem: (string) ( $data['msg_redeem'] ?? '' ),
+			msg_email: (string) ( $data['msg_email'] ?? '' ),
+			product_message_position: self::sanitize_position( (string) ( $data['product_message_position'] ?? 'summary' ) ),
+			earning_rounding: self::sanitize_rounding( (string) ( $data['earning_rounding'] ?? 'floor' ) ),
+			earning_exclude_sale: (bool) ( $data['earning_exclude_sale'] ?? false ),
+			earning_base: self::sanitize_base( (string) ( $data['earning_base'] ?? 'after_discounts' ) ),
+			earning_exclude_redeemed: (bool) ( $data['earning_exclude_redeemed'] ?? true ),
+			earning_link_guest_orders: (bool) ( $data['earning_link_guest_orders'] ?? false ),
+			profile_points: max( 0, (int) ( $data['profile_points'] ?? 0 ) ),
+			orders_milestone_count: max( 0, (int) ( $data['orders_milestone_count'] ?? 0 ) ),
+			orders_milestone_points: max( 0, (int) ( $data['orders_milestone_points'] ?? 0 ) ),
+			cart_threshold_amount: max( 0.0, (float) ( $data['cart_threshold_amount'] ?? 0 ) ),
+			cart_threshold_points: max( 0, (int) ( $data['cart_threshold_points'] ?? 0 ) ),
+			lifetime_spend_amount: max( 0.0, (float) ( $data['lifetime_spend_amount'] ?? 0 ) ),
+			lifetime_spend_points: max( 0, (int) ( $data['lifetime_spend_points'] ?? 0 ) ),
+			expiry_reminder_days: max( 0, (int) ( $data['expiry_reminder_days'] ?? 0 ) ),
+			notify_points_updated: (bool) ( $data['notify_points_updated'] ?? false ),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	public function to_array(): array {
+		return array(
+			'earning_enabled'           => $this->earning_enabled,
+			'redemption_enabled'        => $this->redemption_enabled,
+			'points_per_currency_unit'  => $this->points_per_currency_unit,
+			'redemption_rate'           => $this->redemption_rate,
+			'points_label_singular'     => $this->points_label_singular,
+			'points_label_plural'       => $this->points_label_plural,
+			'dark_mode_default'         => $this->dark_mode_default,
+			'accent_color'              => $this->accent_color,
+			'earning_trigger_statuses'  => $this->earning_trigger_statuses,
+			'earning_include_tax'       => $this->earning_include_tax,
+			'min_points_to_redeem'      => $this->min_points_to_redeem,
+			'max_redemption_percent'    => $this->max_redemption_percent,
+			'signup_points'             => $this->signup_points,
+			'daily_login_points'        => $this->daily_login_points,
+			'daily_login_streak_bonus'  => $this->daily_login_streak_bonus,
+			'first_order_points'        => $this->first_order_points,
+			'review_points'             => $this->review_points,
+			'points_expiration_months'  => $this->points_expiration_months,
+			'birthday_points'           => $this->birthday_points,
+			'referrer_points'           => $this->referrer_points,
+			'referee_points'            => $this->referee_points,
+			'show_floating_widget'      => $this->show_floating_widget,
+			'review_require_verified'   => $this->review_require_verified,
+			'role_earning_multipliers'  => $this->role_earning_multipliers,
+			'delete_data_on_uninstall'  => $this->delete_data_on_uninstall,
+			'show_product_message'      => $this->show_product_message,
+			'show_cart_notice'          => $this->show_cart_notice,
+			'show_account_tab'          => $this->show_account_tab,
+			'show_order_email'          => $this->show_order_email,
+			'floating_widget_position'  => $this->floating_widget_position,
+			'show_points_value'         => $this->show_points_value,
+			'msg_product'               => $this->msg_product,
+			'msg_cart'                  => $this->msg_cart,
+			'msg_redeem'                => $this->msg_redeem,
+			'msg_email'                 => $this->msg_email,
+			'product_message_position'  => $this->product_message_position,
+			'earning_rounding'          => $this->earning_rounding,
+			'earning_exclude_sale'      => $this->earning_exclude_sale,
+			'earning_base'              => $this->earning_base,
+			'earning_exclude_redeemed'  => $this->earning_exclude_redeemed,
+			'earning_link_guest_orders' => $this->earning_link_guest_orders,
+			'profile_points'            => $this->profile_points,
+			'orders_milestone_count'    => $this->orders_milestone_count,
+			'orders_milestone_points'   => $this->orders_milestone_points,
+			'cart_threshold_amount'     => $this->cart_threshold_amount,
+			'cart_threshold_points'     => $this->cart_threshold_points,
+			'lifetime_spend_amount'     => $this->lifetime_spend_amount,
+			'lifetime_spend_points'     => $this->lifetime_spend_points,
+			'expiry_reminder_days'      => $this->expiry_reminder_days,
+			'notify_points_updated'     => $this->notify_points_updated,
+		);
+	}
+
+	/**
+	 * Whether an order reaching $status should award purchase points. Centralises
+	 * the multi-status trigger check shared by the order earning and bonus hooks.
+	 */
+	public function triggers_on( string $status ): bool {
+		return in_array( $status, $this->earning_trigger_statuses, true );
+	}
+
+	/**
+	 * Tolerant sanitizer for the role→multiplier map: keeps only string role
+	 * slugs with a positive multiplier (a value of 0 or below is dropped, so the
+	 * resolver falls back to the default 1.0 for that role).
+	 *
+	 * @param mixed $value
+	 * @return array<string,float>
+	 */
+	private static function sanitize_role_map( mixed $value ): array {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+
+		$map = array();
+		foreach ( $value as $role => $multiplier ) {
+			$slug   = sanitize_key( (string) $role );
+			$factor = (float) $multiplier;
+			if ( '' !== $slug && $factor > 0 ) {
+				$map[ $slug ] = $factor;
+			}
+		}
+
+		return $map;
+	}
+
+	private static function sanitize_hex( string $value ): string {
+		return 1 === preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) ? $value : '#0e7a5f';
+	}
+
+	/**
+	 * Tolerant sanitizer for the multi-status earning trigger. Accepts a string
+	 * (legacy single status), an array, or null; keeps only known statuses, dedupes,
+	 * and never returns empty (falls back to "completed" so earning is never silently
+	 * disabled by an unknown stored value).
+	 *
+	 * @param mixed $value
+	 * @return array<int,string>
+	 */
+	private static function sanitize_trigger_statuses( mixed $value ): array {
+		if ( is_string( $value ) ) {
+			$value = array( $value );
+		}
+		if ( ! is_array( $value ) ) {
+			return array( 'completed' );
+		}
+
+		$statuses = array();
+		foreach ( $value as $status ) {
+			$status = (string) $status;
+			if ( in_array( $status, array( 'processing', 'completed' ), true ) && ! in_array( $status, $statuses, true ) ) {
+				$statuses[] = $status;
+			}
+		}
+
+		return array() === $statuses ? array( 'completed' ) : $statuses;
+	}
+
+	private static function sanitize_rounding( string $value ): string {
+		return in_array( $value, array( 'floor', 'round', 'ceil' ), true ) ? $value : 'floor';
+	}
+
+	private static function sanitize_base( string $value ): string {
+		return in_array( $value, array( 'after_discounts', 'before_discounts' ), true ) ? $value : 'after_discounts';
+	}
+
+	private static function sanitize_widget_position( string $value ): string {
+		return in_array( $value, array( 'bottom-right', 'bottom-left' ), true ) ? $value : 'bottom-right';
+	}
+
+	private static function sanitize_position( string $value ): string {
+		return in_array( $value, array( 'summary', 'before_cart', 'after_cart', 'after_meta' ), true ) ? $value : 'summary';
+	}
+}

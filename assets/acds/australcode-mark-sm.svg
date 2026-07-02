@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" aria-label="Australcode">
+  <!-- mark v2, 16px: contenedor + cursor (el chevron se omite a este tamaño). -->
+  <rect x="1.4" y="1.4" width="13.2" height="13.2" rx="3.2" stroke="currentColor" stroke-width="1.8"/>
+  <rect x="4.6" y="9" width="6.8" height="2.2" rx="0.6" fill="currentColor"/>
+</svg>

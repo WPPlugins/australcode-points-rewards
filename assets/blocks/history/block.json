@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/history",
+	"title": "Points history",
+	"category": "woocommerce",
+	"icon": "list-view",
+	"description": "Shows the logged-in customer's recent points activity.",
+	"keywords": [ "points", "rewards", "loyalty", "history", "ledger" ],
+	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"limit": {
+			"type": "number",
+			"default": 20
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}
