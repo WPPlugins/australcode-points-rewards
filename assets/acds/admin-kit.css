@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.36 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.1.40 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: wp-plugin-design (hub skills).
    Identidad: Verde Austral (decisión 8.109) — brand record:
@@ -2335,6 +2335,13 @@
     font-size: var(--acds-fs-14);
     color: var(--acds-fg-default);
   }
+
+  /* B-212: una card-collapse table conserva su ancho intrínseco; si una celda no
+     quiebra y la tabla supera el viewport (scrollWidth > ancho), el SURFACE que la
+     contiene scrollea en X en vez de romper el layout de la página. Scopeado con
+     :has() para no convertir TODA surface a ≤600px en scroll-container (overflow-x:auto
+     fuerza overflow-y:auto por spec → cliparía popovers/dropdowns intencionales). */
+  .acds-root .acds-surface:has(table.acds-table-cards) { overflow-x: auto; }
 }
 
 /* ============================================================
@@ -2386,6 +2393,23 @@
    toolbar horizontal quedan desalineados. Igualar los botones del filterbar al
    alto del input (40) para una fila uniforme. */
 .acds-filterbar .acds-btn { min-height: 40px; }
+/* B-203 — Lupa en __search: wrapper posicionado + input con padding-left blindado.
+   Markup: <span class="acds-filterbar__search"><input type="search">…</span>. El
+   padding-left carga la especificidad del filterbar (`.acds-filterbar …`) para ganarle
+   al reset genérico de inputs del plugin y no encimar la lupa al placeholder (B-204). */
+.acds-filterbar__search { position: relative; }
+.acds-filterbar__search::before {
+  content: "";
+  position: absolute;
+  left: 10px; top: 50%;
+  transform: translateY(-50%);
+  width: 14px; height: 14px;
+  pointer-events: none;
+  background: var(--acds-fg-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath stroke-linecap='round' d='M10.5 10.5 14 14'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath stroke-linecap='round' d='M10.5 10.5 14 14'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.acds-filterbar .acds-filterbar__search input { padding-left: 30px; }
 @media screen and (max-width: 600px) {
   .acds-filterbar,
   .acds-filterbar form { flex-direction: column; align-items: stretch; }
@@ -2463,3 +2487,113 @@
 .acds-tbl tbody tr.acds-row--voided td { color: var(--acds-fg-subtle); }
 .acds-tbl tbody tr.acds-row--voided .acds-mono { color: var(--acds-fg-muted); }
 .acds-tbl tbody tr.acds-row--voided .acds-row__strike { text-decoration: line-through; }
+
+/* B-170 — acds-badge--verified: badge de confianza/UGC (reseña verificada, storefront).
+   Pill + glyph de check (mask) en vez del dot. Reusable admin y frontend. Promovido
+   desde reviews.css de acprv. */
+.acds-badge--verified {
+  background: var(--acds-status-success-bg);
+  border-color: var(--acds-status-success-border);
+  color: var(--acds-status-success-fg);
+  border-radius: var(--acds-radius-pill);
+}
+.acds-badge--verified::before {
+  content: "";
+  width: 12px; height: 12px;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M13.5 4.5 6.5 11.5 3.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M13.5 4.5 6.5 11.5 3.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* B-191 — acds-tabs: scroll affordance en tab-bar mobile. En pantallas angostas la
+   barra hace overflow-x con scrollbar oculto + fade en el borde derecho (mask) que
+   insinúa más tabs. Sin esto el último tab queda cortado sin señal. */
+@media screen and (max-width: 782px) {
+  .acds-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+            mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  }
+  .acds-tabs::-webkit-scrollbar { display: none; }
+  .acds-tabs__tab { flex-shrink: 0; }
+}
+
+/* B-115 — acds-multiselect: trigger con chips + dropdown scrolleable (cap 340px) con
+   search input. Patrón canónico para listas >10 ítems seleccionables (oficinas /
+   categorías / productos / reglas). Requiere JS (toggle is-open, filtrado, chips).
+   Promovido desde .acbsl-multiselect (bsale) + search (T-001). */
+.acds-multiselect { position: relative; min-width: 200px; }
+.acds-multiselect__display {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--acds-sp-2);
+  min-height: 40px; padding: var(--acds-sp-2) var(--acds-sp-4);
+  background: var(--acds-bg-surface);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  font-size: var(--acds-fs-13); line-height: 1.4; cursor: pointer;
+}
+.acds-multiselect__display:hover { border-color: var(--acds-border-strong); }
+.acds-multiselect__chips { display: flex; flex-wrap: wrap; gap: var(--acds-sp-2); flex: 1; min-width: 0; }
+.acds-multiselect__chip {
+  display: inline-flex; align-items: center; gap: var(--acds-sp-2);
+  padding: 1px var(--acds-sp-3);
+  background: var(--acds-accent-50); color: var(--acds-accent-700);
+  border-radius: var(--acds-radius-xs); font-size: var(--acds-fs-11);
+}
+.acds-multiselect__chip button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0; line-height: 1; }
+.acds-multiselect__placeholder { color: var(--acds-fg-muted); }
+.acds-multiselect__arrow { flex-shrink: 0; color: var(--acds-fg-muted); font-size: 10px; }
+.acds-multiselect__dropdown {
+  display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 50;
+  margin-top: var(--acds-sp-1);
+  background: var(--acds-bg-surface);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  box-shadow: var(--acds-shadow-lg);
+  max-height: 340px; overflow-y: auto;
+}
+.acds-multiselect.is-open .acds-multiselect__dropdown { display: block; }
+.acds-multiselect.is-dropup .acds-multiselect__dropdown { top: auto; bottom: 100%; margin: 0 0 var(--acds-sp-1); }
+.acds-multiselect__search {
+  position: sticky; top: 0; padding: var(--acds-sp-3);
+  background: var(--acds-bg-surface);
+  border-bottom: 1px solid var(--acds-border-subtle);
+}
+.acds-multiselect__search input { width: 100%; }
+.acds-multiselect__option {
+  display: flex; align-items: center; gap: var(--acds-sp-3);
+  padding: var(--acds-sp-2) var(--acds-sp-4);
+  font-size: var(--acds-fs-13); cursor: pointer; white-space: nowrap;
+}
+.acds-multiselect__option:hover { background: var(--acds-bg-hover); }
+
+/* B-160 — acds-test-action: fila de "test connection"/"send test" con feedback async
+   INLINE (spinner tokenizado, reusa @keyframes acds-spin) + slot resultado ✓/✗, en vez
+   de PRG-reload. Reemplaza los `.{prefix}-test-row` locales. Sube dim 6/8. */
+.acds-test-action { display: flex; align-items: center; flex-wrap: wrap; gap: var(--acds-sp-4); }
+.acds-test-action__spinner {
+  width: 14px; height: 14px; flex-shrink: 0;
+  border: 2px solid var(--acds-border-default);
+  border-top-color: var(--acds-accent-500);
+  border-radius: 50%;
+  animation: acds-spin 0.6s linear infinite;
+}
+.acds-test-action__result { display: inline-flex; align-items: center; gap: var(--acds-sp-2); font-size: var(--acds-fs-12); }
+.acds-test-action__result--ok { color: var(--acds-status-success-fg); }
+.acds-test-action__result--error { color: var(--acds-status-error-fg); }
+.acds-test-action:not(.is-loading) .acds-test-action__spinner { display: none; }
+.acds-test-action.is-loading .acds-test-action__result { display: none; }
+
+/* B-206 — acds-card__footer: franja de acción alineada al contenido del card (mismo
+   padding-x, via margen negativo = padding del card `--acds-sp-7`) separada por un borde
+   superior a todo el ancho. Reemplaza el div de botón con padding inline ad-hoc que
+   quedaba desalineado. */
+.acds-card__footer {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--acds-sp-3);
+  margin: var(--acds-sp-6) calc(-1 * var(--acds-sp-7)) calc(-1 * var(--acds-sp-7));
+  padding: var(--acds-sp-5) var(--acds-sp-7);
+  border-top: 1px solid var(--acds-border-subtle);
+}

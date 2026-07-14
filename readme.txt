@@ -4,7 +4,7 @@ Tags: woocommerce, loyalty, rewards, points, loyalty program
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,11 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 
 == Changelog ==
 
+= 1.0.2 =
+* Fix: the birthday field in My Account → Account details now saves. It never did: the field and its security token shared the same name, so the token was overwritten by the date and the save was rejected without any error message. Customers can finally record their birthday, and the birthday reward can reach them.
+* Fix: the birthday field's label now focuses the date input when clicked.
+* Compliance: the bonus code (signup, daily login, first order, approved review, birthday) is now genuinely absent from the free build, as the 0.3.2 changelog stated. It was still bundled, though inert without Pro.
+
 = 1.0.1 =
 * Fix: redeeming points now lowers the cart total by exactly the points' value in tax-inclusive stores. Previously the discount was inflated by the tax rate (e.g. it removed an extra 19% on top), because WooCommerce taxes negative fees. The redemption fee is now applied tax-free, so points settle the tax-inclusive total like a payment.
 
@@ -214,6 +219,9 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.0.2 =
+Fixes the birthday field in My Account, which never saved the date. If you offer a birthday reward, update: until now no customer could record a birthday for it. No breaking changes.
 
 = 1.0.1 =
 Fixes redemption discounts being inflated by the tax rate in tax-inclusive stores. No breaking changes.

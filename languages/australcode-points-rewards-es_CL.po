@@ -2834,7 +2834,7 @@ msgstr "%sx puntos"
 msgid "%1$s points to %2$s"
 msgstr "%1$s puntos para %2$s"
 
-#: src/Hooks/BirthdayHook.php:51
+#: src/Hooks/BirthdayHook.php:57
 msgid "Birthday (for your birthday reward)"
 msgstr "Cumpleaños (para tu recompensa de cumpleaños)"
 

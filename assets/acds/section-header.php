@@ -47,8 +47,27 @@ defined( 'ABSPATH' ) || exit;
 				<p class="acds-section-lede"><?php echo esc_html( $acds_section_lede ); ?></p>
 			<?php endif; ?>
 		</div>
-		<?php if ( '' !== $acds_section_actions ) : ?>
-			<div class="acds-section-actions"><?php echo $acds_section_actions; // phpcs:ignore WordPress.Security.EscapeOutput -- pre-escaped by caller. ?></div>
+		<?php if ( '' !== $acds_section_actions ) :
+			// WP.org §EscapeOutput: el caller arma el HTML de acciones (botones/links/
+			// iconos SVG, con sus partes dinámicas ya escapadas), pero "confiar en el
+			// caller" no es aceptable para el scanner — se filtra por wp_kses() con una
+			// allowlist de acciones de admin (post tags + button + SVG inline).
+			$acds_actions_allowed = array_merge(
+				wp_kses_allowed_html( 'post' ),
+				array(
+					'button'   => array( 'type' => true, 'class' => true, 'id' => true, 'title' => true, 'name' => true, 'value' => true, 'disabled' => true, 'tabindex' => true, 'style' => true, 'role' => true, 'data-target' => true, 'data-order-id' => true, 'data-id' => true, 'data-action' => true, 'data-count' => true, 'aria-hidden' => true, 'aria-label' => true, 'aria-expanded' => true ),
+					'svg'      => array( 'class' => true, 'width' => true, 'height' => true, 'viewbox' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true, 'aria-hidden' => true, 'focusable' => true, 'role' => true, 'xmlns' => true ),
+					'path'     => array( 'd' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
+					'rect'     => array( 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true, 'ry' => true, 'fill' => true ),
+					'circle'   => array( 'cx' => true, 'cy' => true, 'r' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true ),
+					'line'     => array( 'x1' => true, 'y1' => true, 'x2' => true, 'y2' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true ),
+					'polyline' => array( 'points' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
+					'polygon'  => array( 'points' => true, 'fill' => true, 'stroke' => true ),
+					'g'        => array( 'fill' => true, 'stroke' => true, 'class' => true ),
+				)
+			);
+			?>
+			<div class="acds-section-actions"><?php echo wp_kses( $acds_section_actions, $acds_actions_allowed ); ?></div>
 		<?php endif; ?>
 	</div>
 	<?php
