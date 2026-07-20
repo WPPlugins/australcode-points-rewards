@@ -4,7 +4,7 @@ Tags: woocommerce, loyalty, rewards, points, loyalty program
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,9 +80,18 @@ Freemius is the Merchant of Record for the Pro plan.
   functional without it. When you buy or activate a Pro license, your license
   key and site identifier are sent to validate it. No personal data of your
   store's customers is sent.
-* **The service is only contacted for licensing/updates of the Pro plan** (and
-  only after opt-in). The free version does not require contacting any external
-  service to work.
+* **Beyond the support links below, the service is only contacted for
+  licensing/updates of the Pro plan** (and only after opt-in). The free version
+  does not require contacting any external service to work.
+* **Support links:** the plugin menu includes a "Support Forum" link (to the
+  plugin's forum on wordpress.org) and a "Contact Us" link that opens the Freemius
+  support form in a new browser tab. The address of that link carries your site
+  URL, your site's login URL, the wp-admin page you opened it from, and this
+  plugin's ID, public key and version — so that information reaches Freemius when
+  you click the link, before you type anything. If your site is connected to
+  Freemius (opt-in), a signed site identifier is included too. If you then fill in
+  and submit the form, your name, email address and message are sent to Freemius
+  so they can route the request to us.
 
 Service provider: Freemius, Inc.
 Terms of Service: https://freemius.com/terms/
@@ -133,10 +142,13 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 
 == Changelog ==
 
+= 1.0.3 =
+* Added: a "Support Forum" link in the plugin menu, pointing at the plugin's support forum on WordPress.org.
+* Improved: the License screen now shows what your Pro plan includes instead of an empty page, and the license box no longer overflows on narrow phones.
+* Fixed: the admin menu entry reads "License" once Pro is active, instead of still inviting you to upgrade.
+
 = 1.0.2 =
-* Fix: the birthday field in My Account → Account details now saves. It never did: the field and its security token shared the same name, so the token was overwritten by the date and the save was rejected without any error message. Customers can finally record their birthday, and the birthday reward can reach them.
-* Fix: the birthday field's label now focuses the date input when clicked.
-* Compliance: the bonus code (signup, daily login, first order, approved review, birthday) is now genuinely absent from the free build, as the 0.3.2 changelog stated. It was still bundled, though inert without Pro.
+* Pro: the birthday field in My Account → Account details now saves. It never did: the field and its security token shared one name, so the token was overwritten by the date and the save was rejected without any error message — no customer could record a birthday, and the birthday reward never reached anyone. Clicking the field's label now focuses it, too.
 
 = 1.0.1 =
 * Fix: redeeming points now lowers the cart total by exactly the points' value in tax-inclusive stores. Previously the discount was inflated by the tax rate (e.g. it removed an extra 19% on top), because WooCommerce taxes negative fees. The redemption fee is now applied tax-free, so points settle the tax-inclusive total like a payment.
@@ -220,8 +232,11 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 
 == Upgrade Notice ==
 
+= 1.0.3 =
+Adds a "Support Forum" link to the plugin menu and fixes the License screen, which showed an empty page to Pro owners. No breaking changes.
+
 = 1.0.2 =
-Fixes the birthday field in My Account, which never saved the date. If you offer a birthday reward, update: until now no customer could record a birthday for it. No breaking changes.
+Pro: fixes the birthday field in My Account, which silently failed to save. If you offer a birthday reward, update — until now no customer could record a birthday for it. No breaking changes.
 
 = 1.0.1 =
 Fixes redemption discounts being inflated by the tax rate in tax-inclusive stores. No breaking changes.

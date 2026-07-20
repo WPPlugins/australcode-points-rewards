@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.40 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.1.50 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: wp-plugin-design (hub skills).
    Identidad: Verde Austral (decisión 8.109) — brand record:
@@ -57,6 +57,7 @@
   --acds-accent-300: #6fbea1;
   --acds-accent-400: #3b9b7b;
   --acds-accent-500: #0e7a5f;  /* PRIMARY — 5.29:1 sobre blanco (AA texto) */
+  --acds-accent-500-rgb: 14, 122, 95;  /* triple RGB de --acds-accent-500 para rgba() — focus ring, glows */
   --acds-accent-600: #0a5c48;
   --acds-accent-700: #084a3a;
   --acds-accent-800: #063a2e;
@@ -258,7 +259,7 @@
   --acds-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 1px rgba(16, 24, 40, 0.04);
   --acds-shadow-md: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.05);
   --acds-shadow-lg: 0 12px 24px -8px rgba(16, 24, 40, 0.12), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
-  --acds-shadow-focus: 0 0 0 3px rgba(47, 102, 240, 0.25);
+  --acds-shadow-focus: 0 0 0 3px rgba(var(--acds-accent-500-rgb), 0.25);
   --acds-shadow-focus-error: 0 0 0 3px rgba(210, 50, 50, 0.22);
 
   /* -----------------------------------------------------------
@@ -370,7 +371,7 @@
   --acds-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
   --acds-shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
   --acds-shadow-lg: 0 12px 24px -8px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
-  --acds-shadow-focus: 0 0 0 3px rgba(47, 102, 240, 0.35);
+  --acds-shadow-focus: 0 0 0 3px rgba(var(--acds-accent-500-rgb), 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -682,10 +683,19 @@
 .acds-select:hover:not(:disabled),
 .acds-textarea:hover:not(:disabled) { border-color: var(--acds-border-strong); }
 
-.acds-input:focus,
-.acds-select:focus,
-.acds-textarea:focus {
-  outline: none;
+/* Calificado por [type]/elemento a propósito (B-473): `.acds-input:focus` es (0,2,0) y
+   pierde el desempate contra WP core `input[type="text"]:focus` (0,2,1, forms.css) → el
+   ring del DS no llegaba a los inputs. Igualar a (0,2,1) sin `!important` + outline
+   transparente para forced-colors (Windows alto contraste). Fix probado por CDP en acimg 0.42.0. */
+input[type="text"].acds-input:focus,
+input[type="number"].acds-input:focus,
+input[type="password"].acds-input:focus,
+input[type="email"].acds-input:focus,
+input[type="url"].acds-input:focus,
+input[type="search"].acds-input:focus,
+textarea.acds-textarea:focus,
+select.acds-select:focus {
+  outline: 2px solid transparent;
   border-color: var(--acds-border-focus);
   box-shadow: var(--acds-shadow-focus);
 }
@@ -930,7 +940,16 @@
   padding: var(--acds-sp-7);
 }
 
-/* Pro-gate — card con contenido de función Pro (acento izquierdo) */
+/* Pro-gate — LOCKED-PREVIEW, no "card con contenido Pro" (B-380).
+   ⚠️ El contrato real de este primitivo NO es decorativo: vive completo en
+   `starter/extras.css` §pro-gate y DESACTIVA lo que va dentro de `__body`
+   (opacity + pointer-events:none + user-select:none) cubriéndolo con un
+   `__cta` en `position:absolute; inset:0`. Esta línea solo aporta el acento
+   izquierdo y se COMPONE con aquello — no es una semántica alternativa.
+   Medido 2026-07-20: los 3 consumidores (bsale, points-rewards,
+   uniform-images) emiten `__body`; ninguno usa el borde solo.
+   Antes de meter un control clickeable dentro de `__body`, lee
+   `references/components.md` §acds-pro-gate. */
 .acds-pro-gate { border-left: 3px solid var(--acds-pro-fg); }
 
 /* Async banner — estado de operación en curso (role="status") */
@@ -1218,6 +1237,7 @@
   padding: 12px 20px;
   border-top: 1px solid var(--acds-border-subtle);
   display: flex;
+  flex-wrap: wrap;  /* B-437: sin wrap el footer con 2+ botones sangra en mobile (mismo mecanismo que B-418) */
   justify-content: flex-end;
   gap: 8px;
   background: var(--acds-bg-app);
@@ -1851,6 +1871,19 @@
 .acds-license-box--active  { border-left: 3px solid var(--acds-status-success-dot); }
 .acds-license-box--expired { border-left: 3px solid var(--acds-status-warning-dot); background: var(--acds-status-warning-bg); }
 .acds-license-box--free    { border-left: 3px solid var(--acds-neutral-300); }
+/* Mobile: la fila no cabe y NO tenía breakpoint (0 de 8 reglas dentro de @media).
+   MEDIDO a 390px sobre points-rewards con Pro: chip 82 + lede 55 + botón 111 + gaps 24
+   → el __detail queda en 55px de ancho × 108 de alto, o sea la frase se renderiza a
+   ~2 palabras por línea. Hermano de B-418 (.acds-section-actions), pero la causa es
+   distinta: allá el hijo no encogía; acá el CONTENEDOR nunca cambia de eje.
+   Se apila con el mismo idiom que .acds-filterbar (600px, flex-direction column):
+   __state no debe estirarse (es un chip), y __actions pierde el margin-left:auto,
+   que en columna empujaría el botón contra el borde derecho. */
+@media screen and (max-width: 600px) {
+  .acds-license-box { flex-direction: column; align-items: stretch; gap: var(--acds-sp-4); }
+  .acds-license-box__state { align-self: flex-start; }
+  .acds-license-box__actions { margin-left: 0; }
+}
 
 /* ------------------------------------------------------------
    B.2 Upgrade CTA contextual — upsell sobrio (AC-1, nuevo)
@@ -2014,7 +2047,7 @@
   line-height: var(--acds-lh-normal);
   max-width: 720px;
 }
-.acds-section-actions { flex: 0 0 auto; display: flex; gap: var(--acds-sp-3); }
+.acds-section-actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: var(--acds-sp-3); min-width: 0; }   /* B-418: shrink 0→1 + wrap (MEDIDO: flex-wrap+min-width SIN shrink NO basta — la caja nunca se constriñe bajo su content-width) → los botones bajan de fila en mobile en vez de desbordar 105-152px; el wrap del padre B-155 (basis 44rem) queda intacto */
 
 /* ------------------------------------------------------------
    D. Integración WP-admin
@@ -2029,6 +2062,22 @@
   height: 0;
 }
 .acds-root .notice { margin: var(--acds-sp-4) 0 var(--acds-sp-5); }
+
+/* B-508 — clearance del badge de plugin de Freemius en mobile.
+   El SDK marca sus notices con `.fs-has-title` y les reserva un `margin-bottom:30px
+   !important` FIJO para hacerle sitio a `label.fs-plugin-title`, que va
+   `position:absolute; top:100%` — o sea FUERA DE FLUJO, con alto real 0 para el
+   layout. Cuando el nombre del plugin wrappea a 2 líneas (≤782px, nombres largos de
+   la familia) el label mide ~52px y desborda esos 30px: pinta encima del `<h2>` de la
+   sección siguiente y lo deja ilegible.
+   Ojo con el gatillo — NO es el nombre del plugin auditado, sino tener varios
+   HERMANOS con SDK de Freemius activos: cada uno emite su propio notice con su título.
+   60px cubre un label de 2 líneas con holgura; un nombre que tome 3 líneas a 360px
+   volvería a desbordar (límite conocido, no cubierto).
+   El `!important` es obligatorio: la regla del SDK lo usa. */
+@media screen and (max-width: 782px) {
+  .acds-root .fs-notice.fs-has-title { margin-bottom: 60px !important; }
+}
 
 /* L-028 — submit_button() de WP inyecta .button-primary azul WP que
    pisa al CTA del kit en cascada. Override scoped al root del kit. */
@@ -2070,7 +2119,16 @@
 .acds-surface + .acds-surface,
 .acds-card + .acds-card,
 .acds-surface + .acds-card,
-.acds-card + .acds-surface { margin-top: var(--acds-sp-6); }
+.acds-card + .acds-surface,
+/* La superficie Upgrade/License apila `.acds-license-box` + `.acds-upgrade`, que no son
+   `.acds-surface` ni `.acds-card` → quedaban SOLDADAS (gap 0) en estado Pro. El defecto
+   nace cuando el parcial emite dos cajas: en estado Free emite una sola, así que no
+   había adyacencia que romper. Medido en acrwd 1.0.3 (License): box.bottom ==
+   upgrade.top en 1440/768/375. Family-wide — todo hermano con tier Pro. */
+.acds-license-box + .acds-upgrade,
+.acds-upgrade + .acds-upgrade,
+.acds-license-box + .acds-surface,
+.acds-surface + .acds-license-box { margin-top: var(--acds-sp-6); }
 
 /* L-036 — wp-admin subraya todo <a> de #wpbody-content (WP 5.3+): los
    primitives que pueden renderear como anchor (botones del header, tabs,
@@ -2306,6 +2364,7 @@
 
   .acds-root table.acds-table-cards td {
     display: flex;
+    height: auto;  /* B-413: resetea el height:var(--acds-layout-row) (40px) del desktop que sobrevive al modo card → overlap + filas fantasma */
     justify-content: space-between;
     align-items: baseline;
     gap: 16px;
@@ -2506,16 +2565,42 @@
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M13.5 4.5 6.5 11.5 3.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* B-191 — acds-tabs: scroll affordance en tab-bar mobile. En pantallas angostas la
-   barra hace overflow-x con scrollbar oculto + fade en el borde derecho (mask) que
-   insinúa más tabs. Sin esto el último tab queda cortado sin señal. */
+/* B-191 (rev. B-498) — acds-tabs: scroll affordance en tab-bar mobile. En pantallas
+   angostas la barra hace overflow-x con scrollbar oculto + señal de que hay más tabs.
+   El PROBLEMA de B-191 era real y su diagnóstico correcto; falló el MECANISMO: un
+   `mask-image` BORRA alfa, no dibuja señal. Desvanecía los últimos 24px, y como cada
+   tab abre con 12px de padding, cualquier corte que cayera dentro de los ~36px
+   iniciales de un tab dejaba a la vista solo padding + texto ya invisible → la barra
+   PARECÍA completa y el usuario no tenía motivo para scrollear.
+   Medido sobre los 6 tabs reales de acprv, barriendo anchos de 280 a 560px: de 66
+   anchos con overflow, 30 (45,5%) quedaban CIEGOS. Peor, cuáles fallan depende del
+   largo de las etiquetas → una traducción o un tab nuevo apaga la affordance sin que
+   nadie toque el CSS, y ningún gate lo ve.
+   Se reemplaza por scroll-shadow con `background-attachment: local + scroll`: las
+   capas `local` scrollean con el contenido y TAPAN a las `scroll` cuando ya no hay
+   más, así la sombra aparece SOLO si hay overflow real y es INDEPENDIENTE de dónde
+   caiga el corte. Sin JS. Beneficio lateral: el mask también atenuaba el TEXTO del
+   tab cercano al borde (incluido el activo); el scroll-shadow no toca el contenido.
+   NOTA: el color de la sombra va por token con override dark — el kit da variante
+   dark a todas sus sombras (`--acds-shadow-xs…lg`), y una sombra oscura hardcodeada sería
+   invisible sobre `--acds-bg-app: #0a0c11` el día que se active el tema. */
+.acds-root {
+  --acds-shadow-scroll: rgba(10, 12, 17, .16);
+}
+.acds-root[data-theme="dark"] {
+  --acds-shadow-scroll: rgba(255, 255, 255, .12);
+}
+
 @media screen and (max-width: 782px) {
   .acds-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
-            mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+    background:
+      linear-gradient(to right, var(--acds-bg-app) 30%, transparent) left  center / 28px 100% no-repeat local,
+      linear-gradient(to left,  var(--acds-bg-app) 30%, transparent) right center / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0    50%, var(--acds-shadow-scroll), transparent) left  center / 14px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--acds-shadow-scroll), transparent) right center / 14px 100% no-repeat scroll;
   }
   .acds-tabs::-webkit-scrollbar { display: none; }
   .acds-tabs__tab { flex-shrink: 0; }

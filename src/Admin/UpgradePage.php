@@ -11,13 +11,20 @@ defined( 'ABSPATH' ) || exit;
 /**
  * "Upgrade" page — the unified growth surface (decision 8.117).
  *
- * Registered as the LAST submenu (after Freemius's native Account/Pricing
- * sub-pages), it merges in a single screen the Pro pitch + the native license
- * CTA + the family cross-sell ("More by Australcode"). It replaces the separate
- * "Family" submenu: one growth menu item per plugin — less invasive, lifts the
- * ticket. The kit partial `assets/acds/upgrade-page.php` embeds `family-page.php`
- * (bundled catalog, zero remote calls, market segmentation 8.112), so the family
- * surface lives inside Upgrade now.
+ * Registered with priority 12, late in the submenu order: one growth menu item
+ * per plugin — less invasive, lifts the ticket. NOTE: priority 12 does not make
+ * it literally last. Measured on wp-sandbox with Pro (2026-07-18) the real order
+ * is … Help, License, Account, Contact Us — 6th of 8, because the SDK registers
+ * Account/Contact after us. The docblock used to claim "LAST … after Freemius's
+ * native sub-pages"; it described an intention, not the behaviour.
+ *
+ * NO family cross-sell (decision 8.133): the "More by Australcode" catalog was
+ * retired from the kit after it got this very plugin rejected by WP.org as a
+ * "storefront plugin" (review P0TDX330887HGN). Cross-sell lives only on the web
+ * landings. The kit partial no longer embeds anything.
+ *
+ * The surface stays registered on Pro too, with a licence-conditional label
+ * (B-416) and a page that CONFIRMS what the licence covers (B-417).
  *
  * Capability degradation (UpgradeCta pattern): the native Freemius
  * pricing/account screens require `manage_options`; a shop manager
@@ -35,23 +42,31 @@ final class UpgradePage {
 	public function __construct( private LicenseGate $gate ) {}
 
 	public function register(): void {
-		// Upgrade is a free-build upsell surface: hide it once the store is on Pro —
-		// an "Upgrade" menu makes no sense to an existing Pro customer (visual-pass
-		// finding 2026-06-23). Priority 12: the slot vacated by the retired FamilyPage,
-		// after the native Freemius Account/Pricing sub-pages — so "Upgrade" stays last.
-		if ( $this->gate->is_pro_active() ) {
-			return;
-		}
+		// The surface stays registered on Pro too. This class used to hide it
+		// (`return` before add_action, visual-pass 2026-06-23: "an Upgrade menu makes
+		// no sense to a Pro customer") — the premise was right, the remedy was not.
+		// Hiding it leaves the plugin's own capability catalogue homeless: the SDK's
+		// Account screen knows about LICENCES, not about what YOUR Pro tier includes.
+		// The fix is the licence-conditional label (B-416) + a page that confirms
+		// what the licence covers (B-417). See admin-ui-surfaces.md §"Por qué el
+		// submenú NO se oculta con Pro".
+		// Priority 12 = late in the order, NOT last: the SDK registers Account/Contact
+		// after us (measured: 6th of 8). See the class docblock.
 		add_action( 'admin_menu', array( $this, 'add_submenu' ), 12 );
 	}
 
 	public function add_submenu(): void {
+		$is_pro = $this->gate->is_pro_active();
 		add_submenu_page(
 			AdminMenu::ROOT_SLUG,
-			__( 'Upgrade — Australcode Rewards', 'australcode-points-rewards' ),
-			__( 'Upgrade', 'australcode-points-rewards' ),
+			$is_pro
+				? __( 'License — Australcode Rewards', 'australcode-points-rewards' )
+				: __( 'Upgrade — Australcode Rewards', 'australcode-points-rewards' ),
+			$is_pro
+				? __( 'License', 'australcode-points-rewards' )
+				: __( 'Upgrade', 'australcode-points-rewards' ),
 			self::CAPABILITY,
-			self::PAGE_SLUG,
+			self::PAGE_SLUG,   // INVARIANT (B-416): renaming it breaks bookmarks and the auditor grep
 			array( $this, 'render' )
 		);
 	}
@@ -76,14 +91,14 @@ final class UpgradePage {
 			__( 'Dedicated emails: expiry reminder and manual-adjustment notice', 'australcode-points-rewards' ),
 			__( 'Points expiration to keep balances healthy', 'australcode-points-rewards' ),
 		);
-		// Variables the embedded family-page.php catalog partial expects.
-		$acds_family_current = 'australcode-points-rewards';
-		$acds_family_prefix  = 'acrwd';
-
 		echo '<div class="wrap acds-root acrwd-page"><div class="acds-wrap">';
 		$this->render_page_header(
-			__( 'Upgrade', 'australcode-points-rewards' ),
-			__( 'Unlock Pro growth features — and discover the rest of the Australcode family.', 'australcode-points-rewards' ),
+			$acds_is_pro
+				? __( 'License', 'australcode-points-rewards' )
+				: __( 'Upgrade', 'australcode-points-rewards' ),
+			$acds_is_pro
+				? __( 'Your Pro license is active — every growth feature below is included.', 'australcode-points-rewards' )
+				: __( 'Unlock the Pro growth engine: earning rules, VIP tiers, campaigns and referrals.', 'australcode-points-rewards' ),
 			$this->dashboard_back_action()
 		);
 		require ACRWD_PATH . 'assets/acds/upgrade-page.php';

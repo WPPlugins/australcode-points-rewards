@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Australcode Points and Rewards for WooCommerce 1.0.0\n"
+"Project-Id-Version: Australcode Points and Rewards for WooCommerce 1.0.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/australcode-points-rewards\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-26T06:06:09+00:00\n"
+"POT-Creation-Date: 2026-07-20T19:39:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: australcode-points-rewards\n"
@@ -39,29 +39,33 @@ msgstr ""
 msgid "https://australcode.io"
 msgstr ""
 
-#: assets/acds/upgrade-page.php:49
+#: assets/acds/upgrade-page.php:57
 msgid "Pro active"
 msgstr ""
 
-#: assets/acds/upgrade-page.php:50
+#: assets/acds/upgrade-page.php:58
 msgid "Thanks for going Pro — every feature is unlocked."
 msgstr ""
 
-#: assets/acds/upgrade-page.php:53
+#: assets/acds/upgrade-page.php:61
 #: src/Admin/AdminMenu.php:222
 msgid "Manage license"
 msgstr ""
 
-#: assets/acds/upgrade-page.php:59
-#: assets/acds/upgrade-page.php:72
+#: assets/acds/upgrade-page.php:67
+msgid "Included in your Pro license"
+msgstr ""
+
+#: assets/acds/upgrade-page.php:79
+#: assets/acds/upgrade-page.php:92
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: assets/acds/upgrade-page.php:68
+#: assets/acds/upgrade-page.php:88
 msgid "Unlock every Pro feature — same clean code, honest pricing, support that answers."
 msgstr ""
 
-#: assets/acds/upgrade-page.php:74
+#: assets/acds/upgrade-page.php:94
 #: src/Admin/UpgradeCta.php:40
 msgid "Ask a site administrator to activate a Pro license."
 msgstr ""
@@ -141,6 +145,8 @@ msgid "Lifetime redeemed"
 msgstr ""
 
 #: src/Admin/AdminMenu.php:173
+#: src/Admin/UpgradePage.php:66
+#: src/Admin/UpgradePage.php:97
 msgid "License"
 msgstr ""
 
@@ -1147,7 +1153,7 @@ msgstr ""
 
 #: src/Admin/HelpPage.php:248
 #: src/Admin/ImportPage.php:94
-#: src/Admin/UpgradePage.php:61
+#: src/Admin/UpgradePage.php:76
 msgid "You are not allowed to access this page."
 msgstr ""
 
@@ -2273,53 +2279,61 @@ msgstr ""
 msgid "VIP tiers require a Pro license."
 msgstr ""
 
-#: src/Admin/UpgradePage.php:51
+#: src/Admin/UpgradePage.php:63
+msgid "License — Australcode Rewards"
+msgstr ""
+
+#: src/Admin/UpgradePage.php:64
 msgid "Upgrade — Australcode Rewards"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:52
-#: src/Admin/UpgradePage.php:85
+#: src/Admin/UpgradePage.php:67
+#: src/Admin/UpgradePage.php:98
 msgid "Upgrade"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:69
+#: src/Admin/UpgradePage.php:84
 msgid "Earning rules engine with conditions, priority and a dry-run preview"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:70
+#: src/Admin/UpgradePage.php:85
 msgid "Advanced redemption: points become single-use coupons (fixed / percent / free shipping)"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:71
+#: src/Admin/UpgradePage.php:86
 msgid "VIP tiers with earning multipliers, badges and a progress bar"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:72
+#: src/Admin/UpgradePage.php:87
 msgid "Time-boxed campaigns that stack on the base rate"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:73
+#: src/Admin/UpgradePage.php:88
 msgid "Bonus points: signup, daily login, first order, review, birthday, profile, order-count, cart-total and lifetime spend"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:74
+#: src/Admin/UpgradePage.php:89
 msgid "Two-sided referrals that reward both sides"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:75
+#: src/Admin/UpgradePage.php:90
 msgid "Pro customer management: bulk actions, CSV import and block/unblock"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:76
+#: src/Admin/UpgradePage.php:91
 msgid "Dedicated emails: expiry reminder and manual-adjustment notice"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:77
+#: src/Admin/UpgradePage.php:92
 msgid "Points expiration to keep balances healthy"
 msgstr ""
 
-#: src/Admin/UpgradePage.php:86
-msgid "Unlock Pro growth features — and discover the rest of the Australcode family."
+#: src/Admin/UpgradePage.php:100
+msgid "Your Pro license is active — every growth feature below is included."
+msgstr ""
+
+#: src/Admin/UpgradePage.php:101
+msgid "Unlock the Pro growth engine: earning rules, VIP tiers, campaigns and referrals."
 msgstr ""
 
 #. translators: 1: applied points, 2: points label, 3: formatted discount amount.
@@ -2578,7 +2592,7 @@ msgstr ""
 msgid "Orders milestone bonus (%d orders)"
 msgstr ""
 
-#: src/Hooks/RedemptionCartHook.php:79
+#: src/Hooks/RedemptionCartHook.php:87
 msgid "Points redemption"
 msgstr ""
 
