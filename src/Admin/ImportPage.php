@@ -117,7 +117,8 @@ final class ImportPage {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::SCAN_ACTION ) . '" />';
 		wp_nonce_field( self::NONCE );
-		submit_button( __( 'Scan for importable data', 'australcode-points-rewards' ), 'secondary', 'submit', false );
+		echo '<button type="submit" name="submit" id="submit" class="acds-btn acds-btn--secondary">'
+			. esc_html__( 'Scan for importable data', 'australcode-points-rewards' ) . '</button>';
 		echo '</form>';
 		echo '</div></div>';
 	}
@@ -157,7 +158,8 @@ final class ImportPage {
 				. 'onsubmit="return confirm(' . esc_attr( (string) wp_json_encode( $confirm ) ) . ');">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::RUN_ACTION ) . '" />';
 			wp_nonce_field( self::NONCE );
-			submit_button( __( 'Import now', 'australcode-points-rewards' ), 'primary', 'submit', false );
+			echo '<button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
+				. esc_html__( 'Import now', 'australcode-points-rewards' ) . '</button>';
 			echo '</form>';
 			echo '<p class="description">' . esc_html__( 'Large stores: if the import stops early, just run it again — it resumes from where it left off.', 'australcode-points-rewards' ) . '</p>';
 		} else {

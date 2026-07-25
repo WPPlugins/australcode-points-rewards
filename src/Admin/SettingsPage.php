@@ -317,7 +317,8 @@ final class SettingsPage {
 		echo '</div>';
 		echo '</div>';
 
-		submit_button( __( 'Save changes', 'australcode-points-rewards' ) );
+		echo '<p class="submit"><button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
+			. esc_html__( 'Save changes', 'australcode-points-rewards' ) . '</button></p>';
 		echo '</form>';
 		echo '</div></div>';
 	}
@@ -436,7 +437,7 @@ final class SettingsPage {
 			$this->render_role_row( $role_names, $slug, $factor );
 		}
 		echo '</div>';
-		echo '<p><button type="button" class="button acrwd-role-add">'
+		echo '<p><button type="button" class="acds-btn acds-btn--secondary acrwd-role-add">'
 			. esc_html__( '+ Add role multiplier', 'australcode-points-rewards' ) . '</button></p>';
 
 		// Template cloned by the JS repeater. role-multipliers.js assigns the input
@@ -473,7 +474,7 @@ final class SettingsPage {
 		}
 		echo ' />';
 
-		echo '<button type="button" class="button-link acrwd-role-remove" aria-label="'
+		echo '<button type="button" class="acds-btn acds-btn--ghost acrwd-role-remove" aria-label="'
 			. esc_attr__( 'Remove this role multiplier', 'australcode-points-rewards' ) . '">'
 			. esc_html__( 'Remove', 'australcode-points-rewards' ) . '</button>';
 

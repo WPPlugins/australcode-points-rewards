@@ -222,9 +222,14 @@
 	background: var(--acds-bg-surface);
 	box-shadow: none;
 }
+/* input[type="color"] va también acá: estaba en la regla base de arriba (que le
+   pone box-shadow:none) pero faltaba en este bloque, así que quedaba sin anillo de
+   foco — el mismo mecanismo exacto que T-002 cerró para los botones, en el mismo
+   archivo y sobre otro control. Es la otra mitad de ese hueco de accesibilidad. */
 .acrwd-page input[type="text"]:focus,
 .acrwd-page input[type="search"]:focus,
 .acrwd-page input[type="number"]:focus,
+.acrwd-page input[type="color"]:focus,
 .acrwd-page input[type="datetime-local"]:focus,
 .acrwd-page select:focus {
 	border-color: var(--acds-border-focus);
@@ -232,23 +237,27 @@
 	outline: none;
 }
 
-/* Native secondary buttons (search, Clear, pagination fallbacks). The kit only
-   restyles .button-primary (L-028); give .button the kit's neutral look. */
-.acrwd-page .button:not(.button-primary) {
-	font-family: var(--acds-font-sans);
-	font-size: var(--acds-fs-13);
-	font-weight: var(--acds-fw-medium);
-	color: var(--acds-fg-default);
-	border: 1px solid var(--acds-border-default);
-	border-radius: var(--acds-radius-sm);
-	background: var(--acds-bg-surface);
-	box-shadow: none;
+/* Y que no quede 18px más bajo que los 5 campos con los que comparte fila. */
+.acrwd-page input[type="color"] {
+	height: 32px;
+	padding: 2px;
 }
-.acrwd-page .button:not(.button-primary):hover {
-	background: var(--acds-bg-hover);
-	border-color: var(--acds-border-strong);
+
+/* El picker de producto usa el buscador AJAX de WooCommerce; sin ancho mínimo el
+   <select> vacío colapsa a ~20px hasta que select2 lo reemplaza. Vive acá y no en
+   un style inline (era el único del admin). */
+.acrwd-page .acrwd-product-search {
+	min-width: 280px;
 }
-.acrwd-page .button-link { color: var(--acds-accent-fg); }
+
+/* The CSV file input takes its intrinsic width (~344px in Chrome) regardless of
+   its container, so inside .acds-surface__body (16px padding) it overflows the
+   page and forces horizontal scroll on narrow viewports. The kit has no file
+   input primitive, so cap it here. */
+.acrwd-page input[type="file"] {
+	max-width: 100%;
+	box-sizing: border-box;
+}
 
 /* ---- form-table (Settings) — kit-consistent labels and help text ---- */
 .acrwd-page .form-table th {

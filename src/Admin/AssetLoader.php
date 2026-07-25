@@ -21,12 +21,13 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AssetLoader {
 
-	public const HANDLE            = 'acrwd-admin';
-	public const HANDLE_ACDS_FONTS = 'acrwd-acds-fonts';
-	public const HANDLE_ACDS_KIT   = 'acrwd-acds-kit';
-	public const HANDLE_CALC       = 'acrwd-settings-calc';
-	public const HANDLE_ROLES      = 'acrwd-role-multipliers';
-	public const HANDLE_TABS       = 'acrwd-settings-tabs';
+	public const HANDLE             = 'acrwd-admin';
+	public const HANDLE_ACDS_FONTS  = 'acrwd-acds-fonts';
+	public const HANDLE_ACDS_KIT    = 'acrwd-acds-kit';
+	public const HANDLE_CALC        = 'acrwd-settings-calc';
+	public const HANDLE_ROLES       = 'acrwd-role-multipliers';
+	public const HANDLE_TABS        = 'acrwd-settings-tabs';
+	public const HANDLE_REDEMPTIONS = 'acrwd-redemption-type';
 
 	public function register(): void {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
@@ -76,6 +77,23 @@ final class AssetLoader {
 				ACRWD_URL . 'assets/admin/settings-tabs.js',
 				array(),
 				$this->file_version( 'assets/admin/settings-tabs.js' ),
+				true
+			);
+		}
+
+		// The reward form is Pro: both the page and its script live in paths the free
+		// build strips, so the guard is class_exists, not the hook alone (canon
+		// dual-zip-build.md — a bare hook check would enqueue a file that is not
+		// there). The product picker borrows WooCommerce's own AJAX selectWoo rather
+		// than rendering every product into a <select> a large store would choke on.
+		if ( str_contains( $hook, 'acrwd-redemptions' ) && class_exists( RedemptionRulesPage::class ) ) {
+			wp_enqueue_script( 'wc-enhanced-select' );
+			wp_enqueue_style( 'woocommerce_admin_styles' );
+			wp_enqueue_script(
+				self::HANDLE_REDEMPTIONS,
+				ACRWD_URL . 'assets/admin/pro/redemption-type.js',
+				array(),
+				$this->file_version( 'assets/admin/pro/redemption-type.js' ),
 				true
 			);
 		}

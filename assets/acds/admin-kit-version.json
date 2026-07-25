@@ -1,10 +1,10 @@
 {
   "name": "australcode-admin-kit",
-  "version": "1.1.50",
-  "generated": "2026-07-20",
+  "version": "1.1.52",
+  "generated": "2026-07-22",
   "brand": "verde-austral-8.109",
   "files": {
-    "admin-kit.css": "77f43f6938ad97eb348bb471b0288bcca2c7bcec38471d8fa3fe4bb6a2b6f1a6",
+    "admin-kit.css": "418ce4e7168324f333410410e12f5f904b3c20e8eddd5a6be6053e6e78faae5e",
     "fonts.css": "dc4d6f989937dc48bb233f4bd836e3855daeca30f7e22d7d6181f102346bfc9a",
     "page-header.php": "19465f4c985bbb75e6218424de776ca325f57223c4967f7e7adbdee5c39b8235",
     "section-header.php": "6e1b6881614106862679a21e8e5c0dce64245d0573c124ae078b9feb993d6293",

@@ -29,7 +29,15 @@ final class FreemiusSdkGateway implements FreemiusGateway {
 
 	public function can_use_premium_code(): bool {
 		$fs = $this->fs();
-		return null !== $fs && $fs->can_use_premium_code();
+		// Two legs, not one. can_use_premium_code() answers ENTITLEMENT (a valid
+		// license or trial in fs_accounts), never which build is running: on the
+		// free-stripped ZIP with an active Pro license — the normal state right
+		// after buying, before the premium ZIP is installed — it returns true
+		// while is_premium() is false, so a bare gate lights up the Pro UI over
+		// a backend that was stripped out of the build (measured in aceml,
+		// FS-103). Freemius flips is_premium to false when it generates the free
+		// ZIP, so the second leg is what tells the two builds apart.
+		return null !== $fs && (bool) $fs->can_use_premium_code() && (bool) $fs->is_premium();
 	}
 
 	public function license_quota(): ?int {

@@ -4,15 +4,15 @@ Tags: woocommerce, loyalty, rewards, points, loyalty program
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Loyalty points for WooCommerce: earn on every order and redeem from a wallet — no coupon codes — on a fast custom-table ledger that scales.
+Loyalty points for WooCommerce: earn on every order, redeem from a wallet — no coupon codes. Switching from YITH? Import your balances.
 
 == Description ==
 
-Australcode Points and Rewards is a loyalty plugin for WooCommerce with one design goal: a points program that stays fast and predictable as your store grows. Points live in dedicated, append-only ledger tables and are redeemed straight from a wallet at checkout — no coupon codes to manage. Customers earn on every order and you control earning, redemption and display from a clean WordPress admin.
+Australcode Points and Rewards is a loyalty plugin for WooCommerce with one design goal: a points program that stays fast and predictable as your store grows. Every customer gets a points wallet backed by dedicated, append-only ledger tables, and they redeem points at checkout straight from that balance — no coupon codes to manage. Customers earn on every order and you control earning, redemption and display from a clean WordPress admin.
 
 Switching from another loyalty plugin? A built-in importer migrates your customers' point balances from **YITH WooCommerce Points and Rewards** — from the admin or with a WP-CLI command, dry-run included.
 
@@ -39,7 +39,7 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 
 * Extra earning bonuses: signup, daily-login streak, first order, approved review, birthday, profile completion, order-count milestone, cart-total threshold and lifetime-spend milestone.
 * Earning rules engine: multipliers or flat bonuses by category, customer role, order total and date range, applied first-match by priority, with a one-click dry-run preview over recent orders.
-* Advanced redemption: spend points on rewards you define — a fixed-amount coupon, a percentage discount or free shipping — single-use, with restrictions, expiry and an automatic refund if a coupon goes unused.
+* Advanced redemption: spend points on rewards you define — a fixed-amount coupon, a percentage discount, free shipping or a free product of your choosing — single-use, with restrictions, expiry and an automatic refund if a coupon goes unused.
 * Unlimited VIP tiers with per-tier earning multipliers, storefront badges (colour + icon) and a My Account progress bar, plus time-boxed campaigns ("double points weekend").
 * Two-sided referral program: customers share a link and both sides earn on the friend's first order.
 * Pro customer management: bulk add/subtract/expire, CSV import of adjustments with a dry-run preview, and block/unblock customers.
@@ -63,6 +63,7 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 4. VIP tiers — reward your most loyal customers with higher earning multipliers (Pro).
 5. Customers — per-customer balances and activity, all read from fast custom tables.
 6. Campaigns — schedule limited-time earning multipliers, like a double-points weekend, that stack on your base rate (Pro).
+7. Import — migrate your customers' point balances from YITH WooCommerce Points and Rewards, with a dry-run preview before anything is written.
 
 == External services ==
 
@@ -115,6 +116,10 @@ In dedicated custom tables (balances and an append-only transaction ledger), so 
 
 You set the redemption rate, a minimum number of points required to redeem, and the maximum percentage of a cart that can be paid with points.
 
+= Can customers redeem points at checkout? =
+
+Yes — that is the default. The redeem box sits in the cart and in the My Account rewards area, and the points come straight off the order total, like a payment. Nothing generates a coupon code you then have to send, chase or clean up.
+
 = Does it work with the block-based Cart and Checkout? =
 
 Yes. The My Account rewards area and points redemption work with both the classic checkout and the WooCommerce Cart and Checkout blocks, so customers can apply their points wherever you've set up checkout.
@@ -141,6 +146,13 @@ A few deliberate choices set it apart:
 Free users can ask questions in the WordPress.org support forum. A Pro license includes email support — write to info@australcode.io and we'll help you get your rewards program running.
 
 == Changelog ==
+
+= 1.1.0 =
+* Pro: a new reward type — give a free product. Pick any product and customers can spend their points on it; they get one unit free at checkout, with the usual expiry and restrictions.
+* Fixed: after buying Pro, the free version no longer presents Pro as already active. Between the purchase and installing the Pro download, the plugin recognized the license and switched everything on — the dashboard reported "License: Pro" and the settings screen offered Pro options that saved but never took effect, because the Pro code is not part of the free download. The plugin now waits until the Pro version is actually installed before unlocking anything.
+* Pro: the Referrals screen no longer asks you to wait for activity when the referral program is switched off. Both referral bonuses ship at 0, and while they are, customers are never shown a link to share — so no referral could ever appear. The screen now says so and links to the setting.
+* Fixed: buttons across the admin screens were missing their keyboard focus outline, making the plugin hard to navigate without a mouse. Every button now shows a visible focus ring.
+* Fixed: the CSV file picker on the Customers screen no longer overflows its panel on a phone.
 
 = 1.0.3 =
 * Added: a "Support Forum" link in the plugin menu, pointing at the plugin's support forum on WordPress.org.
@@ -231,6 +243,9 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds a free-product reward (Pro) and fixes the free version presenting Pro as active after a purchase, before the Pro download is installed — settings you set there never took effect. Also restores the keyboard focus outline on admin buttons. No breaking changes.
 
 = 1.0.3 =
 Adds a "Support Forum" link to the plugin menu and fixes the License screen, which showed an empty page to Pro owners. No breaking changes.

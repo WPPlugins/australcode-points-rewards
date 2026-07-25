@@ -82,7 +82,7 @@ final class UpgradePage {
 		$acds_is_pro             = $this->gate->is_pro_active();
 		$acds_pro_features       = array(
 			__( 'Earning rules engine with conditions, priority and a dry-run preview', 'australcode-points-rewards' ),
-			__( 'Advanced redemption: points become single-use coupons (fixed / percent / free shipping)', 'australcode-points-rewards' ),
+			__( 'Advanced redemption: points become single-use coupons (fixed / percent / free shipping / a free product)', 'australcode-points-rewards' ),
 			__( 'VIP tiers with earning multipliers, badges and a progress bar', 'australcode-points-rewards' ),
 			__( 'Time-boxed campaigns that stack on the base rate', 'australcode-points-rewards' ),
 			__( 'Bonus points: signup, daily login, first order, review, birthday, profile, order-count, cart-total and lifetime spend', 'australcode-points-rewards' ),

@@ -23,8 +23,12 @@ interface FreemiusGateway {
 	/**
 	 * True if premium code should be available now.
 	 *
-	 * Maps to acrwd_fs()->can_use_premium_code() — covers active paid licenses
-	 * AND trials. The central "is Pro active?" gate.
+	 * Two dimensions, both required: entitlement (an active paid license OR a
+	 * trial, acrwd_fs()->can_use_premium_code()) AND the premium build actually
+	 * running (acrwd_fs()->is_premium()). Entitlement alone is not enough — the
+	 * free ZIP is stripped of the Pro code, so opening Pro features on it yields
+	 * UI over a missing backend. Implementations compose both legs; consumers
+	 * ask this one question. The central "is Pro active?" gate.
 	 */
 	public function can_use_premium_code(): bool;
 

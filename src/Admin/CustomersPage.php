@@ -294,7 +294,7 @@ final class CustomersPage {
 		echo '<input type="text" id="acrwd-reason" name="reason" class="regular-text" maxlength="180" placeholder="'
 			. esc_attr__( 'e.g. Goodwill gesture', 'australcode-points-rewards' ) . '"></p>';
 
-		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Apply adjustment', 'australcode-points-rewards' ) . '</button></p>';
+		echo '<p><button type="submit" class="acds-btn acds-btn--primary">' . esc_html__( 'Apply adjustment', 'australcode-points-rewards' ) . '</button></p>';
 		echo '</form></div></div>';
 	}
 
@@ -516,9 +516,9 @@ final class CustomersPage {
 			. esc_html__( 'Search customers', 'australcode-points-rewards' ) . '</label>';
 		echo '<input type="search" id="acrwd-customer-search" name="s" value="' . esc_attr( $search )
 			. '" placeholder="' . esc_attr__( 'Name, email or user ID', 'australcode-points-rewards' ) . '" />';
-		echo ' <button type="submit" class="button">' . esc_html__( 'Search customers', 'australcode-points-rewards' ) . '</button>';
+		echo ' <button type="submit" class="acds-btn acds-btn--secondary">' . esc_html__( 'Search customers', 'australcode-points-rewards' ) . '</button>';
 		if ( '' !== $search ) {
-			echo ' <a class="button-link" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">'
+			echo ' <a class="acds-btn acds-btn--ghost" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">'
 				. esc_html__( 'Clear', 'australcode-points-rewards' ) . '</a>';
 		}
 		echo '</p></form>';

@@ -32,6 +32,7 @@ use Australcode\Rewards\Infrastructure\Database\Migrations\M0006AddTierBadge;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0007AddBalanceBlocked;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0008CreateEarningRulesTable;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0009CreateRedemptionRulesTable;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0010AddRedemptionRuleProduct;
 use Australcode\Rewards\Infrastructure\Database\Migrator;
 use Australcode\Rewards\Infrastructure\Earning\MetaEarningOverrideResolver;
 use Australcode\Rewards\Infrastructure\EarningRule\CustomTableEarningRuleRepository;
@@ -132,6 +133,10 @@ final class Container implements ContainerInterface {
 				// M0009 (redemption rules table) is Pro/@fs_premium_only.
 				if ( class_exists( M0009CreateRedemptionRulesTable::class ) ) {
 					$migrations[] = new M0009CreateRedemptionRulesTable();
+				}
+				// M0010 (product_id on redemption rules) is Pro/@fs_premium_only.
+				if ( class_exists( M0010AddRedemptionRuleProduct::class ) ) {
+					$migrations[] = new M0010AddRedemptionRuleProduct();
 				}
 				return new Migrator( $migrations );
 			}

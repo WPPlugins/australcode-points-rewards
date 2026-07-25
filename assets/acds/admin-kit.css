@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.50 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.1.52 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: wp-plugin-design (hub skills).
    Identidad: Verde Austral (decisión 8.109) — brand record:
@@ -2063,6 +2063,11 @@ select.acds-select:focus {
 }
 .acds-root .notice { margin: var(--acds-sp-4) 0 var(--acds-sp-5); }
 
+/* B-585 / wp:L-085 — guard del atributo [hidden]: `el.hidden` sobre primitivos
+   con display propio (.acds-field flex, etc.) es no-op visual SIN error (origen
+   autor > UA). El guard restaura el contrato del atributo dentro del kit. */
+.acds-root [hidden] { display: none !important; }
+
 /* B-508 — clearance del badge de plugin de Freemius en mobile.
    El SDK marca sus notices con `.fs-has-title` y les reserva un `margin-bottom:30px
    !important` FIJO para hacerle sitio a `label.fs-plugin-title`, que va
@@ -2180,12 +2185,19 @@ select.acds-select:focus {
   border-radius: var(--acds-radius-lg);
   padding: 12px 18px;
   display: flex;
+  /* B-574(a) — sin wrap, el CTA primario sale del viewport a 375px (medido 119px
+     fuera en email-marketing baseline 07-22; mismo mecanismo B-437/B-418). */
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   box-shadow: var(--acds-shadow-xs);
 }
 .acds-root .acds-savebar__hint { font-size: var(--acds-fs-12); color: var(--acds-fg-muted); }
-.acds-root .acds-savebar__actions { margin-left: auto; display: flex; gap: 10px; }
+.acds-root .acds-savebar__actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
+
+/* B-574(d) — guard anti-misuse (FD-005, email-marketing 07-22): un <textarea> con la
+   clase .acds-input hereda height:32px y colapsa a una línea. El elemento manda. */
+.acds-root textarea.acds-input { height: auto; min-height: 80px; }
 
 /* F-003 — wp-list-table con table-layout:fixed parte caracteres en mobile estrecho
    (≤600). Patrón Stripe: scroll horizontal en bloque, no char-break. En el kit para
@@ -2666,7 +2678,9 @@ select.acds-select:focus {
   border-radius: 50%;
   animation: acds-spin 0.6s linear infinite;
 }
-.acds-test-action__result { display: inline-flex; align-items: center; gap: var(--acds-sp-2); font-size: var(--acds-fs-12); }
+/* inline, NO inline-flex: con contenido mixto (texto + link) el flex fragmenta en
+   flex-items anónimos a viewport angosto (B-585, audit email-marketing P.1). */
+.acds-test-action__result { display: inline; font-size: var(--acds-fs-12); }
 .acds-test-action__result--ok { color: var(--acds-status-success-fg); }
 .acds-test-action__result--error { color: var(--acds-status-error-fg); }
 .acds-test-action:not(.is-loading) .acds-test-action__spinner { display: none; }

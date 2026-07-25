@@ -23,8 +23,8 @@ final class LicenseGate {
 	/**
 	 * True if Pro features should be available now.
 	 *
-	 * Delegates to the SDK's can_use_premium_code() — covers active paid licenses
-	 * and trials.
+	 * Delegates to the port, which requires both entitlement (paid license or
+	 * trial) and the premium build running.
 	 */
 	public function is_pro_active(): bool {
 		return $this->freemius->can_use_premium_code();
