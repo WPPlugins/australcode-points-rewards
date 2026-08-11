@@ -56,13 +56,20 @@ final class UpgradePage {
 	}
 
 	public function add_submenu(): void {
-		$is_pro = $this->gate->is_pro_active();
+		// Not is_pro_active(): a customer who has paid but is still on the free
+		// build was being offered "Upgrade" for something they already own. The
+		// GATE stays the composite question; the LABEL follows the entitlement.
+		// A lapsed license counts too (B-1193): they own one, it just needs
+		// renewing, and "Upgrade" would send them to buy a second.
+		$has_license = $this->gate->is_pro_active()
+			|| $this->gate->needs_premium_build()
+			|| $this->gate->has_lapsed_license();
 		add_submenu_page(
 			AdminMenu::ROOT_SLUG,
-			$is_pro
+			$has_license
 				? __( 'License — Australcode Rewards', 'australcode-points-rewards' )
 				: __( 'Upgrade — Australcode Rewards', 'australcode-points-rewards' ),
-			$is_pro
+			$has_license
 				? __( 'License', 'australcode-points-rewards' )
 				: __( 'Upgrade', 'australcode-points-rewards' ),
 			self::CAPABILITY,
@@ -80,6 +87,17 @@ final class UpgradePage {
 		$acds_upgrade_url        = $this->gate->upgrade_url();
 		$acds_can_manage_license = UpgradeCta::can_manage_license();
 		$acds_is_pro             = $this->gate->is_pro_active();
+		// The kit implements both of these and defaults them to something
+		// backwards-compatible, so leaving them unset degraded silently: "Manage
+		// license" fell back to the PRICING url, and the third state never
+		// rendered at all. The markup was shipping in every customer's ZIP as
+		// dead code.
+		$acds_account_url         = $this->gate->account_url();
+		$acds_needs_premium_build = $this->gate->needs_premium_build();
+		// Fourth state (B-1193). Plan 52006 runs is_block_features:true, so an
+		// expired license switches Pro off — and without this the page pitches a
+		// PURCHASE to someone who only has to renew.
+		$acds_has_lapsed_license = $this->gate->has_lapsed_license();
 		$acds_pro_features       = array(
 			__( 'Earning rules engine with conditions, priority and a dry-run preview', 'australcode-points-rewards' ),
 			__( 'Advanced redemption: points become single-use coupons (fixed / percent / free shipping / a free product)', 'australcode-points-rewards' ),
@@ -93,15 +111,35 @@ final class UpgradePage {
 		);
 		echo '<div class="wrap acds-root acrwd-page"><div class="acds-wrap">';
 		$this->render_page_header(
-			$acds_is_pro
+			( $acds_is_pro || $acds_needs_premium_build || $acds_has_lapsed_license )
 				? __( 'License', 'australcode-points-rewards' )
 				: __( 'Upgrade', 'australcode-points-rewards' ),
-			$acds_is_pro
-				? __( 'Your Pro license is active — every growth feature below is included.', 'australcode-points-rewards' )
-				: __( 'Unlock the Pro growth engine: earning rules, VIP tiers, campaigns and referrals.', 'australcode-points-rewards' ),
+			$this->header_sub( $acds_is_pro, $acds_needs_premium_build, $acds_has_lapsed_license ),
 			$this->dashboard_back_action()
 		);
 		require ACRWD_PATH . 'assets/acds/upgrade-page.php';
 		echo '</div></div>';
+	}
+
+	/**
+	 * The lede for each of the four states. The two middle ones are the whole
+	 * point: "you paid, one install left" and "you paid, it lapsed" instead of a
+	 * pitch to buy. Branch order mirrors assets/acds/upgrade-page.php, or the
+	 * header and the body would narrate different states on the same screen.
+	 */
+	private function header_sub( bool $is_pro, bool $needs_build, bool $has_lapsed ): string {
+		if ( $is_pro ) {
+			return __( 'Your Pro license is active — every growth feature below is included.', 'australcode-points-rewards' );
+		}
+
+		if ( $needs_build ) {
+			return __( 'Your license is active. Install the Pro version to switch these features on.', 'australcode-points-rewards' );
+		}
+
+		if ( $has_lapsed ) {
+			return __( 'Your license expired, so the Pro features are paused. Your data is intact and comes back the moment you renew.', 'australcode-points-rewards' );
+		}
+
+		return __( 'Unlock the Pro growth engine: earning rules, VIP tiers, campaigns and referrals.', 'australcode-points-rewards' );
 	}
 }

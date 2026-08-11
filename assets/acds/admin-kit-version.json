@@ -1,17 +1,18 @@
 {
   "name": "australcode-admin-kit",
-  "version": "1.1.52",
-  "generated": "2026-07-22",
+  "version": "1.1.81",
+  "generated": "2026-08-10",
   "brand": "verde-austral-8.109",
   "files": {
-    "admin-kit.css": "418ce4e7168324f333410410e12f5f904b3c20e8eddd5a6be6053e6e78faae5e",
+    "admin-kit.css": "583e30adb659d6740a66213c8e1e15fc012bde0fea21eba60ff41d753d6a4580",
     "fonts.css": "dc4d6f989937dc48bb233f4bd836e3855daeca30f7e22d7d6181f102346bfc9a",
+    "menu-icon.php": "f856a0ad3cb5502dd124937b4ed3ef17e52aee73b34f3790946cc704a1c19ed6",
     "page-header.php": "19465f4c985bbb75e6218424de776ca325f57223c4967f7e7adbdee5c39b8235",
     "section-header.php": "6e1b6881614106862679a21e8e5c0dce64245d0573c124ae078b9feb993d6293",
-    "menu-icon.php": "f856a0ad3cb5502dd124937b4ed3ef17e52aee73b34f3790946cc704a1c19ed6",
-    "upgrade-page.php": "639d2940da7c7056424ed274247e54f38b233a3fe8460ff03e1ec58ed45acff3",
+    "upgrade-page.php": "31ffccd2ddf8f99f71124b10077f5846e96cc28575f134b5ad15aa9def366ee5",
     "fonts.woff2.bundle": "0fa41a936075cec47d67fa41384d14e8c17352c23155c6163ec42c76558dced3"
   },
+  "content_sha256": "b4a0822882acf164bdbb2852e00439f1035d1bffa852002d1189842954752997",
   "fonts": "inter-400.woff2 inter-500.woff2 inter-600.woff2 inter-700.woff2 jetbrains-mono-400.woff2 jetbrains-mono-500.woff2 jetbrains-mono-600.woff2",
   "text_domain": "australcode-points-rewards",
   "upgrade_surface": true

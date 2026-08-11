@@ -21,6 +21,7 @@ use Australcode\Rewards\Admin\TiersPage;
 use Australcode\Rewards\Admin\UpgradePage;
 use Australcode\Rewards\Frontend\Blocks;
 use Australcode\Rewards\Frontend\CartPointsNotice;
+use Australcode\Rewards\Frontend\CartRedeemBlock;
 use Australcode\Rewards\Frontend\FloatingWidget;
 use Australcode\Rewards\Frontend\FrontendAssets;
 use Australcode\Rewards\Frontend\MyAccountRewards;
@@ -110,6 +111,7 @@ final class Plugin {
 		$this->container->get( Blocks::class )->register();
 		$this->container->get( ProductPointsHook::class )->register();
 		$this->container->get( CartPointsNotice::class )->register();
+		$this->container->get( CartRedeemBlock::class )->register();
 		$this->container->get( MyAccountRewards::class )->register();
 		$this->container->get( FloatingWidget::class )->register();
 		$this->container->get( OrderEmailPoints::class )->register();

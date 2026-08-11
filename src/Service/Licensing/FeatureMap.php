@@ -32,6 +32,11 @@ final class FeatureMap {
 	}
 
 	/**
+	 * @internal `acrwd_pro_forced_values` is a defense-in-depth seam, NOT a public
+	 * extension point: it exists so the Pro settings keep their free values even if
+	 * `wp_options` is edited directly. Documenting it would advertise the way to
+	 * defeat it, so it stays out of the Help catalogue.
+	 *
 	 * @return array<string,mixed>
 	 */
 	public function forced_values(): array {

@@ -36,6 +36,20 @@ final class CustomersPage {
 	/** Shared notice transient prefix — the Pro tools (CustomerAdminPro) flash here too. */
 	public const FLASH_PREFIX = 'acrwd_customers_notice_';
 
+	/**
+	 * @internal Render slots that CustomerAdminPro fills, so this page can emit the
+	 * Pro columns without referencing a class the free build does not ship. They
+	 * carry no stable contract for third parties — the argument list follows
+	 * whatever the table needs — so they stay out of the Help catalogue:
+	 *
+	 *   acrwd_customers_tools · acrwd_customers_bulk_toolbar ·
+	 *   acrwd_customers_head_check · acrwd_customers_head_actions ·
+	 *   acrwd_customers_row_check · acrwd_customers_row_actions
+	 *
+	 * HooksCatalogParityTest exempts exactly the names written above. Adding a slot
+	 * without adding it here fails CI, which is the point.
+	 */
+
 	private const CAPABILITY   = 'manage_woocommerce';
 	private const PAGE_SLUG    = 'acrwd-customers';
 	private const PER_PAGE     = 20;
@@ -98,6 +112,8 @@ final class CustomersPage {
 		 * The Pro "points updated" email listens here; bulk and CSV-import adjustments
 		 * deliberately do NOT fire it (no per-customer email on batch ops). No listener
 		 * in the free build.
+		 *
+		 * @hook acrwd_points_adjusted action ( int $user_id, int $points )
 		 *
 		 * @param int $user_id Customer id.
 		 * @param int $points  Signed points adjusted (positive added, negative removed).
@@ -198,6 +214,8 @@ final class CustomersPage {
 	 * Human label for a customer's tier id, resolved by the Pro tier service via
 	 * the `acrwd_tier_label` filter. Empty string in the free build (no listener)
 	 * or when the customer has no tier.
+	 *
+	 * @hook acrwd_tier_label filter ( string $label, string $tier_id )
 	 */
 	private function tier_label( string $tier_id ): string {
 		if ( '' === $tier_id ) {
@@ -288,10 +306,10 @@ final class CustomersPage {
 		echo '<input type="hidden" name="user_id" value="' . esc_attr( (string) $user_id ) . '">';
 
 		echo '<p><label for="acrwd-points">' . esc_html__( 'Points (use a negative number to deduct)', 'australcode-points-rewards' ) . '</label><br>';
-		echo '<input type="number" step="1" id="acrwd-points" name="points" class="small-text" value="0" required></p>';
+		echo '<input type="number" step="1" id="acrwd-points" name="points" class="acds-input acrwd-input-num" value="0" required></p>';
 
 		echo '<p><label for="acrwd-reason">' . esc_html__( 'Reason (optional)', 'australcode-points-rewards' ) . '</label><br>';
-		echo '<input type="text" id="acrwd-reason" name="reason" class="regular-text" maxlength="180" placeholder="'
+		echo '<input type="text" id="acrwd-reason" name="reason" class="acds-input" maxlength="180" placeholder="'
 			. esc_attr__( 'e.g. Goodwill gesture', 'australcode-points-rewards' ) . '"></p>';
 
 		echo '<p><button type="submit" class="acds-btn acds-btn--primary">' . esc_html__( 'Apply adjustment', 'australcode-points-rewards' ) . '</button></p>';
@@ -314,7 +332,7 @@ final class CustomersPage {
 		$offset  = ( $paged - 1 ) * self::PER_PAGE;
 		$entries = $this->wallet->get_transactions( $user_id, self::PER_PAGE, $offset );
 
-		echo '<table class="wp-list-table widefat striped acrwd-table-cards"><thead><tr>';
+		echo '<table class="acds-tbl acds-table-cards"><thead><tr>';
 		echo '<th>' . esc_html__( 'Date', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Type', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Points', 'australcode-points-rewards' ) . '</th>';
@@ -346,7 +364,7 @@ final class CustomersPage {
 		echo '<tr>';
 		echo '<td data-label="' . esc_attr__( 'Date', 'australcode-points-rewards' ) . '">' . esc_html( $when ) . '</td>';
 		echo '<td data-label="' . esc_attr__( 'Type', 'australcode-points-rewards' ) . '">' . esc_html( self::type_label( $entry->type ) ) . '</td>';
-		echo '<td class="acrwd-cell-key" data-label="' . esc_attr__( 'Points', 'australcode-points-rewards' ) . '">' . esc_html( $this->signed( $entry->points_delta ) ) . '</td>';
+		echo '<td class="acds-cell-key" data-label="' . esc_attr__( 'Points', 'australcode-points-rewards' ) . '">' . esc_html( $this->signed( $entry->points_delta ) ) . '</td>';
 		echo '<td data-label="' . esc_attr__( 'Balance', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $entry->balance_after ) ) . '</td>';
 		echo '<td data-label="' . esc_attr__( 'Reason', 'australcode-points-rewards' ) . '">' . esc_html( $reason ) . '</td>';
 		echo '</tr>';
@@ -436,17 +454,21 @@ final class CustomersPage {
 			do_action( 'acrwd_customers_bulk_toolbar' );
 		}
 
-		echo '<table class="wp-list-table widefat fixed striped acrwd-table-cards"><thead><tr>';
+		echo '<table class="acds-tbl acds-table-cards acrwd-tbl-fixed"><thead><tr>';
 		if ( $is_pro ) {
 			do_action( 'acrwd_customers_head_check' );
 		}
-		echo '<th>' . esc_html__( 'Customer', 'australcode-points-rewards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Email', 'australcode-points-rewards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Balance', 'australcode-points-rewards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Lifetime earned', 'australcode-points-rewards' ) . '</th>';
-		echo '<th>' . esc_html__( 'Lifetime redeemed', 'australcode-points-rewards' ) . '</th>';
+		// Las clases `acrwd-col-*` son el ancla de los anchos que `table-layout: fixed`
+		// exige (FD-202). Por NOMBRE y no por `nth-child`: la tabla tiene 8 columnas en
+		// Pro y 5 en free (checkbox, Tier y Actions son condicionales), así que cualquier
+		// regla posicional le da a `Customer` el ancho del checkbox en el build free.
+		echo '<th class="acrwd-col-customer">' . esc_html__( 'Customer', 'australcode-points-rewards' ) . '</th>';
+		echo '<th class="acrwd-col-email">' . esc_html__( 'Email', 'australcode-points-rewards' ) . '</th>';
+		echo '<th class="acrwd-col-num">' . esc_html__( 'Balance', 'australcode-points-rewards' ) . '</th>';
+		echo '<th class="acrwd-col-num">' . esc_html__( 'Lifetime earned', 'australcode-points-rewards' ) . '</th>';
+		echo '<th class="acrwd-col-num">' . esc_html__( 'Lifetime redeemed', 'australcode-points-rewards' ) . '</th>';
 		if ( $is_pro ) {
-			echo '<th>' . esc_html__( 'Tier', 'australcode-points-rewards' ) . '</th>';
+			echo '<th class="acrwd-col-tier">' . esc_html__( 'Tier', 'australcode-points-rewards' ) . '</th>';
 			do_action( 'acrwd_customers_head_actions' );
 		}
 		echo '</tr></thead><tbody>';
@@ -491,18 +513,18 @@ final class CustomersPage {
 		if ( $is_pro ) {
 			do_action( 'acrwd_customers_row_check', $balance->user_id );
 		}
-		echo '<td data-label="' . esc_attr__( 'Customer', 'australcode-points-rewards' ) . '"><a href="' . esc_url( $this->detail_url( $balance->user_id ) ) . '">' . esc_html( $name ) . '</a>';
+		echo '<td class="acrwd-col-customer" data-label="' . esc_attr__( 'Customer', 'australcode-points-rewards' ) . '"><a href="' . esc_url( $this->detail_url( $balance->user_id ) ) . '">' . esc_html( $name ) . '</a>';
 		if ( $is_pro && $is_blocked ) {
 			echo ' <span class="acds-badge acds-badge--error">' . esc_html__( 'Blocked', 'australcode-points-rewards' ) . '</span>';
 		}
 		echo '</td>';
-		echo '<td data-label="' . esc_attr__( 'Email', 'australcode-points-rewards' ) . '">' . esc_html( $email ) . '</td>';
-		echo '<td class="acrwd-cell-key" data-label="' . esc_attr__( 'Balance', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->points_balance ) ) . '</td>';
-		echo '<td data-label="' . esc_attr__( 'Lifetime earned', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->lifetime_earned ) ) . '</td>';
-		echo '<td data-label="' . esc_attr__( 'Lifetime redeemed', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->lifetime_redeemed ) ) . '</td>';
+		echo '<td class="acrwd-col-email" data-label="' . esc_attr__( 'Email', 'australcode-points-rewards' ) . '">' . esc_html( $email ) . '</td>';
+		echo '<td class="acds-cell-key acrwd-col-num" data-label="' . esc_attr__( 'Balance', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->points_balance ) ) . '</td>';
+		echo '<td class="acrwd-col-num" data-label="' . esc_attr__( 'Lifetime earned', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->lifetime_earned ) ) . '</td>';
+		echo '<td class="acrwd-col-num" data-label="' . esc_attr__( 'Lifetime redeemed', 'australcode-points-rewards' ) . '">' . esc_html( number_format_i18n( $balance->lifetime_redeemed ) ) . '</td>';
 		if ( $is_pro ) {
 			$tier = $this->tier_label( $balance->tier_id );
-			echo '<td data-label="' . esc_attr__( 'Tier', 'australcode-points-rewards' ) . '">' . esc_html( '' !== $tier ? $tier : '—' ) . '</td>';
+			echo '<td class="acrwd-col-tier" data-label="' . esc_attr__( 'Tier', 'australcode-points-rewards' ) . '">' . esc_html( '' !== $tier ? $tier : '—' ) . '</td>';
 			do_action( 'acrwd_customers_row_actions', $balance->user_id, $is_blocked );
 		}
 		echo '</tr>';

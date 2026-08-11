@@ -325,6 +325,47 @@ final class Settings {
 		return array() === $statuses ? array( 'completed' ) : $statuses;
 	}
 
+	/**
+	 * The earning rate as a whole-number ratio the shopper (and the merchant) can
+	 * read: 0.03 points per unit becomes "100 → 3", not a decimal to decode.
+	 *
+	 * It lives on the VO because two surfaces phrase the same rate — the Settings
+	 * form and the storefront empty state — and a second copy of this arithmetic
+	 * is a promise that can drift away from what the store actually pays out.
+	 *
+	 * @return array{per:int,points:float}
+	 */
+	public static function ratio_for_rate( float $rate ): array {
+		if ( $rate <= 0 ) {
+			return array(
+				'per'    => 1,
+				'points' => 0.0,
+			);
+		}
+		foreach ( array( 1, 10, 100, 1000, 10000 ) as $per ) {
+			$points = $rate * $per;
+			if ( abs( $points - round( $points ) ) < 0.000001 ) {
+				return array(
+					'per'    => $per,
+					'points' => round( $points ),
+				);
+			}
+		}
+		return array(
+			'per'    => 1,
+			'points' => $rate,
+		);
+	}
+
+	/**
+	 * This settings object's own earning rate as a ratio.
+	 *
+	 * @return array{per:int,points:float}
+	 */
+	public function earning_ratio(): array {
+		return self::ratio_for_rate( $this->points_per_currency_unit );
+	}
+
 	private static function sanitize_rounding( string $value ): string {
 		return in_array( $value, array( 'floor', 'round', 'ceil' ), true ) ? $value : 'floor';
 	}

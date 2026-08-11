@@ -1,10 +1,10 @@
-=== Australcode Points and Rewards for WooCommerce ===
+=== Australcode Loyalty Program, Points and Rewards for WooCommerce ===
 Contributors: australcode
-Tags: woocommerce, loyalty, rewards, points, loyalty program
+Tags: loyalty, loyalty program, points and rewards, reward points, points
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,8 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 
 * Earn points on every order, at a rate you choose, awarded when the order is processing or completed.
 * Per-product and per-category earning multipliers, and per-product/category exclusions.
-* Redeem points for a cart discount (wallet or coupon style), with a minimum-to-redeem and a max-percentage-of-cart cap.
+* Redeem points straight from the wallet for a cart discount — no coupon code is generated — with a minimum-to-redeem and a max-percentage-of-cart cap.
+* Redeem from the cart itself — in the classic cart and in the block-based cart, where the redeem field sits in Cart totals next to the coupon field.
 * "Earn X points" message on product pages and in the cart.
 * My Account rewards area with balance, lifetime totals and history.
 * Optional floating points widget.
@@ -31,7 +32,7 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 * CSV export of customers with their balances.
 * Earning controls: rounding mode, exclude items on sale, and guest orders linked to the customer's points once they register.
 * Developer-friendly: `acrwd_*` actions and filters to wire points into your own logic.
-* Fully translated into Spanish (es_ES / es_CL) — programa de puntos y recompensas para WooCommerce, listo en español.
+* Fully translated into Spanish (es_ES and es_CL), so Spanish-speaking stores get the whole plugin in their own language.
 * HPOS-compatible (WooCommerce High-Performance Order Storage).
 * Built on custom tables for fast, scalable reads — no autoloaded option bloat.
 
@@ -58,7 +59,7 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 == Screenshots ==
 
 1. Dashboard — points in circulation with a 30-day trend, top earners and who is active right now, all from a fast custom-table ledger.
-2. My Account rewards area — customers see their points balance, redeem points on their current cart and review their full earn/redeem history.
+2. My Account rewards area — customers see their balance, redeem points straight onto the current cart (no coupon code involved) and review their full earn/redeem history.
 3. Settings — configure earning, redemption and display, with inline guidance and a recommendation for each non-obvious option.
 4. VIP tiers — reward your most loyal customers with higher earning multipliers (Pro).
 5. Customers — per-customer balances and activity, all read from fast custom tables.
@@ -122,7 +123,7 @@ Yes — that is the default. The redeem box sits in the cart and in the My Accou
 
 = Does it work with the block-based Cart and Checkout? =
 
-Yes. The My Account rewards area and points redemption work with both the classic checkout and the WooCommerce Cart and Checkout blocks, so customers can apply their points wherever you've set up checkout.
+Yes, and the redeem field is in the cart itself in both. In the block-based cart it sits inside Cart totals, next to where coupons go; in the classic cart it sits above the totals. The My Account rewards area works with both as well, and the points come off the order total either way.
 
 = When do points expire? =
 
@@ -138,14 +139,70 @@ A few deliberate choices set it apart:
 
 * **Redeem from a wallet, not a coupon.** Customers spend points directly at checkout — no auto-generated coupon codes to manage or clean up.
 * **Built on custom tables, not user meta.** Balances and history live in dedicated, append-only ledger tables, so reads stay fast as your customer base grows.
-* **Generous free tier.** Earning rules, redemption, the My Account area, product/cart messaging and dark mode are all free; Pro adds automation (bonuses, referrals, expiration, unlimited tiers and campaigns).
+* **Generous free tier.** Earning with per-product and per-category rates, wallet redemption, the My Account area, product/cart messaging, shortcodes and blocks, the YITH importer and dark mode are all free; Pro adds automation (an earning-rules engine, bonus events, VIP tiers, campaigns, referrals and expiration).
 * **Clean, focused admin.** A single, uncluttered settings area rather than a sprawl of options.
+
+= Can I restyle the rewards surfaces to match my theme? =
+
+You mostly don't have to. The customer-facing surfaces inherit your theme: text color, fonts and the hairlines/backgrounds derive from whatever the surrounding page is using, so they follow a light or a dark theme on their own. Where a block theme publishes a brand color (`primary`, `accent` or `accent-1`), it is picked up too.
+
+To go further, add CSS variables on `.acfk.acrwd-scope` — the class every rewards fragment carries:
+
+`.acfk.acrwd-scope { --acrwd-accent: #b3005e; }`
+
+* `--acrwd-accent` — accent for figures, the tier multiplier, the progress bar and the focus ring. Also settable without code in **Settings → Display**. Leave it unset and the theme's own brand color is used.
+* `--acrwd-fg` — text color for the rewards surfaces. Unset means "inherit from the page", which is almost always what you want.
+* `--acrwd-muted` — secondary text: the points value under a balance, timestamps in the history table, help lines. Unset inherits from the page at reduced emphasis.
+* `--acrwd-border` — the hairlines around cards and between history rows.
+* `--acrwd-surface` — the card background behind the balance, the redemption list and the history table.
+* `--acfk-radius`, `--acfk-gap`, `--acfk-hairline`, `--acfk-wash` — corner radius, spacing and the neutral lines/backgrounds shared by every Australcode plugin on the storefront.
+
+The last three are the same four variables the built-in dark mode sets, so if you are theming a dark surface on a light theme you can set them directly instead of enabling dark mode.
+
+The floating widget keeps its own fill (`--acrwd-accent`, or the plugin's green) rather than inheriting the theme's, because it carries text on top and an inherited color cannot be checked for contrast in advance.
+
+= Which actions and filters can I hook into? =
+
+The full catalogue, with argument lists, is on the plugin's Help screen (Rewards → Help). Hooks marked (Pro) fire only when the Pro version is installed; the rest are in the free version:
+
+Filters:
+
+* `acrwd_earning_multiplier` — ( int $points, int $user_id, WC_Order $order ) — stack an extra multiplier on top of the base and per-role amounts.
+* `acrwd_role_earning_multiplier` — ( float $multiplier, int $user_id, string[] $roles ) — customise the per-role earning multiplier.
+* `acrwd_earning_bonus_points` — ( int $bonus, int $user_id, WC_Order $order ) — add flat bonus points after every multiplier has been applied.
+* `acrwd_order_earned_points` — ( int $fallback, WC_Order $order ) — read what an order earned (the ledger amount once awarded, otherwise a preview), to show the figure on your thank-you page.
+* `acrwd_account_endpoint` — ( string $endpoint ) — change the My Account "Rewards" endpoint slug.
+* `acrwd_enqueue_frontend` — ( bool $should ) — force-load the storefront CSS where the plugin cannot detect its own output, which happens with some page builders.
+* `acrwd_tier_label` — ( string $label, string $tier_id ) — supply the display label for a VIP tier if you render tiers yourself.
+
+Actions:
+
+* `acrwd_points_earned` — ( int $user_id, WC_Order $order ) — fires after an order's points are awarded.
+* `acrwd_points_adjusted` — ( int $user_id, int $points ) — fires after you adjust a balance by hand; the points are signed.
+* `acrwd_myaccount_after_summary` — ( int $user_id, Balance $balance ) — fires in the My Account "Rewards" tab after the balance summary, so you can add your own panel.
+* `acrwd_tier_changed` (Pro) — ( int $user_id, ?Tier $tier ) — fires when a customer's VIP tier changes; `$tier` is null when they drop below the lowest one.
+* `acrwd_email_points_expiring` (Pro) — ( int $user_id, int $points, string $expires ) — fires per customer when the expiry reminder runs, to send your own notification.
 
 = Do you offer support? =
 
 Free users can ask questions in the WordPress.org support forum. A Pro license includes email support — write to info@australcode.io and we'll help you get your rewards program running.
 
 == Changelog ==
+
+= 1.2.0 =
+* The plugin now appears in your Plugins list as "Australcode Loyalty Program, Points and Rewards for WooCommerce". Only the display name changed — your settings, points, ledger and history are untouched, and nothing needs reconfiguring.
+* Fixed: on the free version, saving Settings no longer switches off "Only reward reviews from verified purchases". That option is configured on Pro, and because its checkbox is not part of the free download, every save on free quietly reset it — so a store that moved between builds could start paying review points for unverified reviews without any sign that anything had changed.
+* Fixed: after buying Pro, the plugin no longer calls you a free user while you wait to install the Pro download. The dashboard said "License: Free" and the menu offered "Upgrade" to someone who had already paid; it now says the license is active and points you at the download.
+* Fixed: on Pro, the "Manage license" button went to the pricing page — offering to sell you what you already own. It now opens your account.
+* Fixed: the Settings screen no longer opens scrolled past its own tab bar, which hid the five tabs behind the WordPress toolbar and dropped you into the middle of the form.
+* Fixed: the free version no longer shows two "Upgrade" entries in the plugin menu.
+* Improved: Settings now warns you before you leave with unsaved changes, instead of discarding them silently.
+* Improved: the Campaigns, Earning rules, Redemption rewards and Referrals tables now show status as a colour-coded badge instead of plain text — and a campaign whose dates have passed reads "Ended" rather than "Paused", so you can tell a campaign you paused from one that simply finished.
+* Improved: a customer with no points yet now sees how to earn some, with your store's actual earning rate, instead of a bare "No points activity yet."
+* New: you can now redeem points directly in the block-based cart. Until now that cart only showed a notice telling you to go to My Account, which meant leaving the cart, finding the Rewards page, applying, and coming back — five steps at the moment you had already decided to buy. The redeem field now sits in Cart totals, next to the coupon field, exactly like the classic cart. The amount you can redeem updates on its own when you change quantities.
+* Fixed: the rewards list in My Account was indented out of line with the rest of the panel — noticeably so on a phone, where it took up a tenth of the width.
+* Improved: the admin screens now use the shared Australcode interface components throughout — form fields, dropdowns, help text and tables. Rows are tighter, fields respond to hover and focus instead of changing state in a hard jump, and the tables read the same on a phone as the rest of the plugin.
+* Updated the Freemius licensing library to 2.13.4.
 
 = 1.1.0 =
 * Pro: a new reward type — give a free product. Pick any product and customers can spend their points on it; they get one unit free at checkout, with the usual expiry and restrictions.
@@ -243,6 +300,9 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds redemption directly in the block-based cart, so customers no longer leave the cart to spend points. Fixes a bug where saving Settings on the free version switched off a Pro review setting. The display name changes — display only, nothing to reconfigure. No breaking changes.
 
 = 1.1.0 =
 Adds a free-product reward (Pro) and fixes the free version presenting Pro as active after a purchase, before the Pro download is installed — settings you set there never took effect. Also restores the keyboard focus outline on admin buttons. No breaking changes.

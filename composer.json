@@ -45,11 +45,15 @@
         }
     },
     "scripts": {
-        "test": "phpunit",
+        "test": "phpunit --testsuite unit",
+        "test:integration": "phpunit --testsuite integration",
+        "test:all": "phpunit",
         "lint": "phpcs",
         "lint:fix": "phpcbf",
         "analyse": "phpstan analyse --memory-limit=2G",
-        "make-pot": "wp i18n make-pot . languages/australcode-points-rewards.pot --domain=australcode-points-rewards --include=src,assets/acds,assets/blocks,australcode-points-rewards.php --skip-audit"
+        "make-pot": "wp i18n make-pot . languages/australcode-points-rewards.pot --domain=australcode-points-rewards --include=src,assets,australcode-points-rewards.php --skip-audit",
+        "make-mo": "wp i18n make-mo languages/ languages/",
+        "make-json": "wp i18n make-json languages/ --no-purge --pretty-print"
     },
     "config": {
         "allow-plugins": {

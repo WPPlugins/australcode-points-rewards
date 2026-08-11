@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Plugin Name:       Australcode Points and Rewards for WooCommerce
+ * Plugin Name:       Australcode Loyalty Program, Points and Rewards for WooCommerce
  * Plugin URI:        https://points-rewards.australcode.io
  * Description:       Loyalty points and rewards for WooCommerce: earn on purchases with per-product, per-category and per-role rules, redeem points for cart discounts, a My Account rewards area, a floating widget, shortcodes/blocks and dark mode. Pro adds VIP tiers, time-boxed campaigns, signup/daily-login/first-order/review/birthday bonuses, two-sided referrals and points expiration.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.2
  * Author:            Australcode
@@ -15,7 +15,7 @@
  * Domain Path:       /languages
  * Requires Plugins:  woocommerce
  * WC requires at least: 9.0
- * WC tested up to: 10.7
+ * WC tested up to: 10.9
  *
  * Freemius premium-only: archivos/carpetas de features Pro que el deploy de Freemius
  * remueve del ZIP free de WordPress.org (WP.org no permite features bloqueadas por
@@ -55,7 +55,7 @@ defined( 'ABSPATH' ) || exit;
  * can load both main files for an instant; without the guard the second define()
  * emits "already defined" warnings (gotcha #16 of the Australcode family).
  */
-defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.1.0' );
+defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.2.0' );
 defined( 'ACRWD_FILE' ) || define( 'ACRWD_FILE', __FILE__ );
 defined( 'ACRWD_PATH' ) || define( 'ACRWD_PATH', plugin_dir_path( __FILE__ ) );
 defined( 'ACRWD_URL' ) || define( 'ACRWD_URL', plugin_dir_url( __FILE__ ) );
@@ -80,6 +80,19 @@ if ( !is_readable( $acrwd_autoload ) ) {
     return;
 }
 require $acrwd_autoload;
+/*
+ * --------------------------------------------------------------------------
+ * Australcode Frontend Kit — loader with version arbitration between siblings
+ * --------------------------------------------------------------------------
+ * Defines cheap global functions and hooks into wp_enqueue_scripts, which does
+ * not run in admin. The arbitration exists because wp_enqueue_style() on an
+ * already registered handle is a SILENT no-op: if another Australcode plugin in
+ * the same store ships an older copy of the kit and loads first, this plugin
+ * would render without the primitives its own version added — no error, no log.
+ *
+ * Canon: wp-plugin-design/references/frontend-kit.md
+ */
+require_once ACRWD_PATH . 'assets/acfk/frontkit-loader.php';
 /*
  * --------------------------------------------------------------------------
  * Freemius SDK — billing / licensing (Lemon Squeezy → Freemius migration, 2026-06-09)
@@ -138,6 +151,7 @@ if ( !function_exists( 'acrwd_fs' ) ) {
                 'is_enable_anonymous' => true,
                 'menu'                => array(
                     'slug'    => 'acrwd',
+                    'pricing' => false,
                     'support' => true,
                 ),
                 'is_live'             => true,
@@ -174,6 +188,46 @@ if ( !function_exists( 'acrwd_fs' ) ) {
 add_action( 'init', static function () : void {
     load_plugin_textdomain( 'australcode-points-rewards', false, dirname( plugin_basename( ACRWD_FILE ) ) . '/languages' );
 }, -1 );
+/*
+ * BRIDGE, NOT POLICY — remove when the condition below stops holding.
+ *
+ * From WP 6.7 the translate.wordpress.org language pack wins path resolution
+ * (`WP_Textdomain_Registry::get_paths_for_domain()` scans WP_LANG_DIR/plugins
+ * first and breaks on the first match) and core loads exactly ONE catalogue. Our
+ * es_CL pack is an incomplete import of this very repo's own translation, so
+ * letting it win leaves the plugin half translated on Spanish stores.
+ *
+ * Measured 2026-08-10 against the pack for 1.1.0:
+ *   pack   305 translated messages
+ *   bundle 645 translated messages, 0 untranslated
+ *   msgcmp pack -> bundle: 342 msgids missing from the pack, i.e. 342 strings
+ *   falling back to English on any site that has the pack.
+ *
+ * RETIREMENT CONDITION — drop this filter (and re-check `load_plugin_textdomain`
+ * above per i18n.md §3) once the community pack covers the bundle:
+ *
+ *   curl -s -o /tmp/pack.zip "$(curl -s \
+ *     'https://api.wordpress.org/translations/plugins/1.0/?slug=australcode-points-rewards' \
+ *     | jq -r '.translations[]|select(.language=="es_CL").package')"
+ *   unzip -p /tmp/pack.zip '*.po' > /tmp/pack.po
+ *   msgcmp /tmp/pack.po languages/australcode-points-rewards-es_CL.po
+ *   # no fatal errors => the pack is no longer a downgrade => delete this block
+ *
+ * The real fix is upstream: finish importing the catalogue into GlotPress so the
+ * pack stops being a downgrade. This only holds the line until then.
+ */
+add_filter(
+    'load_textdomain_mofile',
+    static function ( string $mofile, string $domain ) : string {
+        if ( 'australcode-points-rewards' !== $domain ) {
+            return $mofile;
+        }
+        $own = ACRWD_PATH . 'languages/' . $domain . '-' . determine_locale() . '.mo';
+        return ( is_readable( $own ) ? $own : $mofile );
+    },
+    10,
+    2
+);
 /*
  * --------------------------------------------------------------------------
  * WooCommerce feature compatibility (declared before WC initializes)

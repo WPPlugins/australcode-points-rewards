@@ -73,9 +73,11 @@ final class Shortcodes {
 			}
 		}
 
+		$this->ensure_kit();
+
 		return sprintf(
 			'<span class="%s">%s%s%s</span>',
-			esc_attr( $this->css_classes( 'acrwd-balance', (string) $atts['class'] ) ),
+			esc_attr( $this->css_classes( 'acfk acrwd-scope acrwd-balance', (string) $atts['class'] ) ),
 			esc_html( number_format_i18n( $balance->points_balance ) ),
 			$this->truthy( $atts['label'] ) ? ' ' . esc_html( $label ) : '',
 			$value_html
@@ -101,8 +103,10 @@ final class Shortcodes {
 
 		$limit   = max( 1, min( 100, (int) $atts['limit'] ) );
 		$entries = $this->wallet->get_transactions( get_current_user_id(), $limit );
+		$this->ensure_kit();
+
 		if ( array() === $entries ) {
-			return '<p class="acrwd-history-empty">' . esc_html__( 'No points activity yet.', 'australcode-points-rewards' ) . '</p>';
+			return '<p class="acfk acrwd-scope acfk-empty acrwd-history-empty">' . esc_html__( 'No points activity yet.', 'australcode-points-rewards' ) . '</p>';
 		}
 
 		$rows = '';
@@ -114,7 +118,10 @@ final class Shortcodes {
 				? wp_date( (string) get_option( 'date_format', 'Y-m-d' ), (int) strtotime( $entry->created_at . ' UTC' ) )
 				: '—';
 			$rows .= sprintf(
-				'<tr><td>%s</td><td>%s</td><td class="acrwd-delta">%s</td></tr>',
+				'<tr><td data-label="%1$s">%4$s</td><td data-label="%2$s">%5$s</td><td class="acrwd-delta" data-label="%3$s">%6$s</td></tr>',
+				esc_attr__( 'Date', 'australcode-points-rewards' ),
+				esc_attr__( 'Activity', 'australcode-points-rewards' ),
+				esc_attr__( 'Points', 'australcode-points-rewards' ),
 				esc_html( (string) $when ),
 				esc_html( $entry->reason ),
 				esc_html( $delta )
@@ -123,7 +130,7 @@ final class Shortcodes {
 
 		return sprintf(
 			'<table class="%s"><thead><tr><th>%s</th><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table>',
-			esc_attr( $this->css_classes( 'acrwd-history', (string) $atts['class'] ) ),
+			esc_attr( $this->css_classes( 'acfk acrwd-scope acfk-table acfk-table--cards acrwd-history', (string) $atts['class'] ) ),
 			esc_html__( 'Date', 'australcode-points-rewards' ),
 			esc_html__( 'Activity', 'australcode-points-rewards' ),
 			esc_html__( 'Points', 'australcode-points-rewards' ),
@@ -165,9 +172,11 @@ final class Shortcodes {
 
 		$label = 1 === $points ? $settings->points_label_singular : $settings->points_label_plural;
 
+		$this->ensure_kit();
+
 		return sprintf(
 			'<p class="%s">%s</p>',
-			esc_attr( $this->css_classes( 'acrwd-points-message', (string) $atts['class'] ) ),
+			esc_attr( $this->css_classes( 'acfk acrwd-scope acfk-msg acrwd-points-message', (string) $atts['class'] ) ),
 			wp_kses_post(
 				sprintf(
 					/* translators: 1: points amount, 2: points label (e.g. "points"). */
@@ -207,6 +216,18 @@ final class Shortcodes {
 
 		global $product;
 		return $product instanceof WC_Product ? $product : null;
+	}
+
+	/**
+	 * Ensures the Frontend Kit for a shortcode that is about to emit markup.
+	 *
+	 * Shortcodes and blocks render during the_content, long after the arbitration
+	 * on wp_enqueue_scripts has already picked a winner — Kit::ensure() is the
+	 * supported way to enqueue at that point. It matters because a page builder
+	 * can place these anywhere, including pages FrontendAssets did not predict.
+	 */
+	private function ensure_kit(): void {
+		Kit::ensure();
 	}
 
 	/** Base class plus any sanitized extra classes from a `class` attribute. */

@@ -45,7 +45,10 @@ final class FloatingWidget {
 			: '#';
 
 		printf(
-			'<a class="acrwd-widget%s" href="%s" aria-label="%s"><span class="acrwd-widget-balance">%s</span> <span class="acrwd-widget-label">%s</span></a>',
+			// `acfk acrwd-scope` = Frontend Kit marker (frontend-kit.md): the widget
+			// is census 1 so it keeps its own CSS, but it borrows the kit's z-index
+			// scale and focus ring.
+			'<a class="acfk acrwd-scope acrwd-widget%s" href="%s" aria-label="%s"><span class="acrwd-widget-balance">%s</span> <span class="acrwd-widget-label">%s</span></a>',
 			esc_attr( 'bottom-left' === $settings->floating_widget_position ? ' acrwd-widget--left' : '' ),
 			esc_url( $url ),
 			esc_attr__( 'View your rewards', 'australcode-points-rewards' ),

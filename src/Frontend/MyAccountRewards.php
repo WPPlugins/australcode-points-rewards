@@ -51,7 +51,10 @@ final class MyAccountRewards {
 
 	/**
 	 * Endpoint slug, filterable for sites where "rewards" collides with another
-	 * plugin or needs localising.
+	 * plugin or needs localising. Canonical definition of the filter — the other
+	 * call sites (FloatingWidget, RedemptionOptions) read the same slug back.
+	 *
+	 * @hook acrwd_account_endpoint filter ( string $endpoint )
 	 */
 	private function endpoint(): string {
 		$endpoint = (string) apply_filters( 'acrwd_account_endpoint', self::ENDPOINT );
@@ -102,10 +105,13 @@ final class MyAccountRewards {
 		$balance  = $this->wallet->get_balance( $user_id );
 		$settings = $this->settings->get();
 
-		echo '<div class="acrwd-rewards">';
-		echo '<div class="acrwd-rewards-summary">';
-		echo '<div class="acrwd-rewards-card"><div class="acrwd-stat">'
-			. esc_html( number_format_i18n( $balance->points_balance ) ) . '</div><div>'
+		// `acfk acrwd-scope` is the Frontend Kit marker: it declares the tokens for
+		// this fragment and switches on the theme inheritance. Every root this
+		// plugin injects carries it — N markers per page is normal.
+		echo '<div class="acfk acrwd-scope acrwd-rewards">';
+		echo '<div class="acfk-grid acrwd-rewards-summary">';
+		echo '<div class="acfk-card acrwd-rewards-card"><div class="acfk-stat__value acrwd-stat">'
+			. esc_html( number_format_i18n( $balance->points_balance ) ) . '</div><div class="acfk-stat__label">'
 			. esc_html__( 'Available points', 'australcode-points-rewards' ) . '</div>';
 		// Show what the balance is worth in money (A4) — reuses the redemption rate
 		// so customers see the real value of their points, not just a count.
@@ -121,7 +127,7 @@ final class MyAccountRewards {
 		}
 		echo '</div>';
 		printf(
-			'<div class="acrwd-rewards-card"><div class="acrwd-stat">%s</div><div>%s</div></div>',
+			'<div class="acfk-card acrwd-rewards-card"><div class="acfk-stat__value acrwd-stat">%s</div><div class="acfk-stat__label">%s</div></div>',
 			esc_html( number_format_i18n( $balance->lifetime_earned ) ),
 			esc_html__( 'Total earned', 'australcode-points-rewards' )
 		);
@@ -132,6 +138,8 @@ final class MyAccountRewards {
 		 * VIP-tier renderer (TierProgressRenderer) hooks this to show the tier badge
 		 * and progress-to-next-tier bar; stripped (no listener) in the free build, so
 		 * the seam keeps MyAccountRewards free of any Pro coupling.
+		 *
+		 * @hook acrwd_myaccount_after_summary action ( int $user_id, Balance $balance )
 		 *
 		 * @param int                                          $user_id Customer id.
 		 * @param \Australcode\Rewards\Domain\Wallet\Balance $balance The customer's current balance.
@@ -144,14 +152,53 @@ final class MyAccountRewards {
 		echo '</div>';
 	}
 
+	/**
+	 * The earning rule in one sentence, built from the live setting via the same
+	 * ratio the admin form shows — so "1 point for every $1" here and in Settings
+	 * are the same number by construction, not by two people keeping them equal.
+	 */
+	private function earning_sentence(): string {
+		$settings = $this->settings->get();
+		$ratio    = $settings->earning_ratio();
+		$points   = (float) $ratio['points'];
+		$label    = 1.0 === $points ? $settings->points_label_singular : $settings->points_label_plural;
+
+		if ( $points <= 0.0 ) {
+			return __( 'Points from your orders will show up here.', 'australcode-points-rewards' );
+		}
+
+		return sprintf(
+			/* translators: 1: points amount, 2: points label, 3: formatted currency amount. */
+			__( 'You earn %1$s %2$s for every %3$s you spend here.', 'australcode-points-rewards' ),
+			number_format_i18n( $points ),
+			$label,
+			wp_strip_all_tags( wc_price( (float) $ratio['per'] ) )
+		);
+	}
+
 	private function render_history( int $user_id ): void {
 		$entries = $this->wallet->get_transactions( $user_id, 20 );
 		if ( array() === $entries ) {
-			echo '<p class="acrwd-history-empty">' . esc_html__( 'No points activity yet.', 'australcode-points-rewards' ) . '</p>';
+			// A customer with zero points is the single most common first contact
+			// with the loyalty programme, and "No points activity yet." told them
+			// nothing about how to get some — on a bare centred line that shared no
+			// finish with the cards right above it. The earning sentence is derived
+			// from the merchant's live setting, so it cannot promise a rate the
+			// store does not pay.
+			echo '<div class="acfk-card acfk-empty acrwd-history-empty">';
+			echo '<p class="acfk-card__title">' . esc_html__( 'No points yet', 'australcode-points-rewards' ) . '</p>';
+			echo '<p>' . esc_html( $this->earning_sentence() ) . '</p>';
+			if ( function_exists( 'wc_get_page_permalink' ) ) {
+				echo '<a class="acfk-btn acfk-btn--solid" href="' . esc_url( wc_get_page_permalink( 'shop' ) ) . '">'
+					. esc_html__( 'Start shopping', 'australcode-points-rewards' ) . '</a>';
+			}
+			echo '</div>';
 			return;
 		}
 
-		echo '<table class="acrwd-history"><thead><tr>';
+		// `acfk-table--cards` collapses each row into a card under 600px using the
+		// data-label on every cell — a 3-column ledger is unreadable at 375.
+		echo '<table class="acfk-table acfk-table--cards acrwd-history"><thead><tr>';
 		printf(
 			'<th>%s</th><th>%s</th><th>%s</th>',
 			esc_html__( 'Date', 'australcode-points-rewards' ),
@@ -169,7 +216,10 @@ final class MyAccountRewards {
 				? wp_date( (string) get_option( 'date_format', 'Y-m-d' ), (int) strtotime( $entry->created_at . ' UTC' ) )
 				: '—';
 			printf(
-				'<tr><td>%s</td><td>%s</td><td class="acrwd-delta">%s</td></tr>',
+				'<tr><td data-label="%1$s">%4$s</td><td data-label="%2$s">%5$s</td><td class="acrwd-delta" data-label="%3$s">%6$s</td></tr>',
+				esc_attr__( 'Date', 'australcode-points-rewards' ),
+				esc_attr__( 'Activity', 'australcode-points-rewards' ),
+				esc_attr__( 'Points', 'australcode-points-rewards' ),
 				esc_html( (string) $when ),
 				esc_html( $entry->reason ),
 				esc_html( $delta )

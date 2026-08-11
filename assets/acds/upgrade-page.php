@@ -28,10 +28,25 @@
  *   $acds_can_manage_license   bool   — current_user_can('manage_options')
  *   $acds_is_pro               bool   — el plugin corre con licencia Pro activa
  *   $acds_pro_features         array  — bullets de las capacidades Pro (de
- *                                       docs/feature-tier-matrix.md). Se consume en AMBOS
+ *                                       docs/feature-tier-matrix.md). Se consume en LOS CUATRO
  *                                       estados: Free = qué desbloquea; Pro = qué cubre tu
- *                                       licencia. Vacío → copy genérico (Free) / se omite
- *                                       el bloque (Pro), sin inventar contenido.
+ *                                       licencia; pendiente-de-build = qué te espera; vencida =
+ *                                       qué quedó en pausa. Vacío →
+ *                                       copy genérico (Free) / se omite el bloque, sin inventar.
+ *   $acds_account_url          string — $gate->account_url() (Account del SDK: licencia +
+ *                                       descarga del build Pro). Default = $acds_upgrade_url.
+ *   $acds_needs_premium_build  bool   — TERCER estado (FM-102/B-614): hay entitlement pero
+ *                                       corre el build free. Ni "Pro activo" (las features no
+ *                                       están en disco) ni "Free" (ya pagó): se le muestra el
+ *                                       paso que falta, no un CTA de compra. Default false.
+ *   $acds_has_lapsed_license   bool   — CUARTO estado (B-1193): pagó y la licencia VENCIÓ con el
+ *                                       plan en `is_block_features: true`, así que las features
+ *                                       están en pausa. Sin esto cae al pitch de adquisición y se
+ *                                       le ofrece COMPRAR a quien solo tiene que RENOVAR. El host
+ *                                       lo alimenta con `! $license->is_features_enabled()` sobre
+ *                                       una licencia vencida (NO con `is_expired()` a secas: con
+ *                                       `is_block_features: false` una licencia vencida sigue
+ *                                       dando las features). Default false.
  *
  * Wrapper: dentro de la página del plugin (.acds-root > .acds-wrap), después
  * del page-header (+ wp-header-end), con activeTab='upgrade'.
@@ -51,14 +66,31 @@ defined( 'ABSPATH' ) || exit;
 	$acds_can_manage_license = isset( $acds_ctx['acds_can_manage_license'] ) ? (bool) $acds_ctx['acds_can_manage_license'] : current_user_can( 'manage_options' );
 	$acds_is_pro             = isset( $acds_ctx['acds_is_pro'] ) ? (bool) $acds_ctx['acds_is_pro'] : false;
 	$acds_pro_features       = isset( $acds_ctx['acds_pro_features'] ) && is_array( $acds_ctx['acds_pro_features'] ) ? $acds_ctx['acds_pro_features'] : array();
+	// FU-102 — «Manage license» apuntaba a la PRICING (reusaba $acds_upgrade_url): a quien ya
+	// pagó se le ofrecía comprar de nuevo. Su destino es la Account del SDK. Fallback a la
+	// pricing para el consumidor que aún no pase la URL → retrocompatible.
+	$acds_account_url = isset( $acds_ctx['acds_account_url'] ) ? (string) $acds_ctx['acds_account_url'] : $acds_upgrade_url;
+	// FM-102/B-614 — TERCER estado: hay entitlement (licencia o trial válido) pero corre el
+	// build free, así que el código Pro no está en disco. Separar las 2 patas del contrato
+	// B-608 es correcto para GATEAR e insuficiente para HABLAR: sin esto, las superficies
+	// leen un booleano binario y le venden Pro a quien acaba de comprarlo. Default false →
+	// los consumidores que no lo pasen se comportan igual que antes.
+	$acds_needs_premium_build = isset( $acds_ctx['acds_needs_premium_build'] ) ? (bool) $acds_ctx['acds_needs_premium_build'] : false;
+	// B-1193 — CUARTO estado: pagó un año y la licencia VENCIÓ. El host lo alimenta con
+	// `! $license->is_features_enabled()` sobre una licencia existente y NO cancelada — NO con
+	// `is_expired()`: si el plan tuviera `is_block_features: false`, una licencia vencida sigue
+	// dando las features y decir «renueva para recuperarlas» sería falso. Delegando en
+	// `is_features_enabled()` el estado sigue al MODELO DEL PLAN, no a una suposición sobre él.
+	// Default false → los consumidores que no lo pasen se comportan igual que antes.
+	$acds_has_lapsed_license = isset( $acds_ctx['acds_has_lapsed_license'] ) ? (bool) $acds_ctx['acds_has_lapsed_license'] : false;
 	?>
 	<?php if ( $acds_is_pro ) : ?>
 		<div class="acds-license-box acds-license-box--active">
 			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span><?php esc_html_e( 'Pro active', 'australcode-points-rewards' ); ?></span>
 			<div class="acds-license-box__detail"><?php esc_html_e( 'Thanks for going Pro — every feature is unlocked.', 'australcode-points-rewards' ); ?></div>
-			<?php if ( '' !== $acds_upgrade_url && $acds_can_manage_license ) : ?>
+			<?php if ( '' !== $acds_account_url && $acds_can_manage_license ) : ?>
 				<div class="acds-license-box__actions">
-					<a class="acds-btn acds-btn--secondary acds-btn--sm" href="<?php echo esc_url( $acds_upgrade_url ); ?>"><?php esc_html_e( 'Manage license', 'australcode-points-rewards' ); ?></a>
+					<a class="acds-btn acds-btn--secondary acds-btn--sm" href="<?php echo esc_url( $acds_account_url ); ?>"><?php esc_html_e( 'Manage license', 'australcode-points-rewards' ); ?></a>
 				</div>
 			<?php endif; ?>
 		</div>
@@ -74,9 +106,62 @@ defined( 'ABSPATH' ) || exit;
 				</div>
 			</div>
 		<?php endif; ?>
+	<?php elseif ( $acds_needs_premium_build ) : ?>
+		<div class="acds-license-box acds-license-box--active">
+			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span><?php esc_html_e( 'License active', 'australcode-points-rewards' ); ?></span>
+			<div class="acds-license-box__detail"><?php esc_html_e( 'Your license is active. One step left: install the Pro version of the plugin — its features live in that download, so they stay off until it is running.', 'australcode-points-rewards' ); ?></div>
+			<?php if ( '' !== $acds_account_url && $acds_can_manage_license ) : ?>
+				<div class="acds-license-box__actions">
+					<a class="acds-btn acds-btn--primary acds-btn--sm" href="<?php echo esc_url( $acds_account_url ); ?>"><?php esc_html_e( 'Download the Pro version', 'australcode-points-rewards' ); ?></a>
+				</div>
+			<?php else : ?>
+				<p class="acds-muted"><?php esc_html_e( 'Ask a site administrator to install the Pro version.', 'australcode-points-rewards' ); ?></p>
+			<?php endif; ?>
+		</div>
+		<?php if ( $acds_pro_features ) : ?>
+			<div class="acds-upgrade">
+				<div class="acds-upgrade__title"><?php esc_html_e( 'Waiting for you in the Pro version', 'australcode-points-rewards' ); ?></div>
+				<div class="acds-upgrade__body">
+					<ul>
+						<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>
+							<li><?php echo esc_html( (string) $acds_pro_feature ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			</div>
+		<?php endif; ?>
+	<?php elseif ( $acds_has_lapsed_license ) : ?>
+		<div class="acds-license-box acds-license-box--expired">
+			<span class="acds-badge acds-badge--warning"><span class="acds-badge__dot"></span><?php esc_html_e( 'License lapsed', 'australcode-points-rewards' ); ?></span>
+			<div class="acds-license-box__detail"><?php esc_html_e( 'Your license expired, so the Pro features are paused. Nothing was deleted — your data is intact and comes back the moment the license is renewed.', 'australcode-points-rewards' ); ?></div>
+			<?php if ( '' !== $acds_account_url && $acds_can_manage_license ) : ?>
+				<div class="acds-license-box__actions">
+					<a class="acds-btn acds-btn--primary acds-btn--sm" href="<?php echo esc_url( $acds_account_url ); ?>"><?php esc_html_e( 'Renew license', 'australcode-points-rewards' ); ?></a>
+				</div>
+			<?php else : ?>
+				<p class="acds-muted"><?php esc_html_e( 'Ask a site administrator to renew the license.', 'australcode-points-rewards' ); ?></p>
+			<?php endif; ?>
+		</div>
+		<?php if ( $acds_pro_features ) : ?>
+			<div class="acds-upgrade">
+				<div class="acds-upgrade__title"><?php esc_html_e( 'Paused until you renew', 'australcode-points-rewards' ); ?></div>
+				<div class="acds-upgrade__body">
+					<ul>
+						<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>
+							<li><?php echo esc_html( (string) $acds_pro_feature ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			</div>
+		<?php endif; ?>
 	<?php else : ?>
 		<div class="acds-upgrade">
-			<div class="acds-upgrade__title"><?php esc_html_e( 'Upgrade to Pro', 'australcode-points-rewards' ); ?></div>
+			<?php // B-686: the title must NOT repeat the CTA verb — with B-416's conditional label
+			// adopted, "Upgrade to Pro" was rendering up to 4× in a single viewport (title, CTA,
+			// menu item, Freemius Account link). The other three branches already carry their own
+			// title ("Included in your Pro license" / "Waiting for you in the Pro version" /
+			// "Paused until you renew"). ?>
+			<div class="acds-upgrade__title"><?php esc_html_e( 'What you get with Pro', 'australcode-points-rewards' ); ?></div>
 			<div class="acds-upgrade__body">
 				<?php if ( $acds_pro_features ) : ?>
 					<ul>

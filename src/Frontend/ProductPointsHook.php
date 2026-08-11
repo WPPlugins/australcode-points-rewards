@@ -93,6 +93,7 @@ final class ProductPointsHook {
 			)
 		);
 
-		echo '<p class="acrwd-points-message">' . wp_kses_post( $message ) . '</p>';
+		// `acfk acrwd-scope` = Frontend Kit marker (frontend-kit.md).
+		echo '<p class="acfk acrwd-scope acfk-msg acrwd-points-message">' . wp_kses_post( $message ) . '</p>';
 	}
 }

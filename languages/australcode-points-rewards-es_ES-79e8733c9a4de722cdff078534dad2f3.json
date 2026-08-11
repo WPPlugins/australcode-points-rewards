@@ -1,0 +1,33 @@
+{
+    "translation-revision-date": "2026-06-11 23:00+0000",
+    "generator": "WP-CLI\/2.12.0",
+    "source": "assets\/cart-redeem.js",
+    "domain": "messages",
+    "locale_data": {
+        "messages": {
+            "": {
+                "domain": "messages",
+                "lang": "es_ES",
+                "plural-forms": "nplurals=2; plural=(n != 1);"
+            },
+            "Remove": [
+                "Eliminar"
+            ],
+            "Points to redeem": [
+                "Puntos a canjear"
+            ],
+            "Update": [
+                "Actualizar"
+            ],
+            "Apply points": [
+                "Aplicar puntos"
+            ],
+            "%1$s %2$s applied to this order.": [
+                "%1$s %2$s aplicados a este pedido."
+            ],
+            "You have %1$s %2$s \u2014 worth up to %3$s off this order.": [
+                "Tienes %1$s %2$s: hasta %3$s de descuento en este pedido."
+            ]
+        }
+    }
+}

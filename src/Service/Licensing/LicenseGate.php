@@ -12,8 +12,12 @@ defined( 'ABSPATH' ) || exit;
  * The single point of feature gating. is_pro_active() for the binary Pro flag.
  * DI, not a singleton — trivially mockable in tests via the FreemiusGateway port.
  *
- * Migrating billing provider (Lemon Squeezy → Freemius, 2026-06-09) changed only
- * the adapter behind {@see FreemiusGateway}, not this contract nor its consumers.
+ * The 2026-06-09 billing-provider migration changed only the adapter behind
+ * {@see FreemiusGateway}, not this contract nor its consumers — which is the
+ * whole point of the port. (The provider name is deliberately not repeated here:
+ * the residue grep cannot tell history from a live dependency, so the mention
+ * was re-reported as a finding at every audit since 1.0.3 while the reason it
+ * documents is the one worth keeping.)
  */
 final class LicenseGate {
 
@@ -28,6 +32,44 @@ final class LicenseGate {
 	 */
 	public function is_pro_active(): bool {
 		return $this->freemius->can_use_premium_code();
+	}
+
+	/**
+	 * True when the customer HAS paid but the premium build is not running yet.
+	 *
+	 * The third state: neither "Pro active" (the code is not on disk) nor "Free"
+	 * (they already paid). It is the normal state between checkout and installing
+	 * the Pro ZIP, and while it had no name the Dashboard told a paying customer
+	 * "License: Free" and the submenu offered them "Upgrade".
+	 *
+	 * For COPY and NAVIGATION only — never to gate features.
+	 */
+	public function needs_premium_build(): bool {
+		return $this->freemius->has_entitlement() && ! $this->freemius->can_use_premium_code();
+	}
+
+	/**
+	 * True when the customer paid, the license expired, and the plan blocks
+	 * features on expiry — so Pro is off and the way back is RENEW, not BUY.
+	 *
+	 * The fourth state. Plan 52006 is configured is_block_features:true, which is
+	 * exactly the configuration that produces it. Without naming it, a lapsed
+	 * customer reads the acquisition pitch and is offered to purchase what they
+	 * already own a lapsed license for.
+	 *
+	 * For COPY and NAVIGATION only — never to gate features. Gating stays
+	 * is_pro_active(); a lapsed license must NOT open Pro.
+	 */
+	public function has_lapsed_license(): bool {
+		return $this->freemius->has_lapsed_license();
+	}
+
+	/**
+	 * URL of the SDK Account page. Where a customer who already paid manages the
+	 * license or downloads the Pro build — not the pricing page.
+	 */
+	public function account_url(): string {
+		return $this->freemius->account_url();
 	}
 
 	/**

@@ -37,6 +37,8 @@ final class RoleEarningResolver {
 		/**
 		 * Filters the role-based earning multiplier for a customer.
 		 *
+		 * @hook acrwd_role_earning_multiplier filter ( float $multiplier, int $user_id, string[] $roles )
+		 *
 		 * @param float $multiplier Resolved multiplier (1.0 = no change).
 		 * @param int   $user_id    Customer user id.
 		 * @param string[] $roles   The customer's role slugs.

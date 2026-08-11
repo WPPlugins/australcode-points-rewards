@@ -48,6 +48,8 @@ final class OrderEarningHook {
 	 * preview of what it will earn. Lets a theme show the real figure on the
 	 * thank-you page instead of guessing. The incoming default is ignored
 	 * whenever the plugin can answer.
+	 *
+	 * @hook acrwd_order_earned_points filter ( int $fallback, WC_Order $order )
 	 */
 	public function filter_earned_points( int $fallback, WC_Order $order ): int {
 		unset( $fallback );
@@ -87,6 +89,8 @@ final class OrderEarningHook {
 		 * typed constructor deps) is what lets the free build drop the Pro code
 		 * without fataling. Also a public extension point for third parties.
 		 *
+		 * @hook acrwd_earning_multiplier filter ( int $points, int $user_id, WC_Order $order )
+		 *
 		 * @param int       $points  Points after base + per-role multiplier.
 		 * @param int       $user_id Customer id (0 for guests).
 		 * @param \WC_Order $order   The order being evaluated.
@@ -97,6 +101,8 @@ final class OrderEarningHook {
 		 * Flat bonus points added on top of the multiplied amount (B1 points-effect
 		 * earning rules). The Pro rule engine is the only listener; the free WP.org
 		 * build is stripped, so 0 passes through. Also a public extension point.
+		 *
+		 * @hook acrwd_earning_bonus_points filter ( int $bonus, int $user_id, WC_Order $order )
 		 *
 		 * @param int       $bonus   Always 0 by default.
 		 * @param int       $user_id Customer id (0 for guests).
@@ -162,6 +168,8 @@ final class OrderEarningHook {
 		 * Fires after an order's points are awarded. The Pro VIP-tier service hooks
 		 * this to promote the customer if the new lifetime total crossed a tier
 		 * threshold; stripped (no listener) in the free WP.org build.
+		 *
+		 * @hook acrwd_points_earned action ( int $user_id, WC_Order $order )
 		 *
 		 * @param int       $user_id Customer id.
 		 * @param \WC_Order $order   The order just awarded.

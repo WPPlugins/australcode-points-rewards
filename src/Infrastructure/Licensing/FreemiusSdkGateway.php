@@ -40,6 +40,45 @@ final class FreemiusSdkGateway implements FreemiusGateway {
 		return null !== $fs && (bool) $fs->can_use_premium_code() && (bool) $fs->is_premium();
 	}
 
+	public function has_entitlement(): bool {
+		$fs = $this->fs();
+		// Only the ENTITLEMENT leg — deliberately blind to which build is running.
+		// On the free ZIP right after buying this is true while
+		// can_use_premium_code() (the gate) is false, and that gap is precisely
+		// the state the UI has to name instead of calling the customer "Free".
+		return null !== $fs && (bool) $fs->can_use_premium_code();
+	}
+
+	public function has_lapsed_license(): bool {
+		$fs = $this->fs();
+		if ( null === $fs ) {
+			return false;
+		}
+
+		$license = $fs->_get_license();
+		if ( empty( $license ) ) {
+			return false;
+		}
+
+		// is_features_enabled() is is_active() && ( ! is_block_features || ! is_expired() ),
+		// so asking it instead of is_expired() makes this follow the PLAN's own
+		// model: on a plan that does not block features an expired license still
+		// grants them, and calling that "lapsed" would be false. The is_active()
+		// leg is explicit because a CANCELLED license also fails
+		// is_features_enabled(), and a cancelled license has nothing to renew.
+		return (bool) $license->is_active() && ! $license->is_features_enabled();
+	}
+
+	public function account_url(): string {
+		$fs = $this->fs();
+		if ( null !== $fs ) {
+			return (string) $fs->get_account_url();
+		}
+		// SDK absent: the native Account slug nested under the plugin menu, same
+		// shape as the upgrade_url() fallback.
+		return admin_url( 'admin.php?page=acrwd-account' );
+	}
+
 	public function license_quota(): ?int {
 		$fs = $this->fs();
 		if ( null === $fs ) {

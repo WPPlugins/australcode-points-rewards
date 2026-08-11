@@ -148,7 +148,9 @@
 	margin-bottom: var(--acds-sp-2);
 	color: var(--acds-fg-strong);
 }
-.acrwd-page .acrwd-form-grid input { width: 100%; }
+/* .acds-input ya es display:block/width:100%; la regla local que lo repetía se borró.
+   El override de ancho solo hace falta para los numéricos, que llevan .acrwd-input-num. */
+.acrwd-page .acrwd-form-grid .acrwd-input-num { width: 100%; }
 
 /* ---- Customers search box ---- */
 .acrwd-page .acrwd-search-form { margin: var(--acds-sp-6) 0; }
@@ -159,12 +161,12 @@
 	float: none;
 }
 /* Let the search input grow and never clip its placeholder (D1: the bare flex
-   item was sizing to its tiny intrinsic width). */
+   item was sizing to its tiny intrinsic width). Sizing only — padding and height
+   now come from .acds-input. */
 .acrwd-page .acrwd-search-form input[type="search"] {
 	flex: 1 1 auto;
 	min-width: 280px;
 	max-width: 420px;
-	padding: 5px 10px;
 }
 
 /* ---- Settings tabs (show/hide; JS adds .acrwd-tabs-js to enable hiding) ---- */
@@ -207,40 +209,45 @@
 }
 .acrwd-page .acrwd-customers-actions { white-space: nowrap; }
 
-/* ---- Native form controls — kit-consistent typography/colors ---- */
-.acrwd-page input[type="text"],
-.acrwd-page input[type="search"],
-.acrwd-page input[type="number"],
-.acrwd-page input[type="color"],
-.acrwd-page input[type="datetime-local"],
-.acrwd-page select {
-	font-family: var(--acds-font-sans);
-	font-size: var(--acds-fs-13);
-	color: var(--acds-fg-default);
-	border: 1px solid var(--acds-border-default);
-	border-radius: var(--acds-radius-sm);
-	background: var(--acds-bg-surface);
-	box-shadow: none;
-}
-/* input[type="color"] va también acá: estaba en la regla base de arriba (que le
-   pone box-shadow:none) pero faltaba en este bloque, así que quedaba sin anillo de
-   foco — el mismo mecanismo exacto que T-002 cerró para los botones, en el mismo
-   archivo y sobre otro control. Es la otra mitad de ese hueco de accesibilidad. */
-.acrwd-page input[type="text"]:focus,
-.acrwd-page input[type="search"]:focus,
-.acrwd-page input[type="number"]:focus,
-.acrwd-page input[type="color"]:focus,
-.acrwd-page input[type="datetime-local"]:focus,
-.acrwd-page select:focus {
-	border-color: var(--acds-border-focus);
-	box-shadow: var(--acds-shadow-focus);
-	outline: none;
-}
+/* ---- Form controls ----
+   El restyle local de input/select que vivía acá SE BORRÓ (T-101 tanda 3). Reproducía
+   a mano tipografía, borde, radio y anillo de foco de .acds-input/.acds-select, pero
+   ganaba por especificidad —`.acrwd-page select` es (0,1,1) contra (0,1,0) del
+   primitivo—, así que mientras existió los controles NO podían adoptar el kit: hover,
+   :disabled y las transiciones --acds-duration-* quedaban sombreados aunque la clase
+   estuviera puesta. Ésa es la causa de que 5 sprints de pulido movieran +0.02.
+   El kit es ahora la única fuente para el control; acá solo vive lo que el kit no
+   tiene (el color picker) o lo que es layout del plugin (anchos). */
 
-/* Y que no quede 18px más bajo que los 5 campos con los que comparte fila. */
+/* El kit no publica primitivo de color picker, y sin altura queda 18px más bajo que
+   los 5 campos con los que comparte fila. */
 .acrwd-page input[type="color"] {
 	height: 32px;
 	padding: 2px;
+	border: 1px solid var(--acds-border-default);
+	border-radius: var(--acds-radius-sm);
+	background: var(--acds-bg-surface);
+}
+.acrwd-page input[type="color"]:focus {
+	outline: 2px solid transparent;
+	border-color: var(--acds-border-focus);
+	box-shadow: var(--acds-shadow-focus);
+}
+
+/* El kit owns the control, the plugin owns how much room a value needs: .acds-input is
+   display:block/width:100% by design — right for a text field, wrong for a 3-digit
+   number, and wrong for the two inputs that sit inside the sentence "for every [100]
+   spent, give [3] points". */
+.acrwd-page .acrwd-input-num {
+	display: inline-block;
+	width: 96px;
+	vertical-align: middle;
+}
+
+/* Message templates read as code (they carry {placeholder} tokens). */
+.acrwd-page .acrwd-mono {
+	font-family: var(--acds-font-mono);
+	font-size: var(--acds-fs-12);
 }
 
 /* El picker de producto usa el buscador AJAX de WooCommerce; sin ancho mínimo el
@@ -259,124 +266,179 @@
 	box-sizing: border-box;
 }
 
-/* ---- form-table (Settings) — kit-consistent labels and help text ---- */
-.acrwd-page .form-table th {
-	font-size: var(--acds-fs-13);
-	font-weight: var(--acds-fw-semibold);
-	color: var(--acds-fg-strong);
-}
-.acrwd-page .form-table .description,
-.acrwd-page .description {
-	font-size: var(--acds-fs-12);
-	color: var(--acds-fg-muted);
+/* ---- Field rows ----
+   `<table class="form-table">` de WP core salió de las 5 secciones de Settings y de los
+   formularios de Earning rules y Redemption rewards: las filas son `.acds-field-row`
+   (grid 200px/1fr del kit). Con eso se va la densidad floja de WP stock —los ~220px de
+   aire muerto entre label e input que el playbook §2 rechaza— y el restyle local del
+   `th`, que existía solo para deshacerla a mano.
+   `.acrwd-fields` es el contenedor de las filas: existe para que `.acds-field-row:last-child`
+   del kit encuentre un último hermano real y no dibuje el borde de cierre. */
+.acrwd-page .acrwd-fields { margin: var(--acds-sp-5) 0; }
+
+/* ---- Tables ----
+   El restyle de WP_List_Table que vivía acá (~25 líneas reproduciendo thead, celdas,
+   hover y borde) SE BORRÓ (T-101 tanda 4): las 15 tablas usan `.acds-tbl`, que ya trae
+   todo eso y además la fila de 40px del kit. Lo mismo con el card-collapse mobile, que
+   era una copia del `.acds-table-cards` del kit con el MISMO contrato (data-label +
+   celda clave) bajo otro prefijo — B-149/L-058 lo publica desde el hub justamente para
+   que cada plugin no lo reinvente.
+   FD-111 desaparece con el restyle: era el `.wp-list-table td a` local (0,2,2) pisando
+   a `.acds-btn` (0,1,0), y ya no hay regla local que pisar. */
+
+/* table-layout:fixed es lo único que el kit no publica y que 2 tablas necesitan
+   (Dashboard top-movers y Customers) para que las columnas no bailen entre páginas.
+
+   FD-202 — `fixed` SIN anchos declarados reparte el ancho en partes iguales, y el
+   contenido que no cabe NO ensancha la celda y NO genera scroll: se pinta ENCIMA de
+   la vecina. Por construcción, entonces, los tres instrumentos con los que se audita
+   desbordamiento devuelven PASS (`table.scrollWidth == clientWidth`,
+   `documentElement.scrollWidth == clientWidth`, barrido de `overflowing` vacío) —
+   medido en Customers a 1440px: 9 de 9 filas con el email pintado sobre el balance,
+   31-59px de solape, y las tres métricas en verde. El defecto solo existe en píxeles.
+   Canonizado como wp:L-103.
+
+   El corte va sobre TODA celda de una tabla `fixed`, no solo sobre las que hoy
+   solapan: con `fixed` no hay ensanche al que caer, así que es la red que convierte
+   un solape ilegible en una elisión legible. Cubre también la del Dashboard, que hoy
+   no solapa (3 columnas a 359px) pero comparte el mecanismo. */
+.acrwd-page .acrwd-tbl-fixed { table-layout: fixed; }
+.acrwd-page .acrwd-tbl-fixed th,
+.acrwd-page .acrwd-tbl-fixed td {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-/* ---- Native WP_List_Table restyle (the kit does not own it) ---- */
-.acrwd-page .wp-list-table { border: 0; background: transparent; }
-.acrwd-page .wp-list-table thead th,
-.acrwd-page .wp-list-table thead td {
-	background: var(--acds-bg-sunken);
-	border-bottom: 1px solid var(--acds-border-default);
-	color: var(--acds-fg-muted);
-	font-size: var(--acds-fs-11);
-	font-weight: var(--acds-fw-semibold);
-	text-transform: uppercase;
-	letter-spacing: var(--acds-tracking-caps);
-	padding: 10px 16px;
+/* Anchos anclados por NOMBRE DE CLASE, nunca por `nth-child`: la tabla de Customers
+   tiene 8 columnas en el build Pro y 5 en el free (checkbox, Tier y Actions son
+   condicionales al gate), así que una regla posicional le daría a `Customer` el ancho
+   del checkbox en free — degradando el build que hoy NO tiene el defecto. El email es
+   el único valor de largo impredecible: se le da el doble de sitio que a una cifra y
+   se deja que sea él quien elida.
+
+   ⚠️ TODA columna necesita su ancho, incluidas las que emiten los hooks Pro
+   (`acrwd_customers_head_check` / `_row_actions`). Con `fixed`, lo que no se declara
+   se reparte el sobrante — y si los porcentajes ya suman ~100%, ese sobrante es CERO:
+   medido al aplicar la primera versión de este fix, el checkbox y el botón Block
+   quedaron en `width: 0` y con `overflow: hidden` desaparecieron de la pantalla. Un
+   dato ilegible es malo; un control inalcanzable es peor. Los px van primero y los
+   porcentajes suman 86%, así que el total cierra en ~99% del ancho de tabla. */
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-check { width: 44px; }
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-actions { width: 100px; }
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-email { width: 24%; }
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-customer { width: 20%; }
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-num { width: 11%; }
+.acrwd-page .acrwd-tbl-fixed .acrwd-col-tier { width: 9%; }
+
+/* El modo card (<=600px) apila cada celda con su etiqueta: ahí nowrap/ellipsis
+   esconderían el dato en vez de protegerlo, y los anchos porcentuales no aplican. */
+@media screen and (max-width: 600px) {
+	.acrwd-page .acrwd-tbl-fixed th,
+	.acrwd-page .acrwd-tbl-fixed td {
+		overflow: visible;
+		text-overflow: clip;
+		white-space: normal;
+	}
+
+	/* ⚠️ `width: auto` en `th, td` NO alcanza: los anchos de arriba se declaran
+	   POR CLASE (0,3,0) y este selector es (0,2,1), así que los porcentajes
+	   sobreviven dentro de la media query y aplastan cada celda flex del modo
+	   card a 19-50px — la etiqueta `::before` y el valor terminan uno encima del
+	   otro. Medido: 54 solapes (Pro) / 10 (Free), peor caso 156px.
+	   El reset tiene que nombrar las MISMAS clases para empatar especificidad.
+	   Se listan una por una y no con un `[class*="acrwd-col-"]` para que agregar
+	   una columna nueva sin sumarla acá falle de forma visible en la revisión. */
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-check,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-check,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-actions,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-actions,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-email,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-email,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-customer,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-customer,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-num,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-num,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-tier,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-tier {
+		width: auto;
+	}
+
+	/* `table-layout: fixed` es inerte con el table en `display: block`, pero
+	   dejarlo declarado invita a reintroducir anchos «que no molestan». */
+	.acrwd-page .acrwd-tbl-fixed { table-layout: auto; }
 }
-.acrwd-page .wp-list-table tbody td,
-.acrwd-page .wp-list-table tbody th {
-	border-bottom: 1px solid var(--acds-border-subtle);
-	color: var(--acds-fg-default);
-	font-size: var(--acds-fs-13);
-	padding: 11px 16px;
-	vertical-align: middle;
+
+/* Banda intermedia: 7 columnas de datos no caben en ~640px, y con `fixed` la
+   única salida es elidir — que sobre un SALDO no es degradar, es borrar el dato
+   («12,…»). Dos encabezados distintos llegan a elidirse al MISMO texto («LIFE…»).
+   Acá se cambia de estrategia: el ancho lo pide el contenido y la superficie
+   scrollea. Es el patrón que el kit ya usa en la banda card
+   (`.acds-surface:has(table.acds-table-cards) { overflow-x: auto }`), solo que
+   aquel vive dentro de `max-width: 600px`.
+
+   ⚠️ El `overflow-x` de la superficie NO es opcional: sin él, el `min-width`
+   desborda la PÁGINA. Medido: documentElement.scrollWidth 1013 sobre un
+   clientWidth de 768. Con él, 768 == 768 y el scroll queda contenido en la card. */
+@media screen and (min-width: 601px) and (max-width: 1000px) {
+	.acrwd-page .acds-surface:has(.acrwd-tbl-fixed) { overflow-x: auto; }
+
+	.acrwd-page .acrwd-tbl-fixed {
+		table-layout: auto;
+		min-width: 900px;
+	}
+
+	.acrwd-page .acrwd-tbl-fixed th,
+	.acrwd-page .acrwd-tbl-fixed td {
+		overflow: visible;
+		text-overflow: clip;
+		white-space: nowrap;
+	}
+
+	/* Mismo motivo de especificidad que el fix 301: los porcentajes se declaran
+	   por clase y hay que nombrarlas para neutralizarlos. */
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-check,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-check,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-actions,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-actions,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-email,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-email,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-customer,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-customer,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-num,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-num,
+	.acrwd-page .acrwd-tbl-fixed th.acrwd-col-tier,
+	.acrwd-page .acrwd-tbl-fixed td.acrwd-col-tier {
+		width: auto;
+	}
 }
-.acrwd-page .wp-list-table.striped > tbody > :nth-child(odd) { background: transparent; }
-.acrwd-page .wp-list-table tbody tr:hover { background: var(--acds-bg-hover); }
-.acrwd-page .wp-list-table tbody tr:last-child td { border-bottom: 0; }
-.acrwd-page .wp-list-table td a { color: var(--acds-accent-fg); }
+
+/* PARCHE LOCAL PENDIENTE DE UPSTREAM — quitar cuando el kit lo publique.
+   El `::before` que inyecta el data-label en modo card es `flex: 0 0 auto`, o sea
+   no encoge nunca. Medido en el sandbox a 375px: la etiqueta «MULTIPLICADOR DE
+   ACUMULACIÓN» ocupa 212px de una card de 260 y empuja el valor fuera; el surface
+   scrollea en X (B-212 lo contiene, la página no se rompe) pero hay que arrastrar
+   de lado para leer un multiplicador. No se ve en inglés, donde las etiquetas son
+   cortas — aparece en es_CL/es_ES, que este plugin sí distribuye.
+   Es defecto del kit y afecta a toda la familia, así que el fix va al kit; esto
+   es el puente. Propuesta en docs/hub-outbox/. */
+@media screen and (max-width: 600px) {
+	.acrwd-page table.acds-table-cards td[data-label]::before {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+}
 
 /* ---- Responsive ---- */
 @media screen and (max-width: 782px) {
 	.acrwd-page .acrwd-form-grid { grid-template-columns: 1fr; }
 }
 
-/* Data tables on phones. Labelled tables (.acrwd-table-cards) collapse each row
-   to a card with its key figure promoted (T-002); the rest fall back to
-   horizontal scroll over character-breaking (F-003). */
+/* El card-collapse mobile completo se borró: lo publica el kit como .acds-table-cards
+   con el mismo contrato (ver B-149/L-058). Los `!important` que peleaban contra la regla
+   responsive de WP core (.wp-list-table td::before) se van con él — ya no hay
+   .wp-list-table en el markup, así que no hay contra quién pelear. */
 @media screen and (max-width: 600px) {
-	.acrwd-page .wp-list-table:not(.acrwd-table-cards) {
-		display: block;
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-		table-layout: auto;
-		white-space: nowrap;
-	}
-
-	.acrwd-page .acrwd-table-cards thead {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-	}
-	.acrwd-page .acrwd-table-cards,
-	.acrwd-page .acrwd-table-cards tbody { display: block; }
-	.acrwd-page .acrwd-table-cards tbody tr {
-		display: block;
-		background: var(--acds-bg-surface);
-		border: 1px solid var(--acds-border-default);
-		border-radius: var(--acds-radius-md);
-		padding: var(--acds-sp-4) var(--acds-sp-5);
-		margin-bottom: var(--acds-sp-4);
-	}
-	.acrwd-page .acrwd-table-cards tbody tr:hover { background: var(--acds-bg-surface); }
-	.acrwd-page .acrwd-table-cards tbody td {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--acds-sp-4);
-		border: 0;
-		padding: var(--acds-sp-2) 0;
-	}
-	/* !important overrides WP core's own responsive list-table rule
-	   (.wp-list-table td::before — high specificity via its :not() chain). Core
-	   sets content: attr(data-colname) (empty for us) and absolutely-positions the
-	   label; we restore our label and make it a normal in-flow flex item so the
-	   row reads "label … value". */
-	.acrwd-page .acrwd-table-cards tbody td::before {
-		content: attr(data-label) !important;
-		position: static !important;
-		width: auto !important;
-		margin: 0 !important;
-		padding: 0 !important;
-		text-align: left !important;
-		color: var(--acds-fg-muted);
-		font-size: var(--acds-fs-12);
-	}
-	.acrwd-page .acrwd-table-cards tbody td:first-child {
-		display: block;
-		font-size: var(--acds-fs-15);
-		font-weight: var(--acds-fw-semibold);
-		padding-bottom: var(--acds-sp-3);
-		margin-bottom: var(--acds-sp-3);
-		border-bottom: 1px solid var(--acds-border-subtle);
-	}
-	.acrwd-page .acrwd-table-cards tbody td:first-child::before { content: none !important; }
-	.acrwd-page .acrwd-table-cards tbody td.acrwd-cell-key {
-		font-family: var(--acds-font-mono);
-		font-size: var(--acds-fs-20);
-		font-weight: var(--acds-fw-semibold);
-		color: var(--acds-fg-strong);
-	}
-	.acrwd-page .acrwd-table-cards tbody td.acrwd-cell-key::before {
-		font-family: var(--acds-font-sans);
-		font-size: var(--acds-fs-12);
-		font-weight: var(--acds-fw-regular);
-		color: var(--acds-fg-muted);
-	}
-
 	.acrwd-page .acrwd-hero { grid-template-columns: 1fr; }
 }
 
@@ -396,4 +458,67 @@
 /* Reference tables (Help): top-aligned cells and wrapping code so long signatures
    and descriptions read cleanly. */
 .acrwd-page .acrwd-ref-table td { vertical-align: top; }
-.acrwd-page .acrwd-ref-table td .acrwd-code { white-space: normal; word-break: break-word; }
+/* `word-break: break-word` ANULA el min-content de la celda: el algoritmo de tabla
+   automática encoge la columna por debajo del identificador más largo y lo parte a
+   mitad de token (FD-204). `overflow-wrap` hace el wrap de emergencia SIN tocar el
+   sizing, que es lo que hace falta en una columna cuyo propósito es que alguien
+   copie el nombre del hook. El min-width evita que la columna se estruje cuando la
+   de PURPOSE trae textos largos. */
+.acrwd-page .acrwd-ref-table td .acrwd-code {
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+.acrwd-page .acrwd-ref-table td:first-child { min-width: 21ch; }
+
+@media screen and (max-width: 600px) {
+	/* En modo card la celda ocupa el ancho completo: el min-width sobra y estorba. */
+	.acrwd-page .acrwd-ref-table td:first-child { min-width: 0; }
+}
+
+/* ── Guard: la caja de los controles del kit vs WP core ───────────────────────
+   `.acds-input`/`.acds-select` son (0,1,0) en el kit y pierden contra
+   `input[type="number"]` / `.wp-core-ui select` de `forms.css`, que son (0,1,1).
+   B-473 ya calificó por `[type]` el `:focus` y con eso el anillo del DS llegó; la
+   regla BASE quedó sin calificar. Medido 2026-08-07 (sandboxpro, WP 7.0.3, kit
+   v1.1.72): computed 40px/0 12px/radio 2px/borde #949494/sin sombra, contra
+   32px/0 10px/radio 4px/#d6dae1/shadow-xs que declara el kit.
+
+   `min-height` va aparte y NO es redundante: core declara `min-height: 40px`, que
+   CLAMPEA el `height` ya resuelto — calificar el selector no lo mueve. Verificado:
+   con `height` calificado y sin `min-height`, el computed sigue en 40px.
+
+   RETIRO: borrar este bloque completo cuando el Admin Kit publique la regla base
+   calificada (propuesto en `outbox:australcode-points-rewards#6d654dce`, enmendado
+   por el audit design 2026-08-07 → hub-updates HU-1). Verificar el retiro midiendo
+   `getComputedStyle(document.querySelector('input.acds-input')).height === '32px'`
+   con el guard borrado. */
+.acrwd-page input[type="text"].acds-input,
+.acrwd-page input[type="number"].acds-input,
+.acrwd-page input[type="email"].acds-input,
+.acrwd-page input[type="url"].acds-input,
+.acrwd-page input[type="search"].acds-input,
+.acrwd-page input[type="date"].acds-input,
+.acrwd-page select.acds-select {
+	height: 32px;
+	min-height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--acds-border-default);
+	border-radius: var(--acds-radius-sm);
+	box-shadow: var(--acds-shadow-xs);
+}
+
+/* El `24px` derecho del select es el hueco de la flecha nativa: aplicarle el
+   `0 10px` del input mete el valor debajo de la flecha (medido). */
+.acrwd-page select.acds-select { padding: 0 24px 0 10px; }
+
+/* `.wp-core-ui select` (0,1,1) también gana tipografía: sin este desempate,
+   en el mismo field-row conviven <input> a 13px y <select> a 14px. */
+.wp-core-ui .acrwd-page select.acds-select {
+	font-size: var(--acds-fs-13);
+	line-height: 1.4;
+	min-height: 32px;
+	border-color: var(--acds-border-default);
+	border-radius: var(--acds-radius-sm);
+	box-shadow: var(--acds-shadow-xs);
+	padding: 0 24px 0 10px;
+}

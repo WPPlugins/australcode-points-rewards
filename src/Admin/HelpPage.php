@@ -211,6 +211,12 @@ final class HelpPage {
 				'desc'      => __( 'Customise the per-role earning multiplier for a customer.', 'australcode-points-rewards' ),
 			),
 			array(
+				'hook'      => 'acrwd_earning_bonus_points',
+				'type'      => 'filter',
+				'signature' => '( int $bonus, int $user_id, WC_Order $order )',
+				'desc'      => __( 'Add flat bonus points on top of what an order earned, after every multiplier has been applied — e.g. a fixed reward for a first order.', 'australcode-points-rewards' ),
+			),
+			array(
 				'hook'      => 'acrwd_order_earned_points',
 				'type'      => 'filter',
 				'signature' => '( int $fallback, WC_Order $order )',
@@ -239,6 +245,30 @@ final class HelpPage {
 				'type'      => 'action',
 				'signature' => '( int $user_id, ?Tier $tier )',
 				'desc'      => __( 'Fires when a customer’s VIP tier changes (Pro) — e.g. sync the tier to a CRM. $tier is null when they drop below the lowest tier.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_myaccount_after_summary',
+				'type'      => 'action',
+				'signature' => '( int $user_id, Balance $balance )',
+				'desc'      => __( 'Fires in the My Account “Rewards” tab right after the balance summary — add your own panel above the redeem form and history.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_points_adjusted',
+				'type'      => 'action',
+				'signature' => '( int $user_id, int $points )',
+				'desc'      => __( 'Fires after you adjust a customer’s balance by hand on the Customers screen. The points are signed: positive added, negative removed.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_email_points_expiring',
+				'type'      => 'action',
+				'signature' => '( int $user_id, int $points, string $expires )',
+				'desc'      => __( 'Fires once per customer whose points are about to expire, when the daily reminder job runs (Pro) — send your own notification instead of the bundled email.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_tier_label',
+				'type'      => 'filter',
+				'signature' => '( string $label, string $tier_id )',
+				'desc'      => __( 'Supply the display label for a VIP tier id (Pro answers this) — useful if you render tiers in your own template.', 'australcode-points-rewards' ),
 			),
 		);
 	}
@@ -269,7 +299,7 @@ final class HelpPage {
 		echo '<div class="acds-surface__body">';
 		echo '<p class="acds-muted">' . esc_html__( 'Drop a shortcode into any page, post, widget or page-builder block. Each one is also a Gutenberg block — search “Australcode” or “points” in the block inserter. Customer-facing surfaces render nothing for logged-out visitors.', 'australcode-points-rewards' ) . '</p>';
 
-		echo '<table class="wp-list-table widefat striped acrwd-table-cards acrwd-ref-table"><thead><tr>';
+		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Shortcode', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'What it shows', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Attributes', 'australcode-points-rewards' ) . '</th>';
@@ -303,7 +333,7 @@ final class HelpPage {
 			'<code class="acrwd-code">' . esc_url( rest_url( 'acrwd/v1' ) ) . '</code>'
 		) . '</p>';
 
-		echo '<table class="wp-list-table widefat striped acrwd-table-cards acrwd-ref-table"><thead><tr>';
+		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Method', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Endpoint', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Access', 'australcode-points-rewards' ) . '</th>';
@@ -329,7 +359,7 @@ final class HelpPage {
 		echo '<div class="acds-surface__body">';
 		echo '<p class="acds-muted">' . esc_html__( 'Actions and filters for extending the rewards engine from a theme or companion plugin.', 'australcode-points-rewards' ) . '</p>';
 
-		echo '<table class="wp-list-table widefat striped acrwd-table-cards acrwd-ref-table"><thead><tr>';
+		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Hook', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Type', 'australcode-points-rewards' ) . '</th>';
 		echo '<th>' . esc_html__( 'Signature', 'australcode-points-rewards' ) . '</th>';

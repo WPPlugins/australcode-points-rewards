@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.52 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.1.81 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: wp-plugin-design (hub skills).
    Identidad: Verde Austral (decisión 8.109) — brand record:
@@ -103,7 +103,14 @@
   --acds-status-warning-bg:     #fdf3df;
   --acds-status-warning-border: #f0d68c;
   --acds-status-warning-fg:     #7a5510;
-  --acds-status-warning-dot:    #c08a1a;
+  /* B-1052 — el ámbar anterior (#c08a1a) NO llegaba a 3:1 en LIGHT: 2.67 contra la peor
+     de las 4 superficies del kit y 2.77 contra el fondo de su propio badge. Un dot es
+     contenido no textual portador de significado (WCAG 1.4.11 → 3:1), así que el
+     indicador de "requiere atención" era el menos visible de los ocho. Se baja 6 puntos
+     de lightness conservando hue y saturación (HSL 40.5 / 76.1 / 42.7 → 36.5): 3.50 bare
+     y 3.63 sobre el badge. `--acds-chart-3` conserva #c08a1a a propósito — la paleta de charts
+     es otro eje (testeada para deuteranopia) y no la juzga este umbral. */
+  --acds-status-warning-dot:    #a57716;
 
   /* PROVISIONAL (parcial) — partially completed */
   --acds-status-provisional-bg:     #f0ebfb;
@@ -155,7 +162,18 @@
   /* Pro / Premium feature gating — aliases of status-provisional
      (violeta institucional). Semantic-named para usarlo en gates
      Pro-only sin confundir con "estado provisional" en flow SII.
-     Referenced by .acds-badge--pro y .acds-pro-gate pill. */
+     Referenced by .acds-badge--pro y .acds-pro-gate pill.
+
+     ⚠️ EL ALIAS ES DELIBERADO Y NO SE REPINTA (B-795). Que tier comercial y
+     estado de sistema compartan token se ve como colisión, pero moverlo al
+     accent EMPEORA: medido, accent #0e7a5f vs status-success #1f6b3f es el par
+     mas parecido de los tres ejes (contraste 1.23 / dE 12.6, 8.149), mientras
+     este violeta separa mejor de ambos verdes (1.71 y 1.39). Se cambiaria una
+     colision por otra.
+     LOS EJES SE SEPARAN POR FORMA, NO POR COLOR (familia B-274): la pill de
+     tier va pill-radius + 16px + 10px UPPERCASE y SIN dot; el badge de estado
+     va radius-xs + 20px + dot de 6px. Regla completa en
+     references/components.md §"Tier chip vs status chip". */
   --acds-pro-bg:     var(--acds-status-provisional-bg);
   --acds-pro-border: var(--acds-status-provisional-border);
   --acds-pro-fg:     var(--acds-status-provisional-fg);
@@ -262,6 +280,15 @@
   --acds-shadow-focus: 0 0 0 3px rgba(var(--acds-accent-500-rgb), 0.25);
   --acds-shadow-focus-error: 0 0 0 3px rgba(210, 50, 50, 0.22);
 
+  /* Aro de foco de los primitivos CLICKEABLES — por `outline`, no por `box-shadow` (B-1089).
+     `--acds-shadow-focus` sigue siendo el de los CONTROLES DE FORMULARIO, que combinan el aro con
+     `border-color: var(--acds-border-focus)` y no compiten con ninguna variante de sombra.
+     El porqué del cambio de mecanismo está en `components.css` §«Aro de foco». Opacidad más
+     alta que la sombra (0.9 vs 0.25): un `outline` es una línea de 2px, no un halo difuso de
+     3px, y con 0.25 quedaría casi invisible. */
+  --acds-focus-ring: 2px solid rgba(var(--acds-accent-500-rgb), 0.9);
+  --acds-focus-ring-offset: 2px;
+
   /* -----------------------------------------------------------
      12. MOTION — fast, no bounce.
      ----------------------------------------------------------- */
@@ -342,36 +369,77 @@
   --acds-accent-bg-active: #34d9b2;
   --acds-accent-bg-subtle: rgba(52, 217, 178, 0.12);
 
+  /* STATUS — bg / border / fg / **dot**, los CUATRO ejes y las OCHO familias.
+     ─────────────────────────────────────────────────────────────────────────
+     B-1052. Hasta 2026-08-03 este bloque redefinía `-bg`, `-border` y `-fg` de
+     los 8 estados y CERO `-dot`: los ocho puntos heredaban el valor calibrado
+     para light y se renderizaban sobre superficies oscuras. Medido entonces
+     contra el fondo teñido del propio badge sobre `--acds-bg-active` (#232830, la
+     peor de las 4 superficies dark): processing 2.64 · error 2.73 ·
+     provisional 2.47 · voided 2.67 — cuatro por debajo del 3:1 que WCAG 1.4.11
+     exige a contenido no textual.
+
+     SE DEFINEN LOS OCHO, no los cuatro rotos (premium-lessons L-091): definir
+     media familia convierte a la otra media en una excepción con nombre de
+     regla, y el siguiente que agregue un estado no sabe cuál de las dos mitades
+     imitar.
+
+     TRANSFORMA (la misma que ya usan los `-fg` dark de este bloque, medida
+     sobre los 8 pares light→dark: hue preservado ±4°, saturación preservada
+     —mediana del ratio ≈1.0— y lightness elevada a la banda 59-76): para el
+     rol dot queda **hue y saturación intactos, lightness +16 puntos HSL**.
+     Un solo parámetro, aplicado igual a las ocho familias, verificable.
+
+     MODELO DE FONDO — el mismo que asierta `kit-contrast-check.sh`: el color
+     pintado se juzga contra la PEOR de las 4 superficies del kit
+     (`--acds-bg-surface`/`--acds-bg-app`/`--acds-bg-sunken`/`--acds-bg-active`), umbral 3:1
+     non-text. Los valores de abajo despejan además el modelo más estricto
+     "dot sobre el tinte de su propio badge compuesto sobre `--acds-bg-active`",
+     que es donde renderizan de verdad: peor caso de los ocho, 4.51 (error).
+     Los números caducan — se re-derivan, no se copian:
+         bash global/scripts/kit-contrast-check.sh
+     ───────────────────────────────────────────────────────────────────────── */
   --acds-status-pending-bg:     rgba(141, 149, 163, 0.12);
   --acds-status-pending-border: rgba(141, 149, 163, 0.28);
   --acds-status-pending-fg:     #b8bec8;
+  --acds-status-pending-dot:    #babfc7;
   --acds-status-processing-bg:     rgba(47, 102, 240, 0.14);
   --acds-status-processing-border: rgba(47, 102, 240, 0.32);
   --acds-status-processing-fg:     #8aa6f6;
+  --acds-status-processing-dot:    #7b9ef5;
   --acds-status-success-bg:     rgba(44, 143, 84, 0.14);
   --acds-status-success-border: rgba(44, 143, 84, 0.32);
   --acds-status-success-fg:     #6ec18b;
+  --acds-status-success-dot:    #46c67a;
   --acds-status-error-bg:     rgba(210, 50, 50, 0.14);
   --acds-status-error-border: rgba(210, 50, 50, 0.32);
   --acds-status-error-fg:     #f08080;
+  --acds-status-error-dot:    #e17575;
   --acds-status-warning-bg:     rgba(192, 138, 26, 0.14);
   --acds-status-warning-border: rgba(192, 138, 26, 0.32);
   --acds-status-warning-fg:     #e6c061;
+  --acds-status-warning-dot:    #e3a72a;
   --acds-status-provisional-bg:     rgba(120, 83, 209, 0.14);
   --acds-status-provisional-border: rgba(120, 83, 209, 0.32);
   --acds-status-provisional-fg:     #a791e0;
+  --acds-status-provisional-dot:    #ab93e2;
   --acds-status-voided-bg:     rgba(141, 149, 163, 0.10);
   --acds-status-voided-border: rgba(141, 149, 163, 0.22);
   --acds-status-voided-fg:     #8d95a3;
+  --acds-status-voided-dot:    #969daa;
   --acds-status-skipped-bg:     rgba(156, 136, 102, 0.14);
   --acds-status-skipped-border: rgba(156, 136, 102, 0.30);
   --acds-status-skipped-fg:     #c4a97e;
+  --acds-status-skipped-dot:    #bcaf98;
 
   --acds-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
   --acds-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
   --acds-shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
   --acds-shadow-lg: 0 12px 24px -8px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
   --acds-shadow-focus: 0 0 0 3px rgba(var(--acds-accent-500-rgb), 0.35);
+  /* En dark el aro va a opacidad plena: `--acds-accent-500` sobre `--acds-bg-app` (#0a0c11) tiene menos
+     luminancia relativa de la que tiene sobre blanco, y un aro traslúcido se pierde. */
+  --acds-focus-ring: 2px solid rgba(var(--acds-accent-500-rgb), 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -381,8 +449,12 @@
 /* -------------------------------------------------------------
    BASE — minimal, opt-in.
    ------------------------------------------------------------- */
-.acds-root,
-.cd {
+/* `.cd` pelada ELIMINADA: el `sed` de build-kit.sh reescribe `acds-` → `acds-`, y sin guion
+   no matchea — así que el kit generado shippeaba un `.cd { … }` SIN PREFIJO a los 7
+   consumidores, capaz de pintar cualquier elemento con `class="cd"` de otro plugin o del
+   tema en el wp-admin compartido. El sanity del build grepea `\.acds-` (con guion) y por eso
+   nunca la vio. Medido antes de borrar: 0 usos de la clase pelada en la familia. */
+.acds-root {
   font-family: var(--acds-font-sans);
   font-size: var(--acds-fs-13);
   line-height: var(--acds-lh-normal);
@@ -500,7 +572,12 @@
    Variants: primary, secondary, ghost, danger
    Sizes: sm, default, lg
    ------------------------------------------------------------- */
+/* FD-102 — el DS no declaraba `box-sizing` en ningún lado, así que el mismo botón medía
+   28px como `<button>` (que hereda el `border-box` de wp-admin) y 30px como `<a>`: la
+   altura del primitive dependía de la ETIQUETA que eligiera el consumidor. Es la causa
+   real de FD-011, diagnosticado antes como jerarquía primary/secondary. */
 .acds-btn {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -525,9 +602,32 @@
               box-shadow var(--acds-duration-fast) var(--acds-ease-standard);
 }
 
+/* ── Aro de foco: `outline`, NO `box-shadow` (B-1089) ─────────────────────────────────
+   El sistema anterior era `outline: none` + `box-shadow: var(--acds-shadow-focus)`. Consecuencia
+   estructural: CUALQUIER variante con especificidad ≥ la de la regla de foco que declare
+   `box-shadow` APAGA el aro — y lo apaga en silencio, porque `box-shadow` es una sola
+   propiedad y la última declaración gana entera.
+   Medido (bsale, 2026-08-04, `CSS.forcePseudoState` + transición asentada): en
+   `.acds-tabs--segmented`, `.acds-tabs__tab:focus-visible` (0,2,0) perdía contra
+   `.acds-tabs--segmented .acds-tabs__tab[aria-selected="true"]` (0,3,0), que declara
+   `box-shadow: var(--acds-shadow-xs)` → `focus_changed: {}`. Con roving tabindex el teclado
+   aterriza en el tab ACTIVO, así que el aro faltaba en el 100 % de los casos reales y sobraba
+   en los que nadie prueba (B-681). Presente sin cambios desde v1.1.52.
+   Y había un SEGUNDO caso latente, que es la razón de cambiar el mecanismo en vez de subirle
+   especificidad a esa regla: `.acds-radio-card:has(input:focus-visible)` EMPATA (0,2,0) con
+   `.acds-radio-card:has(input:checked)` —que también declara `box-shadow`— y gana solo por orden
+   de documento. Un empate resuelto por orden es un aro que desaparece con un reordenamiento
+   inocente. Ampliar la regla de foco caso por caso deja siempre un tercero (§5.2).
+   `outline` cierra el CASO: es una propiedad distinta, así que NINGUNA declaración de
+   `box-shadow` —de cualquier especificidad, del kit o del consumidor— puede apagarla. Además
+   sobrevive a `forced-colors` (alto contraste de Windows), donde el `box-shadow` se descarta.
+   ALCANCE: los primitivos CLICKEABLES. Los controles de formulario (`.acds-input`/`.acds-select`/
+   `.acds-textarea`) siguen con `box-shadow: var(--acds-shadow-focus)` a propósito — su aro va pareado
+   con `border-color: var(--acds-border-focus)` y ya usan `outline: 2px solid transparent` para
+   forced-colors (B-473); ninguna variante suya compite por `box-shadow`. */
 .acds-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--acds-shadow-focus);
+  outline: var(--acds-focus-ring);
+  outline-offset: var(--acds-focus-ring-offset);
 }
 
 /* Disabled neutro y legible — atenuar un botón de color con opacity mata el
@@ -646,6 +746,23 @@
 .acds-btn--danger-ghost:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--acds-status-error-dot); border-color: var(--acds-status-error-dot); color: #fff; }
 .acds-btn--danger-ghost:active { filter: brightness(0.92); }
 
+/* B-1052 — el `-dot` tiene DOS roles: indicador (se juzga contra la superficie, 3:1)
+   y relleno sólido de estos dos botones (se juzga contra su propio texto, 4.5:1). En
+   dark el token se aclara para servir el primero, y ese mismo valor con texto blanco
+   cae a 3.00:1 — el destructivo relleno se volvía el control menos legible del kit
+   justo en el tema donde más se nota. En dark el relleno es CLARO, así que el texto va
+   OSCURO: patrón estándar de dark mode y el mismo que el DS ya usa en
+   `--acds-accent-bg-active`. `--acds-neutral-950` es escala cruda (no se theme-swappea), así que
+   la regla no depende de qué valor tenga el alias en cada tema.
+   VA DESPUÉS de las dos reglas que corrige, no antes: gana por especificidad en el
+   navegador, pero el detector colapsa la cascada por ORDEN DE FUENTE y un override
+   escrito arriba se lee como si lo pisara la regla base.
+   Re-derivar: `bash global/scripts/kit-contrast-check.sh`. */
+[data-theme="dark"] .acds-btn--danger,
+[data-theme="dark"] .acds-btn--danger-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--acds-neutral-950);
+}
+
 /* Icon-only */
 .acds-btn--icon {
   width: 28px;
@@ -700,11 +817,35 @@ select.acds-select:focus {
   box-shadow: var(--acds-shadow-focus);
 }
 
+/* B-1008 — el `:disabled` de los CONTROLES, alineado con el del botón (L-028).
+   `--acds-fg-disabled` (= neutral-300 #b8bec8) MEDIDO sobre `--acds-bg-sunken`: 1.64:1, y no
+   llega a 3:1 contra NINGUNA de las 4 superficies del kit (máximo 1.87 sobre #fff),
+   así que es inutilizable para texto — el valor de un input deshabilitado se volvía
+   ilegible justo cuando el usuario necesita leer QUÉ quedó fijado. El token no se
+   redefine (a neutral-600 sería un clon de `--acds-fg-muted`; neutral-500 da 4.17 y
+   tampoco pasa AA): el portador de TEXTO baja a `--acds-fg-muted`, que es la misma
+   receta que `.acds-btn:disabled` ya usaba y la que L-028 canoniza.
+   Medido con `kit-contrast-check.sh`: 1.64 → 6.55 (light) · 2.18 → 6.43 (dark).
+
+   ⚠️ B-1050 — ESE 6.55 ES EL DEL KIT EN AISLAMIENTO, y para `<select>` NO es el
+   de la pantalla. WordPress core trae `.wp-core-ui select:disabled { color:#a7aaad }`
+   con especificidad (0,2,1) contra la (0,2,0) de esta regla: un ELEMENTO más y gana
+   core. Medido por CDP en sandbox-pro: el `<select>` deshabilitado computaba
+   rgb(167,170,173) mientras el `<input>` de al lado ya iba en 6.55. `<input>` y
+   `<textarea>` NO están afectados (los selectores de core que los tocan pierden).
+   El agrupamiento de los tres acá es deliberado —comparten receta—, pero el
+   detector los juzga por SEPARADO: `kit-contrast-check.sh` parte los selectores por
+   coma y cruza cada rama contra su tabla `HOST_CARRIERS`, así que el veredicto del
+   `<select>` puede divergir del `<input>` aunque la regla sea una sola.
+   El remedio hoy es un guard LOCAL en el plugin (patrón FD-121, ver
+   `australcode-product-reviews/assets/admin.css`); subirle especificidad al kit
+   alcanza a los 7 consumidores y va en su propia ficha.
+   Re-derivar, no copiar: `bash global/scripts/kit-contrast-check.sh`. */
 .acds-input:disabled,
 .acds-select:disabled,
 .acds-textarea:disabled {
   background-color: var(--acds-bg-sunken);
-  color: var(--acds-fg-disabled);
+  color: var(--acds-fg-muted);
   cursor: not-allowed;
 }
 
@@ -770,6 +911,32 @@ select.acds-select:focus {
 .acds-field__success {
   font-size: var(--acds-fs-12);
   color: var(--acds-status-success-fg);
+}
+
+/* B-1010 — Estado «no rige» del campo completo (el JS del consumidor togglea
+   `.is-disabled` sobre el wrapper cuando un master switch apaga un grupo).
+   PROMOVIDA desde `australcode-product-reviews/assets/admin.css`, donde vivía
+   local Y DENTRO de un bloque premium-only de Freemius — o sea que Freemius la
+   strippeaba del ZIP free y el defecto era exclusivo del build alojado en
+   WP.org: el usuario del free veía los campos apagados sin ninguna señal.
+   (El marcador literal NO se escribe acá ni en ninguna fuente del kit: el
+   simulador de strip de los consumidores lo detecta con `strpos` plano sobre
+   .css y aborta el build free. Gate en `build-kit.sh`, entrada B-1074.)
+   ⚠️ SE PROMUEVE CORREGIDA. La local usaba `opacity: .55`, que dejaba los
+   labels en 1.74:1 — y 60 líneas más arriba, en el MISMO archivo,
+   `.acprv-locked-preview` ya declaraba `opacity: 1` citando L-028. El canon
+   estaba escrito y la clase de al lado lo violaba.
+   La receta correcta es la de L-028: `opacity: 1` y atenuar por COLOR. Medido:
+   labels 1.74 → 6.55:1 sobre bg-sunken (peor caso de las 4 superficies).
+   `--acds-fg-subtle` NO sirve acá (2.64:1 sobre bg-sunken) — ver accessibility.md. */
+.acds-field.is-disabled {
+  opacity: 1;
+  pointer-events: none;
+}
+.acds-field.is-disabled label,
+.acds-field.is-disabled .acds-field__label,
+.acds-field.is-disabled .acds-field__hint {
+  color: var(--acds-fg-muted);
 }
 
 .acds-field-row {
@@ -858,6 +1025,26 @@ select.acds-select:focus {
   flex-shrink: 0;
 }
 
+/* B-1048 — estado NEUTRO/REVERSIBLE. Repite los valores del base `.acds-badge` a
+   propósito: el neutro ya era el default implícito, pero no tenía NOMBRE que
+   grepear, así que quien buscaba uno caía en `--acds-voided` (tachado = anulado,
+   irreversible) y un estado pausado se leía como cancelado. Vocabulario completo
+   en references/components.md §Badge — vocabulario de estados.
+   SIN `.acds-badge--pending .acds-badge__dot`, a diferencia de sus 7 hermanas: el
+   molde manda `var(--acds-status-pending-dot)` (#8d95a3) y eso mide 2.71:1 contra el
+   fondo del PROPIO badge (#f1f3f6) — bajo el 3:1 de WCAG 1.4.11 para contenido
+   no textual. La nota de B-1008 más abajo suponía que el contexto badge lo
+   salvaba; medido, no lo salva. Heredar `currentColor` del base deja el dot en
+   `--acds-status-pending-fg`: 6.73:1 light / 7.29:1 dark, mejor y sin token nuevo.
+   `--acds-inactive` es ALIAS, no un segundo estado: va en la MISMA regla para que no
+   puedan divergir (§5.2, un solo punto de verdad). Existe porque el vocabulario
+   de dots ya trae las dos palabras con el mismo valor (extras.css `--acds-pending` y
+   `--acds-inactive` = `--acds-neutral-500`), y porque quien busca «pausado» escribe
+   `--acds-inactive` antes que `--acds-pending`. Sin este alias, el que falla el grep
+   vuelve a caer en `--acds-voided`. */
+.acds-badge--pending,
+.acds-badge--inactive { background: var(--acds-status-pending-bg); border-color: var(--acds-status-pending-border); color: var(--acds-status-pending-fg); }
+
 .acds-badge--processing { background: var(--acds-status-processing-bg); border-color: var(--acds-status-processing-border); color: var(--acds-status-processing-fg); }
 .acds-badge--processing .acds-badge__dot { background: var(--acds-status-processing-dot); }
 
@@ -883,7 +1070,47 @@ select.acds-select:focus {
 .acds-badge--accent { background: var(--acds-accent-bg-subtle); border-color: var(--acds-accent-200); color: var(--acds-accent-fg); }
 .acds-badge--pro    { background: var(--acds-pro-bg); border-color: var(--acds-pro-border); color: var(--acds-pro-fg); }
 
-/* Domain accent badges */
+/* Domain accent badges — TERCER eje, separado de estado y de tier por FORMA (B-1088)
+   ───────────────────────────────────────────────────────────────────────────────────
+   Medido en bsale (vista Documentos, 2026-08-04): los chips de TIPO DE DOCUMENTO y los de
+   ESTADO salían byte a byte idénticos en TRES pares —
+     `--acds-doc-factura-*` == `--acds-status-success-*`
+     `--acds-doc-guia-*`    == `--acds-status-provisional-*`
+     `--acds-doc-nc-*`      == `--acds-status-warning-*`
+   dE = 0. Cada eje es correcto y pasa AA por separado, y el badge igual queda ambiguo: es
+   B-274 en su forma pura, y la misma clase de colisión que B-795 ya resolvió para el eje de
+   tier. La respuesta canónica de B-274 es diferenciar por FORMA, no repintar — repintar mueve
+   la colisión al par siguiente, que es exactamente lo que B-795 midió al evaluar mover tier al
+   accent (`accent` vs `success` = 1.23, PEOR que el 1.39 que ya había).
+
+   El delta efectivo es el RADIO. `.acds-badge` ya trae `font-weight: var(--acds-fw-medium)` (500) en
+   la base, así que declarar «peso 500» acá sería un no-op que se lee como si hiciera algo.
+   La forma queda entonces: dominio = píldora, borde transparente, SIN dot · estado = `radius-xs`,
+   borde visible, CON `.acds-badge__dot` · tier = píldora + 16px + 10px UPPERCASE con `tracking-caps`.
+   Dominio y tier comparten el radio pero no la altura, el case ni el tracking.
+
+   ALCANCE: los TRES sub-ejes de dominio (documentos, couriers, formatos), no solo los 3 pares
+   medidos. Darle la píldora a `--acds-doc-factura` y dejar a `--acds-courier-correos` —que es el MISMO
+   #e6f4ec, o sea otro dE = 0 contra `success`— cerraría la instancia y dejaría la fuga (§5.2).
+   Los 12 son un eje semántico y se leen como uno.
+
+   ⚠️ CONDICIONAL A TEMA LIGHT: `--acds-doc-*`, `--acds-courier-*` y `--acds-fmt-*` NO tienen override en el
+   bloque `[data-theme="dark"]`, así que el dE = 0 se midió —y solo existe— en light. Eso
+   descalifica de entrada cualquier variante del remedio que pase por repintar: habría que
+   inventar la escala dark que hoy no existe, con el kit ya distribuido a los 7. */
+.acds-badge--doc-boleta,
+.acds-badge--doc-factura,
+.acds-badge--doc-nc,
+.acds-badge--doc-guia,
+.acds-badge--bx,
+.acds-badge--starken,
+.acds-badge--chilexp,
+.acds-badge--correos,
+.acds-badge--jpeg,
+.acds-badge--webp,
+.acds-badge--avif,
+.acds-badge--png { border-radius: var(--acds-radius-pill); }
+
 .acds-badge--doc-boleta  { background: var(--acds-doc-boleta-bg);  color: var(--acds-doc-boleta-fg);  border-color: transparent; }
 .acds-badge--doc-factura { background: var(--acds-doc-factura-bg); color: var(--acds-doc-factura-fg); border-color: transparent; }
 .acds-badge--doc-nc      { background: var(--acds-doc-nc-bg);      color: var(--acds-doc-nc-fg);      border-color: transparent; }
@@ -912,13 +1139,42 @@ select.acds-select:focus {
   display: inline-block;
   width: 8px; height: 8px;
   border-radius: var(--acds-radius-pill);
-  background: var(--acds-fg-subtle);
+  /* B-1008, hermana fuera del barrido de estados: el dot es contenido NO TEXTUAL con
+     significado (WCAG 1.4.11 → 3:1), y `--acds-fg-subtle` da 3.02:1 solo contra `#fff` — peor
+     caso de las 4 superficies del kit: 2.64:1. Mismo token y mismo escalón que sus
+     variantes `--acds-inactive`/`--acds-pending`.
+     B-1031: el detector YA lo ve. Su segundo eje no ancla en vocabulario de estado sino
+     en la FORMA del indicador (selector que termina en dot, o regla que pinta un token
+     `*-dot`), justo para que el selector base y los alias de `extras.css`
+     (`--acds-ok`/`--acds-warn`/`--acds-danger`/`--acds-info`) no queden fuera por no estar en una lista. */
+  background: var(--acds-neutral-500);
   flex: none;
   vertical-align: middle;
 }
 .acds-dot--success    { background: var(--acds-status-success-dot); }
 .acds-dot--processing { background: var(--acds-status-processing-dot); }
-.acds-dot--pending    { background: var(--acds-status-pending-dot); }
+/* B-1008 — el dot «pending» es NON-TEXT (umbral 3:1) y renderiza directo sobre
+   las superficies del kit, no sobre el fondo teñido de un badge. `--acds-status-pending-dot`
+   (#8d95a3 = neutral-400) mide 2.15:1 en el peor caso de las 4 superficies y 2.64
+   sobre `bg-sunken`: el indicador de estado desaparece justo donde el estado importa.
+   `--acds-neutral-500` es el primer escalón que pasa las 4 en AMBOS temas. El número NO se
+   escribe acá (decía «peor caso 3.40» y los valores reales eran 4.17 light / 3.11 dark:
+   un ratio a mano nace correcto y se vuelve falso en silencio, §5.2) — se re-deriva con
+   `bash global/scripts/kit-contrast-check.sh`, que juzga esta misma regla.
+   El token `--acds-status-pending-dot` NO se redefine acá.
+   ⚠️ ENMIENDA B-1048 (medido 2026-08-03): la frase original decía que el token «sigue
+   sirviendo al dot DENTRO de un badge, que se juzga contra el fondo del propio badge».
+   Se midió ese supuesto y NO se sostiene: #8d95a3 sobre `--acds-status-pending-bg` (#f1f3f6)
+   da 2.71:1, también bajo 3:1. Por eso `.acds-badge--pending` no declara regla de dot y
+   `--acds-status-pending-dot` quedó SIN NINGÚN consumidor — token muerto, pendiente de
+   retunear a ≥3:1 o de retirarse en su propia ficha. B-1052 completó la familia DARK
+   de `-dot` (los 8, L-091: media familia definida convierte a la otra media en una
+   excepción con nombre de regla), pero el valor LIGHT de este token sigue bajo 3:1 y
+   sin consumidor: su retuneo o retiro se decide en la ficha del token muerto, no acá —
+   por eso el detector tampoco lo reporta (ninguna regla lo pinta). Este archivo y extras.css
+   declaran ahora el MISMO valor (antes divergían: neutral-400 acá, neutral-300 allá,
+   y ganaba el peor por orden de concatenación). */
+.acds-dot--pending    { background: var(--acds-neutral-500); }
 .acds-dot--error      { background: var(--acds-status-error-dot); }
 .acds-dot--warning    { background: var(--acds-status-warning-dot); }
 
@@ -1024,8 +1280,12 @@ select.acds-select:focus {
   color: var(--acds-fg-default);
 }
 .acds-notice__icon { flex-shrink: 0; margin-top: 1px; color: var(--acds-fg-muted); }
-.acds-notice__title { font-weight: var(--acds-fw-semibold); margin-bottom: 2px; }
-.acds-notice__body  { color: var(--acds-fg-muted); font-size: var(--acds-fs-12); line-height: var(--acds-lh-normal); }
+/* B-680 — guard defensivo: el contrato pide `<div>` para title/body, pero el primer consumidor
+   real usó `<p>`, y wp-admin le da al `<p>` un `margin: 1em 0` que descuadra el bloque contra el
+   icono. El guard hace que el primitivo se vea igual con cualquiera de los dos, en vez de que el
+   defecto dependa de que alguien haya leído el doc. */
+.acds-notice__title { font-weight: var(--acds-fw-semibold); margin-top: 0; margin-bottom: 2px; }
+.acds-notice__body  { color: var(--acds-fg-muted); font-size: var(--acds-fs-12); line-height: var(--acds-lh-normal); margin-top: 0; }
 .acds-notice__actions { display: flex; gap: 8px; margin-top: 8px; }
 
 .acds-notice--info { background: var(--acds-status-processing-bg); border-color: var(--acds-status-processing-border); border-left-color: var(--acds-status-processing-dot); }
@@ -1137,15 +1397,55 @@ select.acds-select:focus {
 /* -------------------------------------------------------------
    LINK — .acds-link
    ------------------------------------------------------------- */
+
+/* ── Anclas de la familia: el color sobrevive a los estados (B-1090) ──────────────────
+   wp-admin trae `a:active, a:hover { color: #135e96 }` con especificidad (0,1,1) — no es el
+   theme, es core vía `load-styles.php`, medido en B-153. Todo primitivo que se renderice como
+   `<a>` y declare su color con UNA clase (0,1,0) lo pierde en hover/focus: medido en bsale,
+   `.acds-link` pasaba de rgb(10,92,72) a rgb(24,58,214).
+
+   NO se cierra enumerando `:hover/:focus/:active` primitivo por primitivo — eso cierra la
+   INSTANCIA y deja la fuga N+1: al medir eran CUATRO (`link`, `menu__item`, `tabs__tab`,
+   `chip`), y la quinta es la que alguien escriba mañana sin saber que existe este borde.
+
+   INDIRECCIÓN: los primitivos que pueden ser `<a>` publican su color en `--acds-anchor-color` —en
+   CADA estado que quieran, no solo en reposo— y este único bloque lo proyecta a `color` con
+   (0,2,1), por encima del (0,1,1) de core. Agregar un primitivo-ancla = declarar su color donde
+   ya lo declaraba, con otro nombre; cero reglas de estado nuevas. Las propiedades custom cascadean
+   aparte del `color`, así que un `:hover` del propio primitivo (0,1,0) sigue mandando sobre el
+   valor aunque este bloque gane la propiedad `color`.
+
+   El `:not()` excluye los botones: `.acds-btn` ya tiene su bloque de estados en `extras.css` con
+   (0,3,1) (B-153 / B-681) y sus variantes gestionan `color` por tier de acción. Va envuelto en
+   `:where()` para que NO sume especificidad — si sumara, este bloque pasaría a ganarle a variantes
+   de los propios primitivos que hoy deben mandar.
+
+   Fallback `--acds-accent-fg`, no `inherit`: un ancla de familia que no declare el token es un enlace,
+   y el color de enlace de la familia es el accent. Con `inherit` heredaría el texto del contenedor
+   y el enlace dejaría de leerse como enlace justo al tocarlo.
+
+   ⚠️ El token se llama `--acds-anchor-color` a secas, SIN el prefijo de familia escrito a mano:
+   `build-kit.sh` ya se lo pone al generar el kit. Ponérselo en la fuente lo duplica en el
+   artefacto y la variable queda huérfana — nadie la lee y el aro de color se cae al fallback.
+   (Este comentario evita escribir la forma prefijada: el `sed` del build reescribe la PROSA
+   igual que el código, así que un ejemplo literal saldría publicado ya mutado y diciendo otra
+   cosa — #271, un marcador se protege por ámbito, y acá el ámbito incluye los comentarios.) */
+a[class*="acds-"]:not(:where([class*="acds-btn"])):hover,
+a[class*="acds-"]:not(:where([class*="acds-btn"])):focus,
+a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
+  color: var(--acds-anchor-color, var(--acds-accent-fg));
+}
+
 .acds-link {
-  color: var(--acds-accent-fg);
+  --acds-anchor-color: var(--acds-accent-fg);
+  color: var(--acds-anchor-color);
   text-decoration: none;
   cursor: pointer;
 }
 .acds-link:hover { text-decoration: underline; text-underline-offset: 2px; }
-.acds-link:focus-visible {
-  outline: none;
-  box-shadow: var(--acds-shadow-focus);
+.acds-link:focus-visible {                 /* aro por outline — ver §«Aro de foco» en BUTTON */
+  outline: var(--acds-focus-ring);
+  outline-offset: var(--acds-focus-ring-offset);
   border-radius: 2px;
 }
 
@@ -1340,7 +1640,14 @@ select.acds-select:focus {
   font-variant-numeric: tabular-nums;
 }
 .acds-stepper__step--active .acds-stepper__num { border-color: var(--acds-accent-bg); background: var(--acds-accent-bg); color: #fff; }
-.acds-stepper__step--done .acds-stepper__num   { border-color: var(--acds-status-success-dot); background: var(--acds-status-success-dot); color: #fff; }
+/* B-1052 — el relleno era `--acds-status-success-dot` con texto blanco: 4.07:1 en LIGHT,
+   bajo el 4.5 de texto normal, y el defecto llevaba meses ahí porque ningún eje del
+   detector miraba esta regla (no es un estado apagado ni se llama «dot»; entró recién
+   con el eje que juzga a quien PINTA un token `*-dot`). El paso completado adopta la
+   receta del badge de su propia familia —bg pálido + borde + fg AA—, que ya está
+   calibrada en los dos temas y no pide texto blanco sobre un relleno saturado. La
+   jerarquía se conserva: `--acds-active` sigue siendo el único relleno sólido del stepper. */
+.acds-stepper__step--done .acds-stepper__num   { border-color: var(--acds-status-success-border); background: var(--acds-status-success-bg); color: var(--acds-status-success-fg); }
 .acds-stepper__sep {
   flex: 1;
   height: 1px;
@@ -1384,7 +1691,8 @@ select.acds-select:focus {
   padding: 8px 12px;
   font-size: var(--acds-fs-13);
   font-weight: var(--acds-fw-medium);
-  color: var(--acds-fg-muted);
+  --acds-anchor-color: var(--acds-fg-muted);   /* B-1090 — ver «Anclas de la familia» en §LINK */
+  color: var(--acds-anchor-color);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1392,12 +1700,18 @@ select.acds-select:focus {
   cursor: pointer;
   transition: color var(--acds-duration-fast) var(--acds-ease-standard);
 }
-.acds-tabs__tab:hover { color: var(--acds-fg-default); }
+.acds-tabs__tab:hover { --acds-anchor-color: var(--acds-fg-default); color: var(--acds-anchor-color); }
 .acds-tabs__tab[aria-selected="true"] {
-  color: var(--acds-accent-fg);
+  --acds-anchor-color: var(--acds-accent-fg);
+  color: var(--acds-anchor-color);
   border-bottom-color: var(--acds-accent-bg);
 }
-.acds-tabs__tab:focus-visible { outline: none; box-shadow: var(--acds-shadow-focus); border-radius: 2px; }
+/* Aro por outline (B-1089) — el caso que lo motivó: acá el `box-shadow` lo apagaba el
+   `[aria-selected="true"]` del `--acds-segmented`, justo donde el roving tabindex aterriza.
+   `outline-offset` NEGATIVO: el tab del `--acds-segmented` vive dentro de una pista con
+   `padding: 2px`, y un offset positivo dibujaría el aro fuera de la pista o recortado.
+   Ver §«Aro de foco» en BUTTON. */
+.acds-tabs__tab:focus-visible { outline: var(--acds-focus-ring); outline-offset: -2px; border-radius: 2px; }
 
 /* Pill */
 .acds-tabs--pill { border-bottom: none; gap: 4px; }
@@ -1409,7 +1723,8 @@ select.acds-select:focus {
 }
 .acds-tabs--pill .acds-tabs__tab[aria-selected="true"] {
   background: var(--acds-accent-bg);
-  color: #fff;
+  --acds-anchor-color: #fff;
+  color: var(--acds-anchor-color);
   border-bottom-color: transparent;
 }
 
@@ -1432,7 +1747,8 @@ select.acds-select:focus {
 }
 .acds-tabs--segmented .acds-tabs__tab[aria-selected="true"] {
   background: var(--acds-bg-surface);
-  color: var(--acds-fg-strong);
+  --acds-anchor-color: var(--acds-fg-strong);
+  color: var(--acds-anchor-color);
   box-shadow: var(--acds-shadow-xs);
   border-bottom-color: transparent;
 }
@@ -1468,7 +1784,11 @@ select.acds-select:focus {
   background: var(--acds-accent-bg);
   color: #fff;
 }
-.acds-pagination__btn:disabled { color: var(--acds-fg-disabled); cursor: not-allowed; }
+/* B-1008 — misma corrección que el `:disabled` de inputs/botones: `--acds-fg-disabled`
+   no alcanza 3:1 contra ninguna superficie del kit (1.33 en el peor caso). El
+   botón de paginación no fija su propio fondo, así que se juzga contra la peor
+   de las 4 superficies. Medido: 1.33 → 5.34 (light) · 2.18 → 6.43 (dark). */
+.acds-pagination__btn:disabled { color: var(--acds-fg-muted); cursor: not-allowed; }
 
 /* -------------------------------------------------------------
    BREADCRUMB
@@ -1551,7 +1871,8 @@ select.acds-select:focus {
   border-radius: var(--acds-radius-pill);
   background: transparent;
   font-size: var(--acds-fs-12);
-  color: var(--acds-fg-default);
+  --acds-anchor-color: var(--acds-fg-default);   /* B-1090 — ver «Anclas de la familia» en §LINK */
+  color: var(--acds-anchor-color);
   cursor: pointer;
 }
 .acds-chip:hover { background: var(--acds-bg-hover); }
@@ -1559,7 +1880,8 @@ select.acds-select:focus {
   border-style: solid;
   border-color: var(--acds-accent-bg);
   background: var(--acds-accent-bg-subtle);
-  color: var(--acds-accent-fg);
+  --acds-anchor-color: var(--acds-accent-fg);
+  color: var(--acds-anchor-color);
 }
 
 /* -------------------------------------------------------------
@@ -1580,11 +1902,12 @@ select.acds-select:focus {
   gap: 8px;
   padding: 6px 8px;
   border-radius: var(--acds-radius-sm);
-  color: var(--acds-fg-default);
+  --acds-anchor-color: var(--acds-fg-default);   /* B-1090 — ver «Anclas de la familia» en §LINK */
+  color: var(--acds-anchor-color);
   cursor: pointer;
 }
 .acds-menu__item:hover { background: var(--acds-bg-hover); }
-.acds-menu__item--danger { color: var(--acds-status-error-fg); }
+.acds-menu__item--danger { --acds-anchor-color: var(--acds-status-error-fg); color: var(--acds-anchor-color); }
 .acds-menu__item-shortcut { margin-left: auto; color: var(--acds-fg-subtle); font-size: var(--acds-fs-11); }
 .acds-menu__sep { height: 1px; background: var(--acds-border-subtle); margin: 4px 2px; }
 .acds-menu__group {
@@ -1619,11 +1942,18 @@ select.acds-select:focus {
 .acds-dot--ok       { background: var(--acds-status-success-dot); }
 .acds-dot--warn     { background: var(--acds-status-warning-dot); }
 .acds-dot--error    { background: var(--acds-status-error-dot); }
-.acds-dot--inactive { background: var(--acds-neutral-300); }
+/* B-1008 — `--acds-neutral-300` (#b8bec8) medía 1.33:1 en el peor caso de las 4
+   superficies del kit (y 1.87 sobre #fff, su mejor caso): el dot «apagado»
+   literalmente no se veía, que es lo contrario de lo que un indicador de estado
+   existe para hacer. Umbral non-text = 3:1. `--acds-neutral-500` es el primer escalón
+   que pasa las 4 superficies en AMBOS temas (peor caso 3.40; neutral-400 se
+   evaluó y quedó en 2.15 — pasa solo sobre #fff, 3.02, y el dot no vive solo
+   sobre #fff). Mismo valor que declara components.css: un solo punto de verdad. */
+.acds-dot--inactive { background: var(--acds-neutral-500); }
 .acds-dot--info     { background: var(--acds-status-processing-dot); }
 /* alias semánticos (patrón AUI v0.23.12 — código que lee correcto) */
 .acds-dot--success  { background: var(--acds-status-success-dot); }
-.acds-dot--pending  { background: var(--acds-neutral-300); }
+.acds-dot--pending  { background: var(--acds-neutral-500); }
 .acds-dot--warning  { background: var(--acds-status-warning-dot); }
 .acds-dot--danger   { background: var(--acds-status-error-dot); }
 
@@ -1673,7 +2003,15 @@ select.acds-select:focus {
   box-shadow: 0 0 0 1px var(--acds-accent-500);
   background: var(--acds-accent-50);
 }
-.acds-radio-card:has(input:focus-visible) { box-shadow: var(--acds-shadow-focus); }
+/* B-1089 — aro por `outline`, no por `box-shadow`. Este selector EMPATA (0,2,0) con
+   `.acds-radio-card:has(input:checked)`, que también declara `box-shadow`, y ganaba solo por orden
+   de documento: la tarjeta seleccionada perdía el aro apenas alguien reordenara las reglas.
+   Con `outline` son propiedades distintas y el aro convive con el anillo de selección.
+   Ver §«Aro de foco» en `components.css` (BUTTON). */
+.acds-radio-card:has(input:focus-visible) {
+  outline: var(--acds-focus-ring);
+  outline-offset: var(--acds-focus-ring-offset);
+}
 .acds-radio-card input[type="radio"] {
   position: absolute;
   opacity: 0;
@@ -1842,6 +2180,135 @@ select.acds-select:focus {
 .acds-grid > .acds-card + .acds-surface { margin-top: 0; }
 
 /* ------------------------------------------------------------
+   Split de 2 columnas con panel anclado — `.acds-split`
+
+   El payload NO es el `display:grid` (eso lo escribe cualquiera): son las cuatro
+   correcciones que los dos consumidores de origen tuvieron que descubrir por
+   separado, y que un `position:sticky` inline vuelve a perder cada vez.
+
+   MOTIVO MEDIDO (product-reviews, widget builder, 1440px): sin anclar, la columna
+   derecha termina en y=1148 y la izquierda en y=1841 — 693 px de vacío, 43,6% del
+   grid, y el preview (la razón de existir de la página) sale del viewport en el 4º
+   campo, así que tres opciones se configuran a ciegas.
+
+   DERIVACIÓN DUAL — y las dos caen en esquinas OPUESTAS, que es justamente por qué
+   este primitivo NO define quién es sticky:
+     · uniform-images (settings): DOM = [aside TOC, form]. El aside sticky ES la
+       columna fija (200px).
+     · product-reviews (builder): DOM = [controles, output]. Los 320px fijos son los
+       CONTROLES, y el sticky es la columna FLEXIBLE.
+   Un primitivo que asuma «el panel anclado es la columna fija» calza con el primero
+   y le INVIERTE las proporciones al segundo. Por eso acá el grid solo declara
+   `[fija, flexible]` y el consumidor decide, con el orden del DOM, quién cae dónde
+   y a quién le pone `__sticky`. Los dos ejes son ortogonales; fusionarlos es lo que
+   convierte un primitivo en el layout de su primer consumidor.
+
+   Uso (uniform-images):  <div class="acds-split">
+                            <aside class="acds-split__sticky acds-split__panel">…</aside>
+                            <div class="acds-split__fluid">…</div></div>
+   Uso (product-reviews): <div class="acds-split">
+                            <div class="acds-split__panel">…controles…</div>
+                            <div class="acds-split__sticky acds-split__fluid acds-split__stack">…</div></div>
+   ------------------------------------------------------------ */
+.acds-split {
+  /* Ancho de la columna FIJA. 320px = el mayor de los dos observados (320 / 200):
+     truncar es peor falla que sobrar blanco, y el que solo lleva una lista de nav lo
+     baja con `style="--acds-split-fixed:200px"`. */
+  --acds-split-fixed: 320px;
+  /* La admin bar de WP mide 32px en ≥783px y 46px SOLO en ≤782px. product-reviews
+     usa 46px, comentado como «alto de la admin bar en desktop», DENTRO de un @media
+     de desktop — donde mide 32. Es un sobre-offset de 14px. El número correcto se
+     escribe una vez, acá. Bajo el breakpoint nada es sticky, así que el caso de los
+     46px no llega a existir. */
+  --acds-split-top: 32px;
+  /* Mismo token que el ritmo vertical entre superficies apiladas: el gap horizontal
+     y el vertical concuerdan en vez de divergir por descuido. */
+  --acds-split-gap: var(--acds-sp-6);
+
+  display: grid;
+  grid-template-columns: var(--acds-split-fixed) minmax(0, 1fr);
+  gap: var(--acds-split-gap);
+  align-items: start;
+}
+
+/* El tratamiento anclado. Va en el hijo que lo necesite —fijo o flexible, primero o
+   segundo—, y por eso NO trae ancho ni posición de columna. */
+.acds-split__sticky {
+  position: sticky;
+  top: var(--acds-split-top);
+}
+
+/* OPT-IN, y va en el elemento que CRECE (canvas, lista, preview) — NUNCA en la
+   columna. La caja de recorte de un sticky viaja con él, así que todo lo que quede
+   fuera del techo es inalcanzable con el scroll de la página, y en macOS no hay
+   barra overlay que lo sugiera. Medido (B-1200): con el techo en `__sticky`, el CTA
+   de la tarjeta hermana queda recortado en 1050/900/760 — desborde de +270/+420/+560px.
+   `--acds-split-scroll-reserve` = alto de los hermanos que NO se recortan; sin reservarlo
+   el panel supera el viewport y el sticky vuelve a trabarse (control negativo corrido:
+   con reserve=0 el sticky se traba en las 3 alturas). El fix está validado en producto:
+   `australcode-product-reviews/assets/admin.css` lo resolvió así el 2026-08-07,
+   reservando 300px, tras el P0 FD-400. */
+.acds-split__scroll {
+  max-height: calc(
+    100vh - var(--acds-split-top) - var(--acds-split-gap) - var(--acds-split-scroll-reserve, 0px)
+  );
+  overflow-y: auto;
+}
+
+/* `min-width: 0` no es defensivo, es OBLIGATORIO: un item de grid nace con
+   `min-width:auto`, así que cualquier contenido indivisible (una tabla ancha, un
+   `<code>` sin cortes, HTML de frontend arbitrario en un preview) infla la columna
+   por encima de su fracción y descuadra el grid entero. uniform-images lo tiene;
+   product-reviews no, y es justo el que renderiza HTML que no controla. */
+.acds-split__fluid {
+  min-width: 0;
+}
+
+/* OPT-IN. Cromo de panel: NO puede ser default, porque cuando los hijos ya son
+   `.acds-surface` —el caso de product-reviews— un panel por default los enmarca dos
+   veces. Se pide solo cuando el contenido va pelado (una lista de nav). */
+.acds-split__panel--chrome {
+  padding: var(--acds-sp-5) var(--acds-sp-6);
+  background: var(--acds-bg-surface);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-md);
+}
+
+/* OPT-IN. Apilado interno. El reset de `margin-top` NO es opcional y es la misma
+   razón que existe `.acds-grid`: el `gap` maneja el espaciado, pero la regla
+   `.acds-surface + .acds-surface` es GLOBAL y se suma igual → el doble del aire que se
+   pidió. Está vivo hoy en product-reviews: su columna de output tiene `gap:16px` y
+   emite dos `.acds-surface` adyacentes, o sea 32px donde se quisieron 16. */
+.acds-split__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--acds-split-gap);
+}
+.acds-split__stack > .acds-surface + .acds-surface,
+.acds-split__stack > .acds-card + .acds-card,
+.acds-split__stack > .acds-surface + .acds-card,
+.acds-split__stack > .acds-card + .acds-surface { margin-top: 0; }
+
+/* Colapso a 1 columna. El valor es CONVENCIÓN, no medición: los dos consumidores
+   eligieron números distintos (880 y 900) y ninguno de los dos lo justifica. Al
+   colapsar el sticky se apaga: en flujo vertical el panel iría antes o después del
+   contenido, no al lado, y anclarlo taparía lo que se está editando. */
+@media screen and (max-width: 900px) {
+  .acds-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--acds-sp-4);
+  }
+  .acds-split__sticky {
+    position: static;
+  }
+  /* El techo ya no vive en `__sticky` — apagarlo acá era un no-op silencioso. */
+  .acds-split__scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+/* ------------------------------------------------------------
    B.1 License box — estado de licencia Freemius (AC-1, nuevo)
    Estados: --acds-active / --acds-expired / --acds-free. El CTA usa
    $fs->get_upgrade_url() / Account page nativa del SDK.
@@ -1855,13 +2322,13 @@ select.acds-select:focus {
   border-radius: var(--acds-radius-md);
   background: var(--acds-bg-surface);
 }
-.acds-license-box__state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--acds-sp-3);
-  font-weight: var(--acds-fw-semibold);
-  font-size: var(--acds-fs-13);
-}
+/* B-636: el bloque `.acds-license-box__state` se ELIMINÓ por código muerto. El parcial canónico
+   emite el chip como `.acds-badge` hijo directo, así que estas reglas nunca aplicaron. NO se
+   migraron a `> .acds-badge` a propósito: `display`/`align-items` eran redundantes con `.acds-badge`,
+   y `gap`/`font-size`/`font-weight` DIFERÍAN (sp-3 vs 6px · fs-13 vs fs-11 · semibold vs medium)
+   — migrarlas habría cambiado el aspecto del chip, que lleva meses renderizando con los estilos
+   de `.acds-badge` y es el que se aprobó. Lo único que faltaba de verdad era el `align-self` del
+   guard responsive; vive abajo, ya apuntando al selector correcto. */
 .acds-license-box__detail {
   font-size: var(--acds-fs-12);
   color: var(--acds-fg-muted);
@@ -1881,7 +2348,14 @@ select.acds-select:focus {
    que en columna empujaría el botón contra el borde derecho. */
 @media screen and (max-width: 600px) {
   .acds-license-box { flex-direction: column; align-items: stretch; gap: var(--acds-sp-4); }
-  .acds-license-box__state { align-self: flex-start; }
+  /* B-636: el selector era `.acds-license-box__state`, una clase que el parcial canónico del propio
+     kit NO emite — `upgrade-page.php` pone el chip como `.acds-badge` hijo directo de la caja. El
+     guard quedaba no-op en los 6 consumidores (chip 82px a 1440px, 241px a 375px: se estiraba a
+     barra justo en el viewport que decía cubrir). Medido al aplicar: 0 de los 6 emite `__state`
+     en markup — el único hit era una copia archivada de este mismo CSS en un mockup, así que el
+     selector viejo se RETIRA en vez de conservarse: mantenerlo dejaba al gate de abajo avisando
+     para siempre, y el ruido crónico entierra la señal real. */
+  .acds-license-box > .acds-badge { align-self: flex-start; }
   .acds-license-box__actions { margin-left: 0; }
 }
 
@@ -1936,6 +2410,48 @@ select.acds-select:focus {
   justify-content: center;
   gap: var(--acds-sp-3);
   text-align: center;
+  /* Scrim de banda (B-1173). El contrato ya lo pedía: la regla (b) de components.md
+     afirma que el __cta "tapa el copy que hay debajo", pero el __cta no tenía fondo,
+     así que solo tapaba donde caía su propio contenido: el CTA quedaba plantado en
+     mitad de una frase legible y se leía como colisión, no como capa.
+     Medido sobre campaign-report-sent-1440 (ROI = card del gate, umbral lum<228):
+     497 columnas de tinta en las filas del botón.
+     Por qué BANDA y no radial ni pastilla por hijo — las dos alternativas se midieron
+     y las dos fallan:
+       · radial-gradient at center → la caída es HORIZONTAL, así que deja los bordes
+         sin cubrir, que es justo donde vive esa tinta (un stop <=60% deja 78-260
+         columnas vivas; el 70% que las cierra equivale a la altura completa de la
+         tarjeta => placa opaca que mata el teaser, el punto del patron B-557).
+       · pastilla por hijo (`> :not(.acds-btn)`) → los hijos del __cta son heterogeneos
+         entre consumidores (span / pill ya pastillada / dos <p> + div / el propio
+         __cta como <p>): acierta en 1 de 4 y pastilla botones en los otros 3.
+     La banda es full-width (cubre toda la fila, no solo el centro) y de alto FIJO en
+     rem via background-size, no en % — un % escalaria con la TARJETA, no con el CTA,
+     y en una tabla larga taparia el teaser entero. Es agnostica al markup: no toca a
+     los hijos, asi que sirve igual en los 4 consumidores.
+     El token va SIN prefijo de familia: build-kit.sh lo agrega por sed (B-1175), y
+     escribirlo ya prefijado lo duplica, cosa que el sanity del build NO detecta.
+     Ojo: el sed reescribe TAMBIEN los comentarios, asi que este bloque no puede
+     citar el prefijo literal para explicarlo — se nombra, no se escribe (#271).
+     Sin literales de color: --acds-bg-surface se re-declara sola bajo [data-theme="dark"]
+     (#ffffff -> #14181f), que es lo que el override local de bsale no hacia. */
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--acds-pro-gate-scrim, var(--acds-bg-surface)) 92%, transparent) 12%,
+    color-mix(in srgb, var(--acds-pro-gate-scrim, var(--acds-bg-surface)) 92%, transparent) 88%,
+    transparent 100%);
+  /* Alto CALIBRADO, no elegido: barrido 2.5/3/3.5/4/5/7rem sobre el box medido del
+     gate (850x116), midiendo colision = tinta del body en las filas del boton por
+     sobre el ancho del boton, y teaser = filas con tinta fuera de la banda.
+       sin scrim 234 colision / 24 filas de teaser · 3.5rem 118/21
+       4rem 0/19  <- rodilla: mata la colision y conserva el 79% del teaser
+       5rem 0/11 · 7rem 0/11  <- ya solo pierden teaser sin ganar nada
+     El primer default que se probo (7rem) FALLABA por el mismo motivo que el radial
+     al 70%: sobre una tarjeta de 116px es una placa opaca. Se corrigio midiendo. */
+  background-size: 100% var(--acds-pro-gate-scrim-h, 4rem);
+  background-repeat: no-repeat;
+  background-position: center;
 }
 
 /* ------------------------------------------------------------
@@ -2009,11 +2525,20 @@ select.acds-select:focus {
 .acds-page-header__actions { margin-left: auto; display: flex; gap: var(--acds-sp-3); }
 .acds-page-header__lede {
   flex-basis: 100%;
+  /* B-1126 — `max-width` clampea el hypothetical main size y ANULA el salto de línea
+     que `flex-basis:100%` promete: el arreglo del header pasaba a depender del ancho de
+     las acciones. Medido en headless sobre el kit real (2026-08-09): con el `max-width`,
+     el lede NO rompe línea en 1220px con 1-2 botones ni en 1146px con 1. La medida de
+     lectura pasa a ser del TEXTO (padding) para que la CAJA siga siendo 100%.
+     `box-sizing` va EXPLÍCITO: el kit solo lo declara en `.acds-btn` (FD-102), y sin él
+     el resultado queda colgando del `flex-shrink:1` por default. */
+  box-sizing: border-box;
+  max-width: none;
+  padding-inline-end: max(0px, 100% - 720px);
   margin: var(--acds-sp-2) 0 0;
   font-size: var(--acds-fs-13);
   color: var(--acds-fg-muted);
   line-height: var(--acds-lh-normal);
-  max-width: 720px;
 }
 
 /* ------------------------------------------------------------
@@ -2032,7 +2557,7 @@ select.acds-select:focus {
   gap: var(--acds-sp-3) var(--acds-sp-6);    /* row-gap sp-3 al wrappear / column-gap sp-6 inline */
   margin: var(--acds-sp-7) 0 var(--acds-sp-2);
 }
-.acds-section-head__main { flex: 1 1 44rem; min-width: 0; }   /* B-155: basis 44rem dispara el wrap responsivo (acciones bajan ≤~1000px, inline ≥~1040px); min-width:0 = truncado del título + sin overflow en mobile */
+.acds-section-head__main { flex: 1 1 var(--acds-section-head-basis, 44rem); min-width: 0; }   /* B-155: basis 44rem dispara el wrap responsivo (acciones bajan ≤~1000px, inline ≥~1040px); min-width:0 = truncado del título + sin overflow en mobile. B-1175: el basis es parametrizable — declara el token en CUALQUIER ancestro (`.mi-columna { --acds-section-head-basis: 20rem }`) y el head deja de wrappear en columna estrecha, sin forkear el primitivo; el fallback conserva 44rem (medido inerte en 7 viewports: 1280/1040/1000/960/800/600/375). En ESTA fuente el token va SIN prefijo de familia a propósito — build-kit.sh lo agrega al generar, y también dentro de los comentarios, así que el ejemplo de arriba le llega al consumidor ya prefijado. Escribirlo aquí ya prefijado produce un prefijo duplicado que ningún guard del build caza y deja el override del consumidor en no-op silencioso. Mismo patrón que --acds-split-fixed. */
 .acds-section-title {
   margin: 0;
   font-size: var(--acds-fs-17);
@@ -2101,11 +2626,161 @@ select.acds-select:focus {
 }
 .acds-root .button.button-primary:active { background: var(--acds-accent-bg-active); }
 .acds-root .button.button-primary:focus { box-shadow: var(--acds-shadow-focus); }
+/* B-1008 — el `[disabled]` del PRIMARIO de WP core, barrido a la receta L-028 que
+   `.acds-btn:disabled` ya usaba (`bg-sunken` + `fg-muted` + `border-default`).
+   Medido antes: `--acds-fg-disabled` sobre `--acds-neutral-200` = **1.33:1**, el peor de los
+   6 portadores del kit — el label del botón deshabilitado era invisible.
+   Los NEUTRALES CRUDOS se cambian por los alias semánticos a propósito, y no es
+   cosmético: `--acds-neutral-200` no se theme-swappea, así que en dark quedaba un botón
+   claro con texto claro (fg-muted dark #9ca3ae sobre #d6dae1 = 1.81 — o sea que
+   cambiar SOLO el color habría dejado el defecto vivo en el otro tema).
+   Después: 6.55:1 (light) · 6.43:1 (dark). */
 .acds-root .button.button-primary[disabled],
 .acds-root .button.button-primary:disabled {
-  background: var(--acds-neutral-200) !important;
-  border-color: var(--acds-neutral-200) !important;
-  color: var(--acds-fg-disabled) !important;
+  background: var(--acds-bg-sunken) !important;
+  border-color: var(--acds-border-default) !important;
+  color: var(--acds-fg-muted) !important;
+}
+
+/* B-431 — espejo de L-028 para el SECUNDARIO. `.button` y `.button-secondary`
+   de WP core traen borde y texto azul WP (#2271b1) y quedan junto a un CTA
+   Verde Austral. Mismo tratamiento visual que `.acds-btn--secondary`
+   (components.css) para que un botón de WP dentro del kit no se distinga de
+   uno del kit.
+   Cubre `.button` PELADO además de `.button-secondary`: en WP core comparten
+   el mismo chrome, así que una regla solo para el segundo deja la mitad del
+   gap abierto.
+   Excluidos a propósito — `.button-primary` tiene su regla arriba;
+   `.button-link` debe seguir pareciendo un link (sin fondo ni borde); y las
+   variantes delete conservan su rojo, que es semántico, no de marca.
+   ⚠️ LÍMITE CONOCIDO: esto es scoped a `.acds-root`. Los notices de Freemius
+   renderizan FUERA del wrapper, así que sus botones siguen en azul WP — no
+   hay regla scoped que los alcance (ver components.md §Button). */
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete) {
+  background: var(--acds-bg-surface);
+  border-color: var(--acds-border-default);
+  color: var(--acds-fg-default);
+  box-shadow: var(--acds-shadow-xs);
+  text-shadow: none;
+}
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete):hover {
+  background: var(--acds-bg-hover);
+  border-color: var(--acds-border-strong);
+  color: var(--acds-fg-default);
+}
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete):active {
+  background: var(--acds-bg-active);
+}
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete):focus {
+  box-shadow: var(--acds-shadow-focus);
+  border-color: var(--acds-border-focus);
+}
+
+/* B-793 — `.wp-core-ui select` de WP core impone `max-width: 25rem`
+   (`wp-admin/css/forms.css:349`, leído del sandbox) y le gana al `width:100%`
+   que el kit declara en `.acds-select`: el select queda cortado a 400px dentro de
+   un campo que se pidió full-width.
+   VA ACÁ Y NO EN components.css a propósito: esto no es el DS expresando su
+   forma, es una contramedida contra una regla de WP core — el mismo caso que el
+   bloque B-431 de arriba, y por eso comparte su hogar y su molde.
+   ⚠️ EL SCOPE `.acds-root` NO ES DECORATIVO, es lo que hace que la regla GANE.
+   Medido con getComputedStyle, no razonado: `.acds-select` sola (0,1,0) contra
+   `.wp-core-ui select` (0,1,1) → computed `400px`, o sea el fix ingenuo NO
+   funciona. Con el scope, `.acds-root .acds-select` (0,2,0) → `none`.
+   Sin `!important`: la especificidad alcanza, y un `!important` acá le quitaría
+   al consumidor la posibilidad de fijar su propio ancho. */
+.acds-root .acds-select { max-width: none; }
+/* B-1199 — el `<select>` deshabilitado pierde las TRES declaraciones del bloque
+   `:disabled` del kit, más la `opacity` de la hoja UA. Dos portadores distintos y
+   hay que vencerlos a los dos, o el remedio deja el contraste peor de lo que
+   parece:
+     · la UA de Chromium — `select:not(:-internal-list-box):not([multiple]):disabled
+       { opacity: 0.7 }`. Solo toca `<select>`: medido, `input` y `textarea` ya
+       computan 1, así que un `opacity:1` en el bloque de los 3 portadores sería
+       inerte para dos de ellos.
+     · `wp-admin/css/forms.css` — `.wp-core-ui select:disabled` (0,2,1) le gana a
+       `.acds-select:disabled` (0,2,0) e impone `color:#a7aaad` + `background-color`
+       + `cursor:default`. Core declara OCHO propiedades ahí; ésta recupera las 3
+       que importan al contraste.
+   ⚠️ `color` es la declaración PORTANTE y es la que el remedio original omitía:
+   sin ella el select computa `#a7aaad` sobre `--acds-bg-sunken` = **2,04:1** — o sea
+   pasa un gate escrito sobre `opacity`/`cursor` y sigue fallando en pantalla. Con
+   ella: **6,55:1 light · 6,43:1 dark**, que es el número que el kit ya publica.
+   Scope `.acds-root` y no `.wp-core-ui`: ambos dan (0,3,x) y ganan igual, pero
+   `.wp-core-ui` no garantiza los tokens — un `.acds-select` fuera del wrapper
+   computa `var(--acds-acds-bg-sunken)` como inválido y se queda SIN fondo. Además
+   `.acds-root` es el molde de esta sección (B-431 · B-793 · B-1009). Sin
+   `!important`: la especificidad alcanza (B-1050).
+   Una sola sede a propósito: partirlo entre `components.css` y acá crearía dos
+   puntos de verdad para una sola causa (§5.2).
+   Re-derivar el contraste (el número caduca, el comando no) — `kit-contrast-check.sh`
+   mide en AISLAMIENTO y no ve esta cascada, así que hace falta el host real:
+     curl -s https://<sitio-wp>/wp-admin/css/forms.css   # el CSS de core, sin auth
+     …y `getComputedStyle(select).color` === `rgb(77, 85, 102)` en el consumidor.
+   LÍMITE CONOCIDO, no cerrado: tras esto el select conserva la flecha Dashicons y
+   el `border-color:#dcdcde` de core (cosmético, sin impacto de contraste), y una
+   `opacity` de ANCESTRO —`.acds-pro-gate__body` .55, `.acds-engine-card--unavailable`
+   .6— vuelve a componer y ningún remedio sobre el elemento la alcanza. */
+.acds-root .acds-select:disabled {
+  opacity: 1;
+  background-color: var( --acds-bg-sunken );
+  color: var( --acds-fg-muted );
+  cursor: not-allowed;
+}
+/* B-1008 — hermano del bloque del primario: mismo defecto (`--acds-fg-disabled` sobre
+   `--acds-neutral-100` = 1.64:1) y mismo remedio. En LIGHT el cambio de fondo es un
+   no-op exacto (`--acds-bg-sunken` ES `--acds-neutral-100`); lo que gana es el dark, donde
+   el neutral crudo no se swappeaba. Después: 6.55:1 (light) · 6.43:1 (dark). */
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete)[disabled],
+.acds-root .button:not(.button-primary):not(.button-link):not(.button-link-delete):not(.delete):disabled {
+  background: var(--acds-bg-sunken) !important;
+  border-color: var(--acds-border-default) !important;
+  color: var(--acds-fg-muted) !important;
+}
+
+/* B-1009 — `::file-selector-button`: el botón que el NAVEGADOR inyecta dentro de
+   todo `<input type="file">`. Medido: 0 hits de `::file-selector-button` en
+   components.css, extras.css y frontend-kit.css — o sea que el kit no lo estilaba
+   en NINGUNA parte y el control quedaba con el chrome nativo de Chrome/Safari,
+   el único widget del admin que no se parecía al resto.
+   POR QUÉ EL SELECTOR ES `.acds-root input[type="file"]` Y NO `.acds-input[type=file]`:
+   medido sobre la familia — de los 4 `<input type="file">` que emiten los plugins,
+   **3 NO llevan la clase** (`acprv/PhotoReviews.php`, `acpr/CustomerAdminPro.php`,
+   `aceml/SubscribersPage.php`; solo `acprv/ImportPage.php` la lleva). Un selector
+   colgado de la clase habría cubierto 1 de 4 y el gate habría dado verde igual.
+   Va acá y no en components.css por el mismo criterio que los bloques B-431/B-793
+   de arriba: es el kit alcanzando markup que no controla, scoped a `.acds-root`.
+   El `:disabled` nace con la receta L-028 (`bg-sunken` + `fg-muted`, 6.55:1) para
+   no repetir el defecto que B-1008 vino a barrer. */
+.acds-root input[type="file"]::file-selector-button {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  margin-inline-end: var(--acds-sp-4);
+  padding: 0 12px;
+  font-family: var(--acds-font-sans);
+  font-size: var(--acds-fs-13);
+  font-weight: var(--acds-fw-medium);
+  line-height: 1;
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  background: var(--acds-bg-surface);
+  color: var(--acds-fg-default);
+  box-shadow: var(--acds-shadow-xs);
+  cursor: pointer;
+  transition: background var(--acds-duration-fast) var(--acds-ease-standard),
+              border-color var(--acds-duration-fast) var(--acds-ease-standard);
+}
+.acds-root input[type="file"]:hover:not(:disabled)::file-selector-button {
+  background: var(--acds-bg-hover);
+  border-color: var(--acds-border-strong);
+}
+.acds-root input[type="file"]:disabled::file-selector-button {
+  background: var(--acds-bg-sunken);
+  border-color: var(--acds-border-default);
+  color: var(--acds-fg-muted);
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 /* Page shell — padding garantizado (premium-playbook: la página nunca
@@ -2130,10 +2805,42 @@ select.acds-select:focus {
    nace cuando el parcial emite dos cajas: en estado Free emite una sola, así que no
    había adyacencia que romper. Medido en acrwd 1.0.3 (License): box.bottom ==
    upgrade.top en 1440/768/375. Family-wide — todo hermano con tier Pro. */
+/* FD-101 — faltaba `.acds-upgrade + .acds-surface`, que es justo el par que emite el estado
+   FREE (el 100% de WP.org): gap 0, cajas soldadas, medido en acrwd 0.3.4 a 1440 y 390. */
 .acds-license-box + .acds-upgrade,
 .acds-upgrade + .acds-upgrade,
 .acds-license-box + .acds-surface,
+.acds-upgrade + .acds-surface,
 .acds-surface + .acds-license-box { margin-top: var(--acds-sp-6); }
+
+/* B-677 fuga 1 — la adyacencia se rompe cuando hay un `<form>` intermedio, y el propio canon
+   OBLIGA a separarlos (no se pueden anidar: L-056 / P0-001). La surface que sigue al form queda
+   hermana DEL FORM, no de la surface anterior, así que ninguna regla de arriba matchea.
+   Medido gap 0.00px en acbis 1.7.2 (F2/F3/F4) a 1440 y 375 — el MISMO plugin y el MISMO defecto
+   que originó L-042 («acbis 1.0.0 Settings»), por una vía que la regla no cubría. */
+.acds-root form + .acds-surface,
+.acds-root form + .acds-card,
+.acds-root form + .acds-license-box,
+.acds-root form + .acds-upgrade,
+.acds-root .acds-surface + form > .acds-surface:first-child,
+.acds-root .acds-card + form > .acds-card:first-child { margin-top: var(--acds-sp-6); }
+
+/* B-677 fuga 2 — `.acds-notice` nunca entró a la enumeración, y acrwd 1.1.0 fue su primer consumidor
+   real en la familia. Ahí no se manifestó de casualidad (el `.acrwd-kpi-grid` que sigue trae su
+   propio margen), pero el caso obvio —un aviso seguido de una surface, o dos avisos apilados—
+   queda soldado a 0px. */
+.acds-notice + .acds-surface,
+.acds-notice + .acds-card,
+.acds-notice + .acds-notice,
+.acds-surface + .acds-notice,
+.acds-card + .acds-notice { margin-top: var(--acds-sp-6); }
+
+/* ⚠️ B-677 dejó una 3ª dirección DELIBERADAMENTE sin aplicar: un selector de adyacencia genérico
+   sobre los hijos directos de `.acds-wrap` (con opt-out para grid/flex), que convertiría el ritmo de
+   «garantía condicionada al markup» en garantía real. Van 4 fugas conocidas del mecanismo
+   enumerado, así que la dirección es tentadora — y por eso mismo se difiere: es la que MENOS
+   evidencia tiene (#177). Los 2 parches de arriba están medidos a pixel; el genérico no.
+   Si aparece una 5ª fuga, ese es el disparador para medirlo, no para enumerar otra vez. */
 
 /* L-036 — wp-admin subraya todo <a> de #wpbody-content (WP 5.3+): los
    primitives que pueden renderear como anchor (botones del header, tabs,
@@ -2161,6 +2868,40 @@ select.acds-select:focus {
 .acds-root a.acds-btn--secondary:hover, .acds-root a.acds-btn--secondary:focus, .acds-root a.acds-btn--secondary:active,
 .acds-root a.acds-btn--ghost:hover, .acds-root a.acds-btn--ghost:focus, .acds-root a.acds-btn--ghost:active {
   color: var(--acds-fg-default);
+}
+
+/* B-681 — el ESTADO BASE seguía descubierto. L-036 (arriba) cubre `text-decoration` y B-153 los
+   estados interactivos, pero el `color` base de `a.acds-btn` sale de `.acds-btn` (0,1,0): cualquier
+   regla de link con más peso —`.wp-list-table a` (0,2,0), un `#wpbody a`— lo gana sin tocar el
+   hover, así que el botón se ve con link-color en reposo y correcto al pasar el mouse. Los 2
+   guards previos hacían justamente que el defecto se escondiera de quien lo probara a mano.
+   Especificidad .acds-root a.acds-btn--x = (0,3,0). Entrada B-681. */
+.acds-root a.acds-btn--primary,
+.acds-root a.acds-btn--danger { color: var(--acds-fg-on-accent); }
+.acds-root a.acds-btn--secondary,
+.acds-root a.acds-btn--ghost { color: var(--acds-fg-default); }
+.acds-root a.acds-btn--danger-ghost { color: var(--acds-status-error-fg); }
+
+/* B-678 — el kit no tenía UNA sola regla para checkbox/radio, así que cada hermano los pinta con
+   el azul de wp-admin (`--acds-wp-admin-theme-color`, medido #3959E9 por histograma de pixel en acrwd)
+   dentro de un producto cuyo accent es otro. Y `accent-color` NO alcanza por sí solo: WP >=6.x
+   DES-nativiza el control (forms.css le pone `border` + `background` + un `::before` con SVG),
+   con lo cual el navegador deja de usar accent-color para el relleno — hay que pintar `:checked`
+   directo. Se deja `accent-color` igual para el caso en que un theme/plugin devuelva el control
+   nativo. El `::before` de core ya viene `fill='%23ffffff'` → blanco sobre accent-500 = 5.29:1 (AA).
+   Especificidad .acds-root input[type=checkbox]:checked = (0,2,2) > core (0,2,1), sin `!important`.
+   Enmienda a wp:L-030, cuyo mecanismo («basta accent-color») quedó obsoleto con el des-nativizado. */
+.acds-root input[type="checkbox"],
+.acds-root input[type="radio"] { accent-color: var(--acds-accent-bg); }
+.acds-root input[type="checkbox"]:checked,
+.acds-root input[type="radio"]:checked {
+  background: var(--acds-accent-bg);
+  border-color: var(--acds-accent-bg);
+}
+.acds-root input[type="checkbox"]:focus,
+.acds-root input[type="radio"]:focus {
+  border-color: var(--acds-accent-bg);
+  box-shadow: 0 0 0 2px var(--acds-bg-surface), 0 0 0 4px var(--acds-accent-bg);
 }
 
 /* B-154 — el page wrapper del kit hereda el `.wrap` de WP (margin:10px 20px 0 2px → 2px izq,
@@ -2391,7 +3132,20 @@ select.acds-select:focus {
   /* Label desde data-label: misma jerarquía que el ::before de B-096. */
   .acds-root table.acds-table-cards td[data-label]::before {
     content: attr(data-label);
-    flex: 0 0 auto;
+    /* B-1142: el label DEBE poder encoger. Con `0 0 auto` una etiqueta larga
+       (es_CL: «Multiplicador de acumulación») mide 212px en una celda de 209 y
+       empuja el valor fuera de la card — B-212 lo contiene con scroll-x, así que
+       se ve prolijo y nadie lo reporta.
+       Medido en headless (375px, celda 209px, Inter 600 real) sobre las 107
+       etiquetas `data-label` reales de los 7 consumidores, traducidas con sus
+       `.po`: `0 1 auto` cierra 5/5 desbordes y altera 0/102 celdas sanas.
+       NO lleva `min-width: 0` (medido: no-op en 107/107 — el shrink siempre se
+       detiene por encima del min-content) ni `max-width: 45%` (medido: 0
+       desbordes adicionales cerrados y 17 celdas sanas partidas en 2-3 líneas).
+       Re-derivar el cierre en vez de citarlo: ninguna `td[data-label]` con
+       `scrollWidth > clientWidth` al barrer las etiquetas del `.po` del
+       consumidor. */
+    flex: 0 1 auto;
     text-align: left;
     font-weight: var(--acds-fw-semibold);
     color: var(--acds-fg-muted);
@@ -2460,6 +3214,37 @@ select.acds-select:focus {
    controles hacen el flex interno sobre el ancho completo. */
 .acds-filterbar > form { flex: 1 1 100%; min-width: 0; }
 .acds-filterbar__search { flex: 1 1 240px; min-width: 0; max-width: 360px; }
+/* Un control PELADO del kit dentro del filterbar se dimensiona al contenido, no a la fila.
+   ─────────────────────────────────────────────────────────────────────────────────────
+   `.acds-input, .acds-select, .acds-textarea` nacen con `display:block; width:100%` porque su
+   contexto por defecto es el FORMULARIO APILADO. El filterbar es un TOOLBAR, y como flex-item
+   ese `width:100%` se resuelve contra el ancho del contenedor: cada control pide la fila
+   entera y `flex-wrap: wrap` se la da.
+   Medido (kit v1.1.80, harness aislado a 1260px, 3 `.acds-select` + 1 botón): CUATRO filas,
+   154px de alto, cada select en 1220px. El mismo harness con el markup de Productos —cuyo
+   input va envuelto en `__search`, que SÍ declara su `flex`— da UNA fila de 40px.
+   Por eso el defecto no se veía: las dos vistas del kit que más se miran (Productos y Logs)
+   usan `__search` y quedan tapadas; el que rompe es el select pelado, que es justo lo que
+   escribe quien adopta el primitivo leyendo el ejemplo. Encontrado en bsale (Trazabilidad,
+   2026-08-10) y NO es de bsale: lo hereda cualquier consumidor que ponga un `<select>` del kit
+   en un filterbar, que es exactamente el caso que este primitivo vino a resolver cuando
+   reemplazó «el filters reinventado por plugin».
+   ANCLA POR ESTRUCTURA, no por clase: hijos DIRECTOS del filterbar o de su form. El input de
+   `__search` vive dentro de su wrapper, así que queda fuera por construcción y conserva su
+   `flex: 1 1 240px` — sin esta ancla, un `width:auto` sobre `.acds-input` colapsaría el buscador
+   al ancho de su contenido.
+   `acds-textarea` se excluye a propósito: un textarea en un toolbar no es un caso real, y si
+   algún día aparece, estirarse es el comportamiento correcto y no el defecto.
+   Compatible con el apilado móvil de abajo: con `flex-direction: column` + `align-items:
+   stretch`, un `width: auto` vuelve a ocupar el ancho completo. */
+.acds-filterbar > .acds-select,
+.acds-filterbar > .acds-input,
+.acds-filterbar > form > .acds-select,
+.acds-filterbar > form > .acds-input {
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+}
 /* Los inputs/selects del kit traen min-height 40; los botones 24–28 → en un
    toolbar horizontal quedan desalineados. Igualar los botones del filterbar al
    alto del input (40) para una fila uniforme. */
@@ -2484,7 +3269,11 @@ select.acds-select:focus {
 @media screen and (max-width: 600px) {
   .acds-filterbar,
   .acds-filterbar form { flex-direction: column; align-items: stretch; }
-  .acds-filterbar__search { max-width: none; }
+  /* B-683 — `flex-basis` NO es axis-aware: mapea al eje principal, así que al pasar el filterbar
+     a `column` los 240px de `flex: 1 1 240px` dejan de ser ANCHO y pasan a ser ALTO. El reset de
+     `max-width` no alcanza — es la otra dimensión. Resultado medido: el buscador, que es el primer
+     control de la pantalla, renderizaba 240px de alto (fix verificado: 240px → 40px). */
+  .acds-filterbar__search { max-width: none; flex-basis: auto; }
 }
 
 /* acds-pagination (extensión) — components.css ya da __pages/__btn; acá el cluster
@@ -2555,13 +3344,22 @@ select.acds-select:focus {
    NC / boletas anuladas). Atenúa la fila + tacha SOLO el folio (acds-row__strike),
    que sigue legible. Patrón de familia para cualquier tabla con registros
    anulados/inactivos. Reemplaza acbsl-row-voided. */
-.acds-tbl tbody tr.acds-row--voided td { color: var(--acds-fg-subtle); }
+/* B-1052: era `--acds-fg-subtle` = 2,64:1 light / 3,11:1 dark contra un piso de 4,5 para TEXTO, y
+   accessibility.md reserva ese token para placeholders y captions decorativos. `--acds-status-voided-fg`
+   despeja (derivalo con `bash global/scripts/kit-contrast-check.sh`) y conserva la distincion
+   semantica de la fila anulada, que `--acds-fg-muted` borraria contra la celda `.acds-mono` de al lado. */
+.acds-tbl tbody tr.acds-row--voided td { color: var(--acds-status-voided-fg); }
 .acds-tbl tbody tr.acds-row--voided .acds-mono { color: var(--acds-fg-muted); }
 .acds-tbl tbody tr.acds-row--voided .acds-row__strike { text-decoration: line-through; }
 
 /* B-170 — acds-badge--verified: badge de confianza/UGC (reseña verificada, storefront).
-   Pill + glyph de check (mask) en vez del dot. Reusable admin y frontend. Promovido
-   desde reviews.css de acprv. */
+   Pill + glyph de check (mask) en vez del dot. Promovido desde reviews.css de acprv.
+   ⚠️ SOLO wp-admin, pese a que el caso de uso que lo originó es storefront: los 4 tokens
+   que consume (--acds-status-success-{bg,border,fg} y --acds-radius-pill) se declaran DENTRO de
+   `.acds-root`, y el kit no tiene ningún bloque `:root` — fuera de ese wrapper el badge
+   renderiza sin fondo, sin borde y sin pill. Para storefront va el frontkit `.acfk-`, que
+   hoy NO tiene equivalente de este badge. Decía «reusable admin y frontend» y era falso
+   en las tres puntas (B-910). */
 .acds-badge--verified {
   background: var(--acds-status-success-bg);
   border-color: var(--acds-status-success-border);
@@ -2603,19 +3401,48 @@ select.acds-select:focus {
   --acds-shadow-scroll: rgba(255, 255, 255, .12);
 }
 
+/* FD-001 — El scroll-shadow de B-498 resolvió «¿hay más?»; «¿dónde estoy?» necesitaba
+   otro mecanismo. Con `nowrap` + `overflow-x:auto` el strip nace en `scrollLeft:0`, así
+   que el tab ACTIVO es visible solo si cae dentro del primer viewport — y nada lo
+   scrollea (0 hits de `scrollIntoView` en el kit). Medido a 390px en acrwd 0.3.4, build
+   premium (6 tabs): `clientWidth 292` vs `scrollWidth 539`, y los tabs 4/5/6 (`offsetLeft`
+   318/383/502) con **0 px visibles** — estando el usuario EN esa página.
+   El wrap garantiza la visibilidad del activo sin JS y sin depender del idioma (con
+   `nowrap`, QUÉ páginas fallan cambia con el largo de las etiquetas, o sea con la primera
+   traducción). Sin scroll, los 4 gradientes del scroll-shadow ya no aplican: se retiran
+   junto con el hide del scrollbar. */
 @media screen and (max-width: 782px) {
   .acds-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    background:
-      linear-gradient(to right, var(--acds-bg-app) 30%, transparent) left  center / 28px 100% no-repeat local,
-      linear-gradient(to left,  var(--acds-bg-app) 30%, transparent) right center / 28px 100% no-repeat local,
-      radial-gradient(farthest-side at 0    50%, var(--acds-shadow-scroll), transparent) left  center / 14px 100% no-repeat scroll,
-      radial-gradient(farthest-side at 100% 50%, var(--acds-shadow-scroll), transparent) right center / 14px 100% no-repeat scroll;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 4px;
   }
-  .acds-tabs::-webkit-scrollbar { display: none; }
   .acds-tabs__tab { flex-shrink: 0; }
+
+  /* B-1089 eje 2 — el WRAP se conserva; lo que se suelta es la PIEL del `--acds-segmented`.
+     Medido a 375 px: contenedor 335×56, o sea dos filas de 28. `--acds-segmented` lleva borde +
+     `bg-sunken` + `padding: 2px`, y esa pista estirada a dos filas lee como un control roto —
+     el recuadro deja de contener una fila de segmentos y pasa a ser una caja con tabs adentro.
+     ⚠️ NO se vuelve a `nowrap` + `overflow-x: auto`. Esa fue la lectura original de la entrada y
+     se retiró al re-medir: el wrap de FD-001 (arriba) cierra un defecto PEOR, medido en acrwd
+     0.3.4 a 390 px — con `nowrap` los tabs 4/5/6 quedaban con 0 px visibles estando el usuario
+     en esa página, y el kit no tiene un solo `scrollIntoView`. Se conserva el wrap y se corrige
+     la piel, que era el defecto real.
+     Sin pista, `background: var(--acds-bg-surface)` deja de distinguir al tab activo (surface sobre
+     surface): la selección pasa a marcarse con el par accent que ya usa `.acds-badge--accent`.
+     `--acds-anchor-color` acompaña al `color` por el contrato de B-1090 (§«Anclas de la familia»). */
+  .acds-tabs--segmented {
+    background: none;
+    border-color: transparent;
+    padding: 0;
+    gap: 4px;
+  }
+  .acds-tabs--segmented .acds-tabs__tab[aria-selected="true"] {
+    background: var(--acds-accent-bg-subtle);
+    --acds-anchor-color: var(--acds-accent-fg);
+    color: var(--acds-anchor-color);
+    box-shadow: none;
+  }
 }
 
 /* B-115 — acds-multiselect: trigger con chips + dropdown scrolleable (cap 340px) con

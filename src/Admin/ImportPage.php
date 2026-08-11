@@ -161,7 +161,7 @@ final class ImportPage {
 			echo '<button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
 				. esc_html__( 'Import now', 'australcode-points-rewards' ) . '</button>';
 			echo '</form>';
-			echo '<p class="description">' . esc_html__( 'Large stores: if the import stops early, just run it again — it resumes from where it left off.', 'australcode-points-rewards' ) . '</p>';
+			echo '<p class="acds-help-text">' . esc_html__( 'Large stores: if the import stops early, just run it again — it resumes from where it left off.', 'australcode-points-rewards' ) . '</p>';
 		} else {
 			echo '<p class="acds-muted">' . esc_html__( 'Every YITH customer has already been imported. Nothing left to do.', 'australcode-points-rewards' ) . '</p>';
 		}

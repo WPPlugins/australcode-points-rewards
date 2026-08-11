@@ -58,13 +58,19 @@ final class RedemptionService {
 		if ( $this->blocks->is_blocked( $user_id ) ) {
 			return RedemptionQuote::invalid( 'user_blocked' );
 		}
-		if ( $points < $settings->min_points_to_redeem ) {
-			return RedemptionQuote::invalid( 'below_minimum' );
-		}
-
 		$points = min( $points, $this->max_redeemable_points( $user_id, $cart_subtotal ) );
 		if ( $points <= 0 ) {
 			return RedemptionQuote::invalid( 'nothing_to_redeem' );
+		}
+
+		// El mínimo se evalúa sobre los puntos EFECTIVOS, nunca sobre los pedidos: si se
+		// evaluara antes del clamp, pedir por encima del mínimo y dejar que el servidor
+		// recorte hasta el saldo sería un bypass trivial de la regla del comerciante
+		// (medido FU-101: min=5000 + saldo 800 + pedido 6000 => canjeaba 800). Este es
+		// además el mismo predicado que usa CartPointsNotice para decidir si OFRECER el
+		// control, con lo que ofrecer y aceptar vuelven a compartir criterio.
+		if ( $points < $settings->min_points_to_redeem ) {
+			return RedemptionQuote::invalid( 'below_minimum' );
 		}
 
 		$amount = $this->points_to_amount( $points );

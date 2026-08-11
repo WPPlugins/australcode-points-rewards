@@ -15,7 +15,13 @@
 		return;
 	}
 
-	var tabs = container.querySelectorAll( '.acrwd-tab-nav .nav-tab' );
+	// `.acds-tabs__tab` es el primitivo del Admin Kit. Antes acá decía `.nav-tab`, de WP
+	// core, y al adoptar el kit el selector quedó sin match: `tabs.length` daba 0, el
+	// guard de abajo hacía `return`, y con él se perdía TODO — incluido el
+	// `.acrwd-tabs-js` que habilita el CSS de ocultar paneles inactivos. Degradaba al
+	// fallback sin-JS (los cinco paneles apilados), que funciona pero no es la pantalla.
+	// Un cambio de markup y su selector viajan juntos o no viajan.
+	var tabs = container.querySelectorAll( '.acrwd-tab-nav .acds-tabs__tab' );
 	var panels = container.querySelectorAll( '.acrwd-tab-panel' );
 	if ( ! tabs.length || ! panels.length ) {
 		return;
@@ -23,14 +29,21 @@
 
 	container.classList.add( 'acrwd-tabs-js' );
 
-	function activate( id ) {
+	function activate( id, fromClick ) {
 		tabs.forEach( function ( tab ) {
-			tab.classList.toggle( 'nav-tab-active', tab.getAttribute( 'data-acrwd-tab' ) === id );
+			// El Admin Kit estiliza el tab activo por `[aria-selected="true"]`, no por una
+			// clase — así que el atributo ARIA dejó de ser decoración y es el estado.
+			tab.setAttribute( 'aria-selected', tab.getAttribute( 'data-acrwd-tab' ) === id ? 'true' : 'false' );
 		} );
 		panels.forEach( function ( panel ) {
 			panel.classList.toggle( 'is-active', panel.getAttribute( 'data-acrwd-panel' ) === id );
 		} );
-		if ( window.history && window.history.replaceState ) {
+		// Only on click. Writing the hash during bootstrap made the browser jump to
+		// the matching anchor, which scrolled the page to 229px and left the tab
+		// strip itself entirely behind the fixed 32px admin bar — the merchant
+		// landed mid-form without ever seeing that five tabs exist. Settings was
+		// the only one of the ten admin screens that auto-scrolled on load.
+		if ( fromClick && window.history && window.history.replaceState ) {
 			window.history.replaceState( null, '', '#acrwd-tab-' + id );
 		}
 	}
@@ -38,7 +51,7 @@
 	tabs.forEach( function ( tab ) {
 		tab.addEventListener( 'click', function ( event ) {
 			event.preventDefault();
-			activate( tab.getAttribute( 'data-acrwd-tab' ) );
+			activate( tab.getAttribute( 'data-acrwd-tab' ), true );
 		} );
 	} );
 

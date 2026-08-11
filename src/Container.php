@@ -67,7 +67,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Thin wrapper over League\Container.
  *
- * Strategy (mirrors the Perfect Image Resize canon):
+ * Strategy (mirrors the Australcode Uniform Images canon):
  *  - Explicit factory closures for every shared binding. NOTE: calling
  *    `add($id)->setShared(true)` WITHOUT a factory makes League ignore the
  *    delegated ReflectionContainer and construct with zero args → ArgumentCountError.

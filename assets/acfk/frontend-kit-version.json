@@ -1,0 +1,11 @@
+{
+  "version": "1.0.12",
+  "content_sha256": "336963ef19e753f18570f9d30ffe1b46a4157175af322725dd543a4b14092b13",
+  "files": {
+    "frontend-kit.css": "6c6ec0e15aa52ffdc9324e6c1c7063cfbd6253b57efd1f46c233236dde0754ad"
+  },
+  "bytes": {
+    "raw": 8518,
+    "gzip": 2264
+  }
+}

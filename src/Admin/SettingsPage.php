@@ -130,7 +130,6 @@ final class SettingsPage {
 		$result['earning_include_tax']      = ! empty( $input['earning_include_tax'] );
 		$result['dark_mode_default']        = ! empty( $input['dark_mode_default'] );
 		$result['show_floating_widget']     = ! empty( $input['show_floating_widget'] );
-		$result['review_require_verified']  = ! empty( $input['review_require_verified'] );
 		$result['delete_data_on_uninstall'] = ! empty( $input['delete_data_on_uninstall'] );
 		$result['show_product_message']     = ! empty( $input['show_product_message'] );
 		$result['show_cart_notice']         = ! empty( $input['show_cart_notice'] );
@@ -162,7 +161,15 @@ final class SettingsPage {
 		$result['earning_exclude_sale']      = ! empty( $input['earning_exclude_sale'] );
 		$result['earning_exclude_redeemed']  = ! empty( $input['earning_exclude_redeemed'] );
 		$result['earning_link_guest_orders'] = ! empty( $input['earning_link_guest_orders'] );
-		$result['accent_color']              = sanitize_text_field( (string) ( $input['accent_color'] ?? '' ) );
+
+		// Hex whitelist at the save site, not just text sanitisation: the accent is
+		// the only setting that gets concatenated into a stylesheet
+		// (FrontendAssets::enqueue), and sanitize_text_field lets `;` and `}`
+		// through. sanitize_hex_color() returns null for a malformed value and ''
+		// for an empty one; Settings::from_array() resolves both to the default
+		// accent (null via its `??`, '' via Settings::sanitize_hex()), which is the
+		// same value the old code reached. No behaviour change, explicit intent.
+		$result['accent_color'] = sanitize_hex_color( (string) ( $input['accent_color'] ?? '' ) );
 
 		$singular = sanitize_text_field( (string) ( $input['points_label_singular'] ?? '' ) );
 		$plural   = sanitize_text_field( (string) ( $input['points_label_plural'] ?? '' ) );
@@ -179,9 +186,14 @@ final class SettingsPage {
 			foreach ( self::PRO_FLOAT_FIELDS as $field ) {
 				$result[ $field ] = max( 0.0, (float) ( $input[ $field ] ?? 0 ) );
 			}
-			// Pro bool — written only on a Pro build so a Free save never wipes it
-			// (the checkbox is stripped in Free; absence must not force it to false).
-			$result['notify_points_updated'] = ! empty( $input['notify_points_updated'] );
+			// Pro bools — written only on a Pro build so a Free save never wipes them
+			// (their checkboxes are stripped in Free; absence must not force them to
+			// false). `review_require_verified` lived outside this block until FC-201:
+			// its checkbox renders only in ProEarningSettings, which is
+			// @fs_premium_only, so every free-build save silently overwrote a paid
+			// configuration with `false`.
+			$result['notify_points_updated']   = ! empty( $input['notify_points_updated'] );
+			$result['review_require_verified'] = ! empty( $input['review_require_verified'] );
 		}
 
 		return $result;
@@ -238,25 +250,10 @@ final class SettingsPage {
 	 * @return array{per:int,points:float}
 	 */
 	public static function ratio_for_rate( float $rate ): array {
-		if ( $rate <= 0 ) {
-			return array(
-				'per'    => 1,
-				'points' => 0.0,
-			);
-		}
-		foreach ( array( 1, 10, 100, 1000, 10000 ) as $per ) {
-			$points = $rate * $per;
-			if ( abs( $points - round( $points ) ) < 0.000001 ) {
-				return array(
-					'per'    => $per,
-					'points' => round( $points ),
-				);
-			}
-		}
-		return array(
-			'per'    => 1,
-			'points' => $rate,
-		);
+		// Delegates to the VO, which is where the arithmetic lives now that the
+		// storefront empty state phrases the same rate. Kept as a seam so existing
+		// callers and tests do not have to move.
+		return Settings::ratio_for_rate( $rate );
 	}
 
 	public function render(): void {
@@ -291,11 +288,19 @@ final class SettingsPage {
 			'advanced'   => __( 'Advanced', 'australcode-points-rewards' ),
 		);
 		echo '<div class="acrwd-settings-tabs">';
-		echo '<nav class="nav-tab-wrapper acrwd-tab-nav">';
+		// Tab strip del Admin Kit (`.acds-tabs`). El markup anterior usaba `.nav-tab` de
+		// WP core: era el último resto de chrome de core que sobrevivió al de-fork T-101,
+		// y estaba arriba del todo en la pantalla más visitada del plugin.
+		// El primitivo estiliza el tab activo por `[aria-selected="true"]`, así que
+		// adoptarlo emite además el ARIA que este patrón siempre debió tener.
+		echo '<nav class="acds-tabs acrwd-tab-nav" role="tablist">';
 		$active = true;
 		foreach ( $tabs as $id => $label ) {
-			echo '<a href="#acrwd-tab-' . esc_attr( $id ) . '" class="nav-tab' . ( $active ? ' nav-tab-active' : '' )
-				. '" data-acrwd-tab="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</a>';
+			echo '<a class="acds-tabs__tab" role="tab" id="acrwd-tabbtn-' . esc_attr( $id ) . '"'
+				. ' href="#acrwd-tab-' . esc_attr( $id ) . '"'
+				. ' aria-controls="acrwd-tab-' . esc_attr( $id ) . '"'
+				. ' aria-selected="' . ( $active ? 'true' : 'false' ) . '"'
+				. ' data-acrwd-tab="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</a>';
 			$active = false;
 		}
 		echo '</nav>';
@@ -317,16 +322,49 @@ final class SettingsPage {
 		echo '</div>';
 		echo '</div>';
 
-		echo '<p class="submit"><button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
-			. esc_html__( 'Save changes', 'australcode-points-rewards' ) . '</button></p>';
+		// The Earning tab alone is 28 fields (~2,970 CSS px tall) and the form had no
+		// dirty-state affordance and no beforeunload guard, so navigating away after
+		// an edit discarded it in silence. `.acds-savebar` (Admin Kit, unused here
+		// until now) is the kit's closing-action container; note it deliberately
+		// does NOT float (B-139: family canon after three surfaces were measured
+		// broken by sticky bars), so this closes the silent-discard hazard, not the
+		// scroll distance to the button.
+		echo '<div class="acds-savebar">';
+		echo '<span class="acds-savebar__hint" data-acrwd-dirty-hint hidden>'
+			. esc_html__( 'You have unsaved changes.', 'australcode-points-rewards' ) . '</span>';
+		echo '<div class="acds-savebar__actions">';
+		echo '<button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
+			. esc_html__( 'Save changes', 'australcode-points-rewards' ) . '</button>';
+		echo '</div>';
+		echo '</div>';
 		echo '</form>';
+		// The dirty-state guard rides the handle AssetLoader already enqueued for this
+		// screen. `wp_add_inline_script()` is the vehicle WP.org sanctions (wporg-compliance
+		// §3) and it prints inline just like the hand-rolled tag did, so the delivery is
+		// unchanged — no file for an edge cache to hold, and no raw <script> for the
+		// reviewer to reject.
+		//
+		// The rationale the raw tag carried ("Kinsta edge-caches assets/admin/*.js") was
+		// already satisfied twice over: `AssetLoader::file_version()` busts that cache by
+		// `filemtime()`, and this API emits no cacheable file at all.
+		wp_add_inline_script(
+			AssetLoader::HANDLE_TABS,
+			'(function(){'
+			. 'var f=document.querySelector(".acrwd-page form");'
+			. 'if(!f)return;var h=f.querySelector("[data-acrwd-dirty-hint]");var d=false;'
+			. 'f.addEventListener("input",function(){if(d)return;d=true;if(h)h.hidden=false;});'
+			. 'f.addEventListener("change",function(){if(d)return;d=true;if(h)h.hidden=false;});'
+			. 'f.addEventListener("submit",function(){d=false;});'
+			. 'window.addEventListener("beforeunload",function(e){if(d){e.preventDefault();e.returnValue="";}});'
+			. '}());'
+		);
 		echo '</div></div>';
 	}
 
 	private function render_earning_section( Settings $settings, bool $is_pro ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Earning', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<div class="acrwd-fields">';
 
 		$this->checkbox_row( 'earning_enabled', __( 'Enable earning', 'australcode-points-rewards' ), $settings->earning_enabled );
 		$this->render_earn_rate_row( $settings );
@@ -392,7 +430,7 @@ final class SettingsPage {
 
 		$this->render_role_multiplier_rows( $settings );
 
-		echo '</tbody></table></div></div>';
+		echo '</div></div></div>';
 	}
 
 	/**
@@ -427,8 +465,8 @@ final class SettingsPage {
 			}
 		}
 
-		echo '<tr><th scope="row">' . esc_html__( 'Earning by user role', 'australcode-points-rewards' ) . '</th><td>';
-		echo '<p class="description">' . esc_html__( 'Multiply points earned based on the customer’s role. 1 means no change. Add a row only for the roles you want to change; if a customer has several roles, the highest multiplier applies.', 'australcode-points-rewards' ) . '</p>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Earning by user role', 'australcode-points-rewards' ) . '</div><div>';
+		echo '<p class="acds-help-text">' . esc_html__( 'Multiply points earned based on the customer’s role. 1 means no change. Add a row only for the roles you want to change; if a customer has several roles, the highest multiplier applies.', 'australcode-points-rewards' ) . '</p>';
 
 		echo '<div class="acrwd-role-repeater' . ( array() === $configured ? ' is-empty' : '' ) . '" data-empty="'
 			. esc_attr__( 'No role multipliers yet — customers earn at the base rate.', 'australcode-points-rewards' ) . '">';
@@ -446,7 +484,7 @@ final class SettingsPage {
 		$this->render_role_row( $role_names, '', null );
 		echo '</template>';
 
-		echo '</div></td></tr>';
+		echo '</div></div></div>';
 	}
 
 	/**
@@ -458,7 +496,7 @@ final class SettingsPage {
 	private function render_role_row( array $role_names, string $slug, ?float $factor ): void {
 		echo '<div class="acrwd-role-row">';
 
-		echo '<select class="acrwd-role-select">';
+		echo '<select class="acds-select acrwd-role-select">';
 		foreach ( $role_names as $role_slug => $role_name ) {
 			echo '<option value="' . esc_attr( $role_slug ) . '" ' . selected( $slug, $role_slug, false ) . '>'
 				. esc_html( $role_name ) . '</option>';
@@ -484,7 +522,7 @@ final class SettingsPage {
 	private function render_redemption_section( Settings $settings ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Redemption', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<div class="acrwd-fields">';
 
 		$this->checkbox_row( 'redemption_enabled', __( 'Enable redemption', 'australcode-points-rewards' ), $settings->redemption_enabled );
 		$this->number_row(
@@ -513,7 +551,7 @@ final class SettingsPage {
 			__( 'Caps how much of a cart can be paid with points. 50–100% is a healthy range depending on your margins.', 'australcode-points-rewards' )
 		);
 
-		echo '</tbody></table></div></div>';
+		echo '</div></div></div>';
 	}
 
 	/**
@@ -526,19 +564,19 @@ final class SettingsPage {
 		$ratio  = self::ratio_for_rate( $settings->points_per_currency_unit );
 		$symbol = get_woocommerce_currency_symbol();
 
-		echo '<tr><th scope="row">' . esc_html__( 'Earning rate', 'australcode-points-rewards' ) . '</th><td>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Earning rate', 'australcode-points-rewards' ) . '</div><div>';
 		echo '<span class="acrwd-rate-ratio">';
 		/* translators: %s: store currency symbol. */
 		printf( esc_html__( 'For every %s', 'australcode-points-rewards' ), esc_html( $symbol ) );
 		echo ' <input type="number" id="acrwd_earn_per" name="acrwd_earn_per" min="1" step="1" value="'
-			. esc_attr( (string) $ratio['per'] ) . '" class="small-text" /> ';
+			. esc_attr( (string) $ratio['per'] ) . '" class="acds-input acrwd-input-num" /> ';
 		echo esc_html__( 'spent, give', 'australcode-points-rewards' );
 		echo ' <input type="number" id="acrwd_earn_points" name="acrwd_earn_points" min="0" step="0.01" value="'
-			. esc_attr( $this->trim_float( $ratio['points'] ) ) . '" class="small-text" /> ';
+			. esc_attr( $this->trim_float( $ratio['points'] ) ) . '" class="acds-input acrwd-input-num" /> ';
 		echo esc_html( $settings->points_label_plural ) . '.';
 		echo '</span>';
-		echo '<p class="description">' . esc_html__( 'Set the reward as a simple ratio — no decimals to figure out. Example: “for every 100 spent, give 3 points”. With 100 points worth 1.00 of discount (see the Redemption tab), that is a 3% reward. Points are calculated and floored per product line.', 'australcode-points-rewards' ) . '</p>';
-		echo '</td></tr>';
+		echo '<p class="acds-help-text">' . esc_html__( 'Set the reward as a simple ratio — no decimals to figure out. Example: “for every 100 spent, give 3 points”. With 100 points worth 1.00 of discount (see the Redemption tab), that is a 3% reward. Points are calculated and floored per product line.', 'australcode-points-rewards' ) . '</p>';
+		echo '</div></div>';
 	}
 
 	/** Formats a float without trailing zeros for a number input value ("3.00" → "3"). */
@@ -554,7 +592,7 @@ final class SettingsPage {
 		$symbol = get_woocommerce_currency_symbol();
 		$sample = $symbol . number_format_i18n( self::CALC_SAMPLE_SPEND );
 
-		echo '<tr><th scope="row">' . esc_html__( 'Preview', 'australcode-points-rewards' ) . '</th><td>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Preview', 'australcode-points-rewards' ) . '</div><div>';
 		echo '<p class="acds-muted" id="acrwd-earning-calc" data-sample="' . esc_attr( (string) self::CALC_SAMPLE_SPEND ) . '">';
 		echo wp_kses_post(
 			sprintf(
@@ -564,7 +602,7 @@ final class SettingsPage {
 				'<strong id="acrwd-earn-preview">—</strong>'
 			)
 		);
-		echo '</p></td></tr>';
+		echo '</p></div></div>';
 	}
 
 	/**
@@ -573,7 +611,7 @@ final class SettingsPage {
 	private function render_redemption_preview(): void {
 		$symbol = get_woocommerce_currency_symbol();
 
-		echo '<tr><th scope="row">' . esc_html__( 'Preview', 'australcode-points-rewards' ) . '</th><td>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Preview', 'australcode-points-rewards' ) . '</div><div>';
 		echo '<p class="acds-muted" id="acrwd-redeem-calc" data-currency="' . esc_attr( $symbol ) . '" data-points="' . esc_attr( (string) self::CALC_SAMPLE_POINTS ) . '">';
 		echo wp_kses_post(
 			sprintf(
@@ -583,13 +621,13 @@ final class SettingsPage {
 				'<strong id="acrwd-redeem-preview">—</strong>'
 			)
 		);
-		echo '</p></td></tr>';
+		echo '</p></div></div>';
 	}
 
 	private function render_display_section( Settings $settings ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Display & Widgets', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<div class="acrwd-fields">';
 
 		$this->text_row( 'points_label_singular', __( 'Points label (singular)', 'australcode-points-rewards' ), $settings->points_label_singular );
 		$this->text_row( 'points_label_plural', __( 'Points label (plural)', 'australcode-points-rewards' ), $settings->points_label_plural );
@@ -604,8 +642,8 @@ final class SettingsPage {
 		// Per-surface visibility (FREE). Each toggle turns one storefront surface on
 		// or off; redemption still works from the My Account Rewards page even when
 		// the cart and product surfaces are hidden.
-		echo '<tr><th scope="row">' . esc_html__( 'Storefront surfaces', 'australcode-points-rewards' ) . '</th><td>';
-		echo '<p class="description">' . esc_html__( 'Choose where the rewards program appears on your storefront. Turning a surface off only hides it — it does not change how points are earned or redeemed.', 'australcode-points-rewards' ) . '</p></td></tr>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Storefront surfaces', 'australcode-points-rewards' ) . '</div><div>';
+		echo '<p class="acds-help-text">' . esc_html__( 'Choose where the rewards program appears on your storefront. Turning a surface off only hides it — it does not change how points are earned or redeemed.', 'australcode-points-rewards' ) . '</p></div></div>';
 
 		$this->checkbox_row(
 			'show_account_tab',
@@ -666,13 +704,13 @@ final class SettingsPage {
 			__( 'Which corner the floating widget sits in.', 'australcode-points-rewards' )
 		);
 
-		echo '</tbody></table></div></div>';
+		echo '</div></div></div>';
 	}
 
 	private function render_advanced_section( Settings $settings ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Advanced', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<div class="acrwd-fields">';
 
 		$this->checkbox_row(
 			'delete_data_on_uninstall',
@@ -681,7 +719,7 @@ final class SettingsPage {
 			__( 'When enabled, deleting this plugin permanently removes all points balances, transaction history, tiers, campaigns, referrals and settings. Off by default, so your data survives a reinstall. Deactivating the plugin never deletes data.', 'australcode-points-rewards' )
 		);
 
-		echo '</tbody></table></div></div>';
+		echo '</div></div></div>';
 	}
 
 	/**
@@ -693,7 +731,7 @@ final class SettingsPage {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Messages', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
 		echo '<p class="acds-muted">' . esc_html__( 'Customise the wording customers see — in your own language. Leave a field blank to use the built-in default.', 'australcode-points-rewards' ) . '</p>';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<div class="acrwd-fields">';
 
 		$this->message_row(
 			'msg_product',
@@ -728,7 +766,7 @@ final class SettingsPage {
 			__( 'Appended to the customer order email (plain text).', 'australcode-points-rewards' )
 		);
 
-		echo '</tbody></table></div></div>';
+		echo '</div></div></div>';
 	}
 
 	/**
@@ -738,56 +776,56 @@ final class SettingsPage {
 	 * @param string[] $placeholders Tokens the surface fills in (e.g. '{points}').
 	 */
 	private function message_row( string $name, string $label, string $value, string $default_text, array $placeholders, string $help ): void {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
-		echo '<textarea id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" rows="2" class="large-text code" placeholder="'
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<textarea id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" rows="2" class="acds-textarea acrwd-mono" placeholder="'
 			. esc_attr( $default_text ) . '">' . esc_textarea( $value ) . '</textarea>';
 		if ( '' !== $help ) {
-			echo '<p class="description">' . esc_html( $help ) . '</p>';
+			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
 		}
 		$chips = array();
 		foreach ( $placeholders as $placeholder ) {
 			$chips[] = '<code>' . esc_html( $placeholder ) . '</code>';
 		}
-		echo '<p class="description">' . esc_html__( 'Placeholders:', 'australcode-points-rewards' ) . ' '
+		echo '<p class="acds-help-text">' . esc_html__( 'Placeholders:', 'australcode-points-rewards' ) . ' '
 			. wp_kses_post( implode( ' ', $chips ) ) . '. '
 			. esc_html__( 'Leave blank to use the default.', 'australcode-points-rewards' ) . '</p>';
-		echo '</td></tr>';
+		echo '</div></div>';
 	}
 
 	private function checkbox_row( string $name, string $label, bool $checked, string $help = '' ): void {
-		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html( $label ) . '</div><div>';
 		echo '<label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . ' /> ';
 		echo esc_html__( 'Enabled', 'australcode-points-rewards' ) . '</label>';
 		if ( '' !== $help ) {
-			echo '<p class="description">' . esc_html( $help ) . '</p>';
+			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
 		}
-		echo '</td></tr>';
+		echo '</div></div>';
 	}
 
 	/**
 	 * @param array<string,string> $attrs
 	 */
 	private function number_row( string $name, string $label, int|float $value, array $attrs = array(), string $help = '' ): void {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
 		echo '<input type="number" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"';
 		foreach ( $attrs as $key => $val ) {
 			echo ' ' . esc_attr( $key ) . '="' . esc_attr( $val ) . '"';
 		}
-		echo ' class="small-text" />';
+		echo ' class="acds-input acrwd-input-num" />';
 		if ( '' !== $help ) {
-			echo '<p class="description">' . esc_html( $help ) . '</p>';
+			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
 		}
-		echo '</td></tr>';
+		echo '</div></div>';
 	}
 
 	private function text_row( string $name, string $label, string $value ): void {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
-		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" class="regular-text" /></td></tr>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" class="acds-input" /></div></div>';
 	}
 
 	private function color_row( string $name, string $label, string $value ): void {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
-		echo '<input type="color" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" /></td></tr>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<input type="color" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" /></div></div>';
 	}
 
 	/**
@@ -798,7 +836,7 @@ final class SettingsPage {
 	 * @param array<string,string> $options  Option value => label.
 	 */
 	private function checkboxes_row( string $name, string $label, array $selected, array $options, string $help = '' ): void {
-		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td><fieldset>';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html( $label ) . '</div><div><fieldset>';
 		foreach ( $options as $value => $option_label ) {
 			echo '<label><input type="checkbox" name="' . esc_attr( $name ) . '[]" value="' . esc_attr( (string) $value ) . '" '
 				. checked( in_array( (string) $value, $selected, true ), true, false ) . ' /> '
@@ -806,25 +844,25 @@ final class SettingsPage {
 		}
 		echo '</fieldset>';
 		if ( '' !== $help ) {
-			echo '<p class="description">' . wp_kses( $help, array( 'strong' => array() ) ) . '</p>';
+			echo '<p class="acds-help-text">' . wp_kses( $help, array( 'strong' => array() ) ) . '</p>';
 		}
-		echo '</td></tr>';
+		echo '</div></div>';
 	}
 
 	/**
 	 * @param array<string,string> $options Option value => label.
 	 */
 	private function select_row( string $name, string $label, string $value, array $options, string $help = '' ): void {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
-		echo '<select id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '">';
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<select id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" class="acds-select">';
 		foreach ( $options as $option_value => $option_label ) {
 			echo '<option value="' . esc_attr( $option_value ) . '" ' . selected( $value, $option_value, false ) . '>'
 				. esc_html( $option_label ) . '</option>';
 		}
 		echo '</select>';
 		if ( '' !== $help ) {
-			echo '<p class="description">' . wp_kses( $help, array( 'strong' => array() ) ) . '</p>';
+			echo '<p class="acds-help-text">' . wp_kses( $help, array( 'strong' => array() ) ) . '</p>';
 		}
-		echo '</td></tr>';
+		echo '</div></div>';
 	}
 }

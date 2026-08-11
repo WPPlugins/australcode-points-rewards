@@ -143,12 +143,30 @@ final class AdminMenu {
 	}
 
 	public function render_dashboard(): void {
-		$totals      = $this->balances->totals();
-		$settings    = $this->settings->get();
-		$plural      = $settings->points_label_plural;
-		$is_pro      = $this->gate->is_pro_active();
-		$tier        = $this->gate->tier();
-		$license     = $is_pro && null !== $tier ? $tier->label() : __( 'Free', 'australcode-points-rewards' );
+		$totals   = $this->balances->totals();
+		$settings = $this->settings->get();
+		$plural   = $settings->points_label_plural;
+		$is_pro   = $this->gate->is_pro_active();
+		$tier     = $this->gate->tier();
+		if ( $is_pro && null !== $tier ) {
+			$license = $tier->label();
+		} elseif ( $this->gate->needs_premium_build() ) {
+			// Bought, premium build not installed yet. Neither "Pro" (the code is
+			// not on disk) nor "Free" (they paid) — name the step that is missing,
+			// instead of contradicting the SDK's own notice on the same screen.
+			$license = __( 'Pro — install pending', 'australcode-points-rewards' );
+		} elseif ( $this->gate->has_lapsed_license() ) {
+			// Cuarto estado: pagó, la licencia venció, y el plan 52006 tiene
+			// is_block_features:true, o sea las features Pro se apagan al vencer.
+			// Llamarle «Free» es EL MISMO defecto que motivó el tercer estado — le
+			// dice a alguien que compró que nunca compró, y lo manda al pitch de
+			// adquisición en vez de a renovar. UpgradePage::header_sub() ya cubre
+			// los cuatro estados, así que sin esto las dos superficies admin se
+			// contradicen. Solo copy: el gating sigue siendo is_pro_active().
+			$license = __( 'Pro — expired', 'australcode-points-rewards' );
+		} else {
+			$license = __( 'Free', 'australcode-points-rewards' );
+		}
 		$outstanding = (int) $totals['outstanding'];
 
 		$now_ts = time();
@@ -170,7 +188,7 @@ final class AdminMenu {
 		$this->kpi( __( 'Members with points', 'australcode-points-rewards' ), number_format_i18n( $totals['members'] ) );
 		$this->kpi( __( 'Lifetime earned', 'australcode-points-rewards' ), number_format_i18n( $totals['lifetime_earned'] ), $this->lifetime_tooltip() );
 		$this->kpi( __( 'Lifetime redeemed', 'australcode-points-rewards' ), number_format_i18n( $totals['lifetime_redeemed'] ), $this->lifetime_tooltip() );
-		$this->kpi( __( 'License', 'australcode-points-rewards' ), $license );
+		$this->kpi( __( 'License', 'australcode-points-rewards' ), $license, null, 'license' );
 		echo '</div>';
 
 		$this->render_top_earners();
@@ -352,7 +370,7 @@ final class AdminMenu {
 				. esc_html__( 'No customers with points yet', 'australcode-points-rewards' ) . '</p>';
 			echo '<p class="acds-empty__body">' . esc_html__( 'Top earners appear here once customers start collecting points.', 'australcode-points-rewards' ) . '</p></div></div>';
 		} else {
-			echo '<table class="wp-list-table widefat fixed striped acrwd-table-cards"><thead><tr>';
+			echo '<table class="acds-tbl acds-table-cards acrwd-tbl-fixed"><thead><tr>';
 			echo '<th>' . esc_html__( 'Customer', 'australcode-points-rewards' ) . '</th>';
 			echo '<th>' . esc_html__( 'Balance', 'australcode-points-rewards' ) . '</th>';
 			echo '<th>' . esc_html__( 'Lifetime earned', 'australcode-points-rewards' ) . '</th>';
@@ -442,8 +460,16 @@ final class AdminMenu {
 			: sprintf( __( 'User #%d', 'australcode-points-rewards' ), $user_id );
 	}
 
-	private function kpi( string $label, string $value, ?string $tooltip = null ): void {
-		echo '<div class="acds-kpi"><span class="acds-kpi__value">' . esc_html( $value ) . '</span>';
+	/**
+	 * @param string $slug Ancla estable para targetear UNA card (CSS de captura, tests,
+	 *                     overrides del sitio). Va aparte del `$label` a propósito: el
+	 *                     label es traducible, así que anclar en él ata el selector al
+	 *                     idioma. Y anclar por POSICIÓN está prohibido acá (CLAUDE.md
+	 *                     §Antipatterns): el grid emite cards distintas según el gate.
+	 */
+	private function kpi( string $label, string $value, ?string $tooltip = null, string $slug = '' ): void {
+		$class = 'acds-kpi' . ( '' !== $slug ? ' acrwd-kpi--' . $slug : '' );
+		echo '<div class="' . esc_attr( $class ) . '"><span class="acds-kpi__value">' . esc_html( $value ) . '</span>';
 		echo '<span class="acds-kpi__label">' . esc_html( $label );
 		if ( null !== $tooltip ) {
 			printf(

@@ -33,6 +33,43 @@ interface FreemiusGateway {
 	public function can_use_premium_code(): bool;
 
 	/**
+	 * True if there is a paid entitlement right now (valid license OR trial),
+	 * regardless of which build is running.
+	 *
+	 * Composing both legs is right for GATING and insufficient for TALKING: with
+	 * only the composite question every surface reads a binary and offers Pro to
+	 * whoever has just bought it. This leg answers "did they pay?", so a surface
+	 * can tell "never bought" apart from "bought, premium build not installed
+	 * yet". Never use it to gate Pro code — that stays can_use_premium_code(),
+	 * because the code the feature needs is not on disk in that state.
+	 */
+	public function has_entitlement(): bool;
+
+	/**
+	 * True when the customer HAS a license that is no longer granting features:
+	 * they paid, it expired, and the plan blocks features on expiry.
+	 *
+	 * A fourth state, distinct from the other three. Without it a lapsed customer
+	 * falls into the acquisition pitch and gets offered to BUY what they only need
+	 * to RENEW. Deliberately NOT "is the license expired": with a plan configured
+	 * as is_block_features:false an expired license keeps granting the features,
+	 * so "renew to get them back" would be a lie. The question follows the PLAN's
+	 * model, not an assumption about it.
+	 *
+	 * A cancelled license is NOT lapsed — there is nothing to renew.
+	 */
+	public function has_lapsed_license(): bool;
+
+	/**
+	 * URL of the SDK Account page (license, activated sites, Pro download).
+	 *
+	 * Distinct from upgrade_url(), which is the PRICING page. Post-purchase
+	 * surfaces ("Manage license", "Download the Pro version") must route here:
+	 * sending a paying customer to pricing offers them to buy what they own.
+	 */
+	public function account_url(): string;
+
+	/**
 	 * Number of sites the active license allows.
 	 *
 	 * null = unlimited (or no usable license). An int = finite cap. Maps to the
