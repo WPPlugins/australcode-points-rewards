@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Australcode\Rewards\Infrastructure\Wallet;
 
 use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
+use Australcode\Rewards\Domain\Wallet\LedgerTotals;
 use Australcode\Rewards\Domain\Wallet\TransactionStatus;
+use Australcode\Rewards\Domain\Wallet\TransactionType;
 use Australcode\Rewards\Infrastructure\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,7 +23,7 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(created_at) AS day, COALESCE(SUM(points_delta), 0) AS net
@@ -35,6 +37,7 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$series = array();
 		if ( is_array( $rows ) ) {
@@ -54,7 +57,7 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT user_id, SUM(ABS(points_delta)) AS volume, SUM(points_delta) AS net
@@ -71,6 +74,7 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$movers = array();
 		if ( is_array( $rows ) ) {
@@ -86,5 +90,73 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 		}
 
 		return $movers;
+	}
+
+	public function totals_by_user( ?int $user_id = null ): array {
+		global $wpdb;
+		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
+
+		// No status filter and no window, on purpose — see the interface docblock.
+		// A reversal is a compensating entry, so a reverted row still belongs in the
+		// sum; skipping it would take the same points away a second time.
+		//
+		// The two branches spell the query out in full rather than concatenating a
+		// shared fragment: `$wpdb->prepare()` only recognises placeholders in a
+		// literal, and a variable there makes the SQL sniff unable to tell safe
+		// interpolation from unsafe. Duplicated text is cheaper than a suppressed
+		// rule about SQL injection.
+		if ( null === $user_id ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT user_id,
+						COALESCE( SUM( points_delta ), 0 ) AS points_balance,
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta > 0 THEN points_delta ELSE 0 END ), 0 ) AS lifetime_earned,
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed
+					 FROM `{$table}`
+					 GROUP BY user_id
+					 ORDER BY user_id ASC",
+					TransactionType::Earn->value,
+					TransactionType::Redeem->value
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT user_id,
+						COALESCE( SUM( points_delta ), 0 ) AS points_balance,
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta > 0 THEN points_delta ELSE 0 END ), 0 ) AS lifetime_earned,
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed
+					 FROM `{$table}`
+					 WHERE user_id = %d
+					 GROUP BY user_id",
+					TransactionType::Earn->value,
+					TransactionType::Redeem->value,
+					$user_id
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		$totals = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				if ( ! is_array( $row ) || ! isset( $row['user_id'] ) ) {
+					continue;
+				}
+				$totals[] = new LedgerTotals(
+					user_id: (int) $row['user_id'],
+					points_balance: (int) $row['points_balance'],
+					lifetime_earned: (int) $row['lifetime_earned'],
+					lifetime_redeemed: (int) $row['lifetime_redeemed'],
+				);
+			}
+		}
+
+		return $totals;
 	}
 }

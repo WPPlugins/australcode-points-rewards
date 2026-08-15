@@ -87,8 +87,9 @@ final class Migrator {
 		$new_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $new ) ) === $new;
 
 		if ( $old_exists && ! $new_exists ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table names from Schema + fixed legacy prefix, not user input.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from Schema + fixed legacy prefix, not user input.
 			$wpdb->query( "RENAME TABLE `{$old}` TO `{$new}`" );
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 	}
 
@@ -98,8 +99,9 @@ final class Migrator {
 	private function applied_versions(): array {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_MIGRATIONS );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant, not user input.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant, not user input.
 		$rows = $wpdb->get_col( "SELECT version FROM {$table}" );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return array_map( 'intval', is_array( $rows ) ? $rows : array() );
 	}
 

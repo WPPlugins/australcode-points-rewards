@@ -62,8 +62,9 @@ final class M0005RenameLegacyData implements Migration {
 			$new    = $wpdb->prefix . $new_logical;
 
 			if ( $this->table_exists( $old ) && ! $this->table_exists( $new ) ) {
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table names from Schema + fixed legacy prefix, not user input; one-off rename migration.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from Schema + fixed legacy prefix, not user input; one-off rename migration.
 				$wpdb->query( "RENAME TABLE `{$old}` TO `{$new}`" );
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 		}
 	}
@@ -108,7 +109,7 @@ final class M0005RenameLegacyData implements Migration {
 		$like   = $wpdb->esc_like( $legacy ) . '%';
 
 		foreach ( array( $wpdb->usermeta, $wpdb->postmeta, $wpdb->termmeta ) as $table ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- core meta tables; one-off rename migration.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core meta tables; one-off rename migration.
 			$wpdb->query(
 				$wpdb->prepare(
 					"UPDATE IGNORE {$table} SET meta_key = CONCAT( %s, SUBSTRING( meta_key, %d ) ) WHERE meta_key LIKE %s",
@@ -117,6 +118,7 @@ final class M0005RenameLegacyData implements Migration {
 					$like
 				)
 			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 	}
 

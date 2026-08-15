@@ -21,8 +21,9 @@ final class CustomTableBalanceRepository implements BalanceRepository {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE user_id = %d", $user_id ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return is_array( $row ) ? Balance::from_row( $row ) : Balance::empty( $user_id );
 	}
@@ -32,7 +33,7 @@ final class CustomTableBalanceRepository implements BalanceRepository {
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 		$now   = current_time( 'mysql', true );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; values are bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; values are bound.
 		$wpdb->query(
 			$wpdb->prepare(
 				"INSERT INTO `{$table}`
@@ -57,5 +58,6 @@ final class CustomTableBalanceRepository implements BalanceRepository {
 				$now
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 }

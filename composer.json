@@ -26,9 +26,9 @@
     "require-dev": {
         "brain/monkey": "^2.6",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
-        "php-stubs/woocommerce-stubs": "^10.7",
+        "php-stubs/woocommerce-stubs": "^11.0",
         "phpcompatibility/phpcompatibility-wp": "^2.1",
-        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan": "^2.2.8",
         "phpunit/phpunit": "^9.6",
         "szepeviktor/phpstan-wordpress": "^2.0",
         "wp-coding-standards/wpcs": "^3.1",

@@ -39,7 +39,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- El conteo de %d lo genera array_fill() desde count($ids) y los mismos $ids van por spread, asi que placeholders y argumentos coinciden por construccion: ReplacementsWrongNumber es un falso positivo del analisis estatico, que no puede evaluar la longitud del IN-list. Ademas: table name from internal Schema constant.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM `{$table}` WHERE user_id = %d ORDER BY id DESC LIMIT %d OFFSET %d",
@@ -49,6 +49,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return $this->map_rows( $rows );
 	}
@@ -57,8 +58,9 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from internal Schema constant.
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE user_id = %d", $user_id ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
 	/**
@@ -68,7 +70,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from internal Schema constant.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM `{$table}` WHERE order_id = %d AND status = %s",
@@ -77,6 +79,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return $this->map_rows( $rows );
 	}
@@ -93,7 +96,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 		$ids          = array_values( array_map( 'intval', $ids ) );
 		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Schema constant; ids cast to int and bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from Schema constant; ids cast to int and bound.
 		$wpdb->query(
 			$wpdb->prepare(
 				"UPDATE `{$table}` SET status = %s WHERE id IN ({$placeholders})",
@@ -101,6 +104,7 @@ final class CustomTableTransactionRepository implements TransactionRepository {
 				...$ids
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
 	/**

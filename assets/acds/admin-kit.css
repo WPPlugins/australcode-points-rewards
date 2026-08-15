@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.81 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.1.84 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: wp-plugin-design (hub skills).
    Identidad: Verde Austral (decisión 8.109) — brand record:
@@ -1063,6 +1063,14 @@ select.acds-select:focus {
 .acds-badge--provisional { background: var(--acds-status-provisional-bg); border-color: var(--acds-status-provisional-border); color: var(--acds-status-provisional-fg); }
 .acds-badge--provisional .acds-badge__dot { background: var(--acds-status-provisional-dot); }
 
+/* Un badge PUEDE ser un `<a>`: un chip de estado que además lleva a donde se resuelve deja de
+   diagnosticar sin ofrecer salida (bsale FD-403 — el pill de webhook del Dashboard es el 1er caso
+   de la familia). Pero wp-admin subraya todo anchor, y el badge quedaba con subrayado de enlace
+   dentro del chip — medido en el pixel del set de WP.org, no deducido.
+   El `:not()` NO es defensivo: `--acds-voided` usa `line-through` A PROPÓSITO, y `a.acds-badge` (0,1,1)
+   le gana en especificidad a `.acds-badge--voided` (0,1,0), así que un reset plano borraría el
+   tachado de un documento anulado que fuera enlace. El hover/focus los sigue dando el host. */
+a.acds-badge:not(.acds-badge--voided) { text-decoration: none; }
 .acds-badge--voided { background: var(--acds-status-voided-bg); border-color: var(--acds-status-voided-border); color: var(--acds-status-voided-fg); text-decoration: line-through; text-decoration-thickness: 1px; }
 .acds-badge--voided .acds-badge__dot { background: var(--acds-status-voided-dot); }
 
@@ -2379,7 +2387,19 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
   margin-bottom: var(--acds-sp-2);
 }
 .acds-upgrade__body { font-size: var(--acds-fs-13); color: var(--acds-fg-default); margin-bottom: var(--acds-sp-4); }
-.acds-upgrade__body ul { margin: var(--acds-sp-2) 0 0 var(--acds-sp-5); }
+/* FD-404 (audit bsale 2026-08-11) — esta regla declaraba SOLO `margin` y confiaba en el default
+   del navegador para la viñeta. Pero el kit vive dentro de wp-admin, y core resetea a nivel
+   GLOBAL (`wp-admin/css/common.css:375-381`, verificado contra wordpress-develop):
+       ul, ol { padding: 0 }
+       ul     { list-style: none }
+   El reset gana y la vitrina de capacidades rinde como párrafos sueltos: `listStyleType`
+   computado = "none", `paddingLeft` = "0px", medido en vivo sobre la página Licencia.
+   Afecta a los 7 consumidores del parcial `upgrade-page.php`, no a un plugin — se reportó como
+   «lista sin marcador» en 3 ciclos sin encontrarle la causa. La sangría pasa de `margin` a
+   `padding-left` porque es lo que core pone en 0; dejarla en margin re-abre el mismo hueco
+   ante cualquier tema de admin que también resetee margin. */
+.acds-upgrade__body ul { margin: var(--acds-sp-2) 0 0 0; padding-left: var(--acds-sp-5); list-style: disc outside; }
+.acds-upgrade__body li { margin-bottom: var(--acds-sp-1); }
 
 /* pill PRO — marca features gateadas inline */
 .acds-pro-pill {

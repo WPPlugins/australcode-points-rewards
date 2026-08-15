@@ -83,11 +83,26 @@ defined( 'ABSPATH' ) || exit;
 	// `is_features_enabled()` el estado sigue al MODELO DEL PLAN, no a una suposición sobre él.
 	// Default false → los consumidores que no lo pasen se comportan igual que antes.
 	$acds_has_lapsed_license = isset( $acds_ctx['acds_has_lapsed_license'] ) ? (bool) $acds_ctx['acds_has_lapsed_license'] : false;
+
+	// B-1193 le dio al parcial 4 ESTADOS de licencia; el TIER es el eje ortogonal y seguía
+	// hardcodeado en «Pro». Un consumidor con planes Pro/Agency le decía «Pro active» a quien
+	// compró Agency — medido en acprv 0.5.0 con `plan=agency` (FD-501). Es la lectura de
+	// B-416/B-417 una vuelta más adentro: no le ofrecemos comprar, pero le decimos que compró
+	// otra cosa. Default 'Pro' → el consumidor que no lo pase renderiza byte-idéntico a hoy.
+	$acds_plan_label = isset( $acds_ctx['acds_plan_label'] ) && '' !== (string) $acds_ctx['acds_plan_label']
+		? (string) $acds_ctx['acds_plan_label']
+		: __( 'Pro', 'australcode-points-rewards' );
 	?>
 	<?php if ( $acds_is_pro ) : ?>
 		<div class="acds-license-box acds-license-box--active">
-			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span><?php esc_html_e( 'Pro active', 'australcode-points-rewards' ); ?></span>
-			<div class="acds-license-box__detail"><?php esc_html_e( 'Thanks for going Pro — every feature is unlocked.', 'australcode-points-rewards' ); ?></div>
+			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span><?php
+				/* translators: %s: license plan name, e.g. Pro or Agency. */
+				printf( esc_html__( '%s active', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
+			?></span>
+			<div class="acds-license-box__detail"><?php
+				/* translators: %s: license plan name, e.g. Pro or Agency. */
+				printf( esc_html__( 'Thanks for going %s — every feature is unlocked.', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
+			?></div>
 			<?php if ( '' !== $acds_account_url && $acds_can_manage_license ) : ?>
 				<div class="acds-license-box__actions">
 					<a class="acds-btn acds-btn--secondary acds-btn--sm" href="<?php echo esc_url( $acds_account_url ); ?>"><?php esc_html_e( 'Manage license', 'australcode-points-rewards' ); ?></a>
@@ -96,7 +111,10 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 		<?php if ( $acds_pro_features ) : ?>
 			<div class="acds-upgrade">
-				<div class="acds-upgrade__title"><?php esc_html_e( 'Included in your Pro license', 'australcode-points-rewards' ); ?></div>
+				<div class="acds-upgrade__title"><?php
+					/* translators: %s: license plan name, e.g. Pro or Agency. */
+					printf( esc_html__( 'Included in your %s license', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
+				?></div>
 				<div class="acds-upgrade__body">
 					<ul>
 						<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>

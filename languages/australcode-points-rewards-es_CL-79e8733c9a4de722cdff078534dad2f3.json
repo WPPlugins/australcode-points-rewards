@@ -13,6 +13,9 @@
             "Remove": [
                 "Eliminar"
             ],
+            "This redemption no longer meets the store minimum of %s. Remove it to continue.": [
+                "Este canje ya no alcanza el m\u00ednimo de %s de la tienda. Qu\u00edtalo para continuar."
+            ],
             "Points to redeem": [
                 "Puntos a canjear"
             ],

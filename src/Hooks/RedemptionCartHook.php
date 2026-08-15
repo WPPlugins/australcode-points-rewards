@@ -36,6 +36,7 @@ final class RedemptionCartHook {
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'on_classic_checkout' ), 20, 3 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'on_blocks_checkout' ), 20 );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'maybe_refund_redemption' ), 10, 4 );
+		add_action( 'woocommerce_order_partially_refunded', array( $this, 'on_partially_refunded' ), 10, 2 );
 	}
 
 	public function set_session_points( int $points ): void {
@@ -170,8 +171,58 @@ final class RedemptionCartHook {
 			return;
 		}
 
-		$this->redemption->refund_redemption( $user_id, $points, $order->get_id() );
+		// Whatever earlier partial refunds already returned is netted off, so a
+		// partial-then-full sequence gives the redemption back exactly once
+		// (kept_ratio 0.0 = the whole order is now refunded).
+		$owed = $this->redemption->pending_redemption_refund( $order->get_id(), $points, 0.0 );
+		if ( $owed > 0 ) {
+			$this->redemption->refund_redemption( $user_id, $owed, $order->get_id() );
+		}
 		$order->update_meta_data( self::REVERT_META, current_time( 'mysql', true ) );
 		$order->save();
+	}
+
+	/**
+	 * Gives back a proportional share of the points spent on an order when it is
+	 * partially refunded — the mirror of the earning claw-back in
+	 * OrderEarningHook. Without it a partial refund was asymmetric: the customer
+	 * lost their earned points pro-rata but got none of the spent ones back until
+	 * someone refunded the order in full.
+	 *
+	 * @param int $order_id  Order being refunded.
+	 * @param int $refund_id The refund just created (unused — the cumulative
+	 *                       refunded amount on the order drives the maths).
+	 */
+	public function on_partially_refunded( int $order_id, int $refund_id ): void {
+		unset( $refund_id );
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$user_id = $order->get_customer_id();
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
+		$points = (int) $order->get_meta( self::ORDER_META );
+		if ( $points <= 0 ) {
+			return;
+		}
+		if ( '' !== (string) $order->get_meta( self::REVERT_META ) ) {
+			return;
+		}
+
+		$total = (float) $order->get_total();
+		if ( $total <= 0.0 ) {
+			return;
+		}
+		$kept = ( $total - (float) $order->get_total_refunded() ) / $total;
+
+		$owed = $this->redemption->pending_redemption_refund( $order->get_id(), $points, $kept );
+		if ( $owed > 0 ) {
+			$this->redemption->refund_redemption( $user_id, $owed, $order->get_id() );
+		}
 	}
 }

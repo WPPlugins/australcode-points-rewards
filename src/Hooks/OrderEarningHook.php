@@ -39,6 +39,7 @@ final class OrderEarningHook {
 
 	public function register(): void {
 		add_action( 'woocommerce_order_status_changed', array( $this, 'on_status_changed' ), 10, 4 );
+		add_action( 'woocommerce_order_partially_refunded', array( $this, 'on_partially_refunded' ), 10, 2 );
 		add_filter( 'acrwd_order_earned_points', array( $this, 'filter_earned_points' ), 10, 2 );
 	}
 
@@ -164,6 +165,26 @@ final class OrderEarningHook {
 		$order->update_meta_data( self::AWARDED_META, current_time( 'mysql', true ) );
 		$order->save();
 
+		// An order can reach its awarding status ALREADY partly refunded: the
+		// merchant refunds an out-of-stock line while it sits in `processing` and
+		// only then completes it. `on_partially_refunded()` could do nothing that
+		// day — there was no award yet to trim — and it never fires again on its
+		// own, so the customer kept 100% of the points for a fraction of the sale
+		// (FU-301: 100 points for $60 paid).
+		//
+		// The award above is deliberately the FULL entitlement and the trim goes
+		// through the ordinary reversal path instead of being folded into
+		// `$points`. That is what keeps the maths from compounding: every later
+		// refund anchors on `points_earned_for_order()`, which sums only `Earn`
+		// entries, so it must stay the original base. Awarding a pre-trimmed amount
+		// would make the next partial refund compute P*(1-r0)*(1-r1) instead of
+		// P*(1-r1) — a second discount on money that was only refunded once.
+		//
+		// On an intact order `get_total_refunded()` is 0 and this is a no-op.
+		if ( (float) $order->get_total_refunded() > 0.0 ) {
+			$this->reconcile_partial_refund( $order );
+		}
+
 		/**
 		 * Fires after an order's points are awarded. The Pro VIP-tier service hooks
 		 * this to promote the customer if the new lifetime total crossed a tier
@@ -175,6 +196,106 @@ final class OrderEarningHook {
 		 * @param \WC_Order $order   The order just awarded.
 		 */
 		do_action( 'acrwd_points_earned', $user_id, $order );
+	}
+
+	/**
+	 * Takes back a proportional share of an order's points when it is partially
+	 * refunded. Until now only a FULL refund reverted anything, so refunding half
+	 * an order left the customer holding 100% of the points for 50% of the sale.
+	 *
+	 * The share is recomputed from the CUMULATIVE refunded amount every time
+	 * rather than accumulated per refund. That makes it self-correcting **while the
+	 * refunded amount grows**: rounding cannot drift across several partial refunds,
+	 * N refunds that add up to the whole order take back exactly the whole award,
+	 * and re-firing on a refund that was already processed yields a delta of 0 — so
+	 * the handler is idempotent without any bookkeeping meta of its own.
+	 *
+	 * ⚠️ It does NOT correct downwards, and the qualifier above is the whole of it
+	 * (FU-302). Deleting a refund in WooCommerce lowers `get_total_refunded()`, which
+	 * raises the share the customer keeps and makes `$delta` negative — and the
+	 * `$delta > 0` guard below drops it. The points already clawed back are not given
+	 * back, and because every later refund is measured against that same clawback, the
+	 * order stays out of step for good: no future refund brings it into line. Measured
+	 * on an order 25% refunded with a clawback of 50.
+	 *
+	 * Crediting points from a refund-deletion handler is a **product decision, not a
+	 * bug fix** — someone deleting a refund by mistake would hand a customer points
+	 * they never earned — so this is documented rather than silently corrected. If it
+	 * is ever decided, `wp acrwd recalc` is not the answer either: the ledger is the
+	 * authority and the ledger says those points were taken back.
+	 *
+	 * @param int $order_id  Order being refunded.
+	 * @param int $refund_id The refund just created (unused — the cumulative
+	 *                       amount on the order is what drives the maths).
+	 */
+	public function on_partially_refunded( int $order_id, int $refund_id ): void {
+		unset( $refund_id );
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$this->reconcile_partial_refund( $order );
+	}
+
+	/**
+	 * The reconciliation itself, on an order object the caller already holds.
+	 *
+	 * Split out of `on_partially_refunded()` so the award path can reuse it WITHOUT
+	 * a round-trip through `wc_get_order()`. That round-trip was the one part of the
+	 * FU-301 fix whose behaviour depended on which order datastore is active: re-reading
+	 * an order immediately after `save()` goes through the CPT store or HPOS depending
+	 * on the site, and an object that came back without `_acrwd_points_awarded` would
+	 * make this method return at the guard **in silence** — no error, no log, and the
+	 * exact symptom of the bug it fixes (100 points for $60 paid). Passing the object
+	 * already in hand removes the question instead of answering it per datastore.
+	 */
+	private function reconcile_partial_refund( WC_Order $order ): void {
+		$order_id = $order->get_id();
+
+		$user_id = $order->get_customer_id();
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		// Nothing was ever awarded, or the order was already reverted in full.
+		if ( '' === (string) $order->get_meta( self::AWARDED_META ) ) {
+			return;
+		}
+		if ( '' !== (string) $order->get_meta( self::REVERTED_META ) ) {
+			return;
+		}
+
+		$awarded = $this->wallet->points_earned_for_order( $order_id );
+		if ( $awarded <= 0 ) {
+			return;
+		}
+
+		$delta = $awarded - $this->wallet->points_clawed_back_for_order( $order_id )
+			- $this->share_not_refunded( $order, $awarded );
+		if ( $delta > 0 ) {
+			$this->wallet->revert_order_partial( $order_id, $user_id, $delta );
+		}
+	}
+
+	/**
+	 * The part of an award the customer still gets to keep: the share of the order
+	 * that has NOT been refunded, rounded to the nearest point.
+	 *
+	 * `get_total()` is the original order total — WooCommerce keeps it intact and
+	 * records refunds as separate objects — so the ratio stays stable no matter
+	 * how many partial refunds land.
+	 */
+	private function share_not_refunded( WC_Order $order, int $awarded ): int {
+		$total = (float) $order->get_total();
+		if ( $total <= 0.0 ) {
+			return 0;
+		}
+
+		$refunded = (float) $order->get_total_refunded();
+		$kept     = ( $total - $refunded ) / $total;
+
+		return max( 0, min( $awarded, (int) round( $awarded * $kept ) ) );
 	}
 
 	private function maybe_revert( WC_Order $order ): void {

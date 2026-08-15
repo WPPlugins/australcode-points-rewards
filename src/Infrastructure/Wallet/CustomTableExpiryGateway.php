@@ -22,7 +22,7 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- El conteo de %d lo genera array_fill() desde count($ids) y los mismos $ids van por spread, asi que placeholders y argumentos coinciden por construccion: ReplacementsWrongNumber es un falso positivo del analisis estatico, que no puede evaluar la longitud del IN-list. Ademas: table from internal Schema constant; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM `{$table}` WHERE type = %s AND status = %s AND expires_at IS NOT NULL AND expires_at <= %s ORDER BY expires_at ASC, id ASC",
@@ -32,6 +32,7 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$transactions = array();
 		if ( is_array( $rows ) ) {
@@ -51,7 +52,7 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table from internal Schema constant; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM `{$table}` WHERE type = %s AND status = %s AND expires_at IS NOT NULL AND expires_at >= %s AND expires_at < %s ORDER BY expires_at ASC, id ASC LIMIT %d",
@@ -63,6 +64,7 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$transactions = array();
 		if ( is_array( $rows ) ) {
@@ -86,7 +88,7 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 		$table        = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table + dynamic %d placeholders; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table + dynamic %d placeholders; values bound.
 		$wpdb->query(
 			$wpdb->prepare(
 				"UPDATE `{$table}` SET status = %s WHERE id IN ({$placeholders})",
@@ -94,5 +96,6 @@ final class CustomTableExpiryGateway implements ExpiryGateway {
 				...$ids
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 }

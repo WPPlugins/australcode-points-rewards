@@ -27,8 +27,9 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table name from internal Schema constant; value bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- El conteo de %d lo genera array_fill() desde count($ids) y los mismos $ids van por spread, asi que placeholders y argumentos coinciden por construccion: ReplacementsWrongNumber es un falso positivo del analisis estatico, que no puede evaluar la longitud del IN-list. Ademas: table name from internal Schema constant; value bound.
 		$flag = $wpdb->get_var( $wpdb->prepare( "SELECT is_blocked FROM `{$table}` WHERE user_id = %d", $user_id ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return null !== $flag && 1 === (int) $flag;
 	}
@@ -47,7 +48,7 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 		// INSERT branch leans on the column defaults for the points/lifetime/tier
 		// columns; the UPDATE branch touches only is_blocked, leaving the live
 		// balance and its updated_at alone.
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table name from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from internal Schema constant; values bound.
 		$wpdb->query(
 			$wpdb->prepare(
 				"INSERT INTO `{$table}` (user_id, is_blocked, updated_at) VALUES (%d, %d, %s)
@@ -58,6 +59,7 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 				$value
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
 	public function set_blocked_many( array $user_ids, bool $blocked ): int {
@@ -77,8 +79,9 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table name from internal Schema constant; no user input.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from internal Schema constant; no user input.
 		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}` WHERE is_blocked = 1" );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
 	public function blocked_among( array $user_ids ): array {
@@ -96,7 +99,7 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 		$table        = Schema::table_name( Schema::TABLE_BALANCES );
 		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table name from Schema constant; the IN-list is %d placeholders bound below.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table name from Schema constant; the IN-list is %d placeholders bound below.
 		$rows = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT user_id FROM `{$table}` WHERE is_blocked = %d AND user_id IN ({$placeholders})",
@@ -104,6 +107,7 @@ final class CustomTableCustomerBlock implements CustomerBlock {
 				...$ids
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return array_map( 'intval', (array) $rows );
 	}

@@ -22,7 +22,7 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 		$limit  = max( 1, $limit );
 		$offset = max( 0, $offset );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM `{$table}` ORDER BY points_balance DESC, user_id ASC LIMIT %d OFFSET %d",
@@ -31,6 +31,7 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return $this->map_rows( $rows );
 	}
@@ -44,7 +45,7 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 		$like   = '%' . $wpdb->esc_like( $term ) . '%';
 		$id     = ctype_digit( $term ) ? (int) $term : 0;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/users identifiers from Schema/$wpdb; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/users identifiers from Schema/$wpdb; values bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT b.* FROM `{$table}` b INNER JOIN `{$users}` u ON b.user_id = u.ID
@@ -59,6 +60,7 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 			),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return $this->map_rows( $rows );
 	}
@@ -67,8 +69,9 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; no user input.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; no user input.
 		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	public function count_search( string $term ): int {
@@ -78,7 +81,7 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 		$like  = '%' . $wpdb->esc_like( $term ) . '%';
 		$id    = ctype_digit( $term ) ? (int) $term : 0;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/users identifiers from Schema/$wpdb; values bound.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/users identifiers from Schema/$wpdb; values bound.
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COUNT(*) FROM `{$table}` b INNER JOIN `{$users}` u ON b.user_id = u.ID
@@ -89,17 +92,19 @@ final class CustomTableBalanceDirectory implements BalanceDirectory {
 				$id
 			)
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	public function totals(): array {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_BALANCES );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; no user input.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from internal Schema constant; no user input.
 		$row = $wpdb->get_row(
 			"SELECT COUNT(*) AS members, COALESCE(SUM(points_balance),0) AS outstanding, COALESCE(SUM(lifetime_earned),0) AS earned, COALESCE(SUM(lifetime_redeemed),0) AS redeemed FROM `{$table}`",
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return array(
 			'members'           => is_array( $row ) ? (int) ( $row['members'] ?? 0 ) : 0,

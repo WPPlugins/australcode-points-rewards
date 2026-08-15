@@ -40,7 +40,8 @@ final class M0007AddBalanceBlocked implements Migration {
 			return;
 		}
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table/column/definition from internal constants, not user input.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/column/definition from internal constants, not user input.
 		$wpdb->query( "ALTER TABLE `{$table}` ADD COLUMN `is_blocked` tinyint(1) NOT NULL DEFAULT 0" );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 }

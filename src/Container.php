@@ -20,6 +20,7 @@ use Australcode\Rewards\Domain\Wallet\BalanceRepository;
 use Australcode\Rewards\Domain\Wallet\CustomerBlock;
 use Australcode\Rewards\Domain\Wallet\ExpiryGateway;
 use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
+use Australcode\Rewards\Service\BalanceRecalculator;
 use Australcode\Rewards\Domain\Wallet\TransactionRepository;
 use Australcode\Rewards\Hooks\RedemptionCartHook;
 use Australcode\Rewards\Infrastructure\Campaign\CustomTableCampaignRepository;
@@ -49,6 +50,7 @@ use Australcode\Rewards\Infrastructure\Wallet\CustomTableExpiryGateway;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableLedgerAnalytics;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableTransactionRepository;
 use Australcode\Rewards\Cli\ImportCommand;
+use Australcode\Rewards\Cli\RecalcCommand;
 use Australcode\Rewards\Service\CampaignService;
 use Australcode\Rewards\Service\EarningCalculator;
 use Australcode\Rewards\Service\EarningRuleEngine;
@@ -216,6 +218,22 @@ final class Container implements ContainerInterface {
 			ImportCommand::class,
 			fn (): ImportCommand => new ImportCommand(
 				$this->container->get( YithImporter::class )
+			)
+		)->setShared( true );
+
+		$this->container->add(
+			BalanceRecalculator::class,
+			fn (): BalanceRecalculator => new BalanceRecalculator(
+				$this->container->get( LedgerAnalytics::class ),
+				$this->container->get( BalanceRepository::class ),
+				$this->container->get( BalanceDirectory::class )
+			)
+		)->setShared( true );
+
+		$this->container->add(
+			RecalcCommand::class,
+			fn (): RecalcCommand => new RecalcCommand(
+				$this->container->get( BalanceRecalculator::class )
 			)
 		)->setShared( true );
 

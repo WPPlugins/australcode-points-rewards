@@ -45,6 +45,7 @@ use Australcode\Rewards\Hooks\ReferralHook;
 use Australcode\Rewards\Hooks\ReviewRewardHook;
 use Australcode\Rewards\Hooks\SignupBonusHook;
 use Australcode\Rewards\Cli\ImportCommand;
+use Australcode\Rewards\Cli\RecalcCommand;
 use Australcode\Rewards\Infrastructure\Database\Migrator;
 use Australcode\Rewards\Rest\CampaignsController;
 use Australcode\Rewards\Rest\EarningRulesController;
@@ -155,6 +156,7 @@ final class Plugin {
 
 		if ( defined( 'WP_CLI' ) && \WP_CLI ) {
 			\WP_CLI::add_command( 'acrwd import', $this->container->get( ImportCommand::class ) );
+			\WP_CLI::add_command( 'acrwd recalc', $this->container->get( RecalcCommand::class ) );
 		}
 	}
 

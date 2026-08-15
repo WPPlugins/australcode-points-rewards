@@ -115,4 +115,31 @@ final class RedemptionService {
 			$order_id
 		);
 	}
+
+	/**
+	 * Returns the share of a redemption the customer is owed back and has not yet
+	 * received, given how much of the order has been refunded so far.
+	 *
+	 * Kept symmetric with the earning claw-back: if half the order is refunded the
+	 * customer gets half the points they spent back, instead of waiting for a full
+	 * refund to see anything. `$kept_ratio` is the part of the order NOT refunded.
+	 *
+	 * Like its earning counterpart this is computed from the CUMULATIVE refunded
+	 * amount, so several partial refunds cannot drift and re-running on an already
+	 * processed refund returns 0.
+	 *
+	 * @param int   $redeemed   Points originally spent on the order.
+	 * @param float $kept_ratio Share of the order still not refunded, 0.0-1.0.
+	 * @return int Points to return now (0 if the customer is already square).
+	 */
+	public function pending_redemption_refund( int $order_id, int $redeemed, float $kept_ratio ): int {
+		if ( $redeemed <= 0 ) {
+			return 0;
+		}
+
+		$owed     = max( 0, min( $redeemed, (int) round( $redeemed * ( 1.0 - $kept_ratio ) ) ) );
+		$returned = $this->wallet->redemption_returned_for_order( $order_id );
+
+		return max( 0, $owed - $returned );
+	}
 }

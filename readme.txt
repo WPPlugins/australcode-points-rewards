@@ -4,7 +4,7 @@ Tags: loyalty, loyalty program, points and rewards, reward points, points
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,18 +16,22 @@ Australcode Points and Rewards is a loyalty plugin for WooCommerce with one desi
 
 Switching from another loyalty plugin? A built-in importer migrates your customers' point balances from **YITH WooCommerce Points and Rewards** — from the admin or with a WP-CLI command, dry-run included.
 
+**Requires:** WordPress 6.5+ · PHP 8.2+ · WooCommerce 9.0+ (WooCommerce must be active).
+
 **Free features**
 
 * Earn points on every order, at a rate you choose, awarded when the order is processing or completed.
+* Refunds give points back proportionally: cancel an order and the whole award is reverted, refund part of it and only that share is — both for points earned and for points spent.
 * Per-product and per-category earning multipliers, and per-product/category exclusions.
 * Redeem points straight from the wallet for a cart discount — no coupon code is generated — with a minimum-to-redeem and a max-percentage-of-cart cap.
-* Redeem from the cart itself — in the classic cart and in the block-based cart, where the redeem field sits in Cart totals next to the coupon field.
+* Redeem from the cart itself — in the classic cart and in the block-based cart, where the redeem field sits in the Cart totals panel.
 * "Earn X points" message on product pages and in the cart.
 * My Account rewards area with balance, lifetime totals and history.
 * Optional floating points widget.
 * Custom point labels (e.g. "stars"), accent color and an opt-in dark mode.
 * Shortcodes and Gutenberg blocks — balance, history, "earn X points" message and redeem box (`[acrwd_balance]`, `[acrwd_history]`, `[acrwd_earn_message]`, `[acrwd_redeem]`) — place them anywhere, including Elementor, Bricks or Divi layouts.
 * **Import from YITH WooCommerce Points and Rewards** — admin importer plus a `wp acrwd import yith` WP-CLI command, both with a dry-run preview, to migrate customer balances when switching.
+* **Rebuild balances from the ledger** — a `wp acrwd recalc` WP-CLI command, with a dry-run, that checks every wallet against its transaction history and repairs any that disagree. Useful after a database restore or a support script that touched the ledger directly.
 * Program dashboard — points in circulation, a 30-day trend and your top earners at a glance.
 * CSV export of customers with their balances.
 * Earning controls: rounding mode, exclude items on sale, and guest orders linked to the customer's points once they register.
@@ -49,24 +53,7 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 
 [Get Pro &rarr;](https://points-rewards.australcode.io)
 
-== Installation ==
-
-1. Upload the `australcode-points-rewards` folder to `/wp-content/plugins/`, or install it from the Plugins screen.
-2. Activate the plugin through the "Plugins" menu in WordPress. WooCommerce must be active.
-3. Go to **Australcode Rewards → Settings** to configure earning, redemption and display options.
-4. (Pro) Go to **Australcode Rewards → Upgrade** to buy or activate a Pro license — checkout and activation are handled in-dashboard by Freemius, and you can manage the license later under **Australcode Rewards → Account**.
-
-== Screenshots ==
-
-1. Dashboard — points in circulation with a 30-day trend, top earners and who is active right now, all from a fast custom-table ledger.
-2. My Account rewards area — customers see their balance, redeem points straight onto the current cart (no coupon code involved) and review their full earn/redeem history.
-3. Settings — configure earning, redemption and display, with inline guidance and a recommendation for each non-obvious option.
-4. VIP tiers — reward your most loyal customers with higher earning multipliers (Pro).
-5. Customers — per-customer balances and activity, all read from fast custom tables.
-6. Campaigns — schedule limited-time earning multipliers, like a double-points weekend, that stack on your base rate (Pro).
-7. Import — migrate your customers' point balances from YITH WooCommerce Points and Rewards, with a dry-run preview before anything is written.
-
-== External services ==
+= External services =
 
 This plugin uses Freemius to handle Pro licensing, checkout and plugin updates.
 Freemius is the Merchant of Record for the Pro plan.
@@ -99,6 +86,14 @@ Service provider: Freemius, Inc.
 Terms of Service: https://freemius.com/terms/
 Privacy Policy: https://freemius.com/privacy/
 
+
+== Installation ==
+
+1. Upload the `australcode-points-rewards` folder to `/wp-content/plugins/`, or install it from the Plugins screen.
+2. Activate the plugin through the "Plugins" menu in WordPress. WooCommerce must be active.
+3. Go to **Australcode Rewards → Settings** to configure earning, redemption and display options.
+4. (Pro) Go to **Australcode Rewards → Upgrade** to buy or activate a Pro license — checkout and activation are handled in-dashboard by Freemius, and you can manage the license later under **Australcode Rewards → Account**.
+
 == Frequently Asked Questions ==
 
 = Does this plugin require WooCommerce? =
@@ -123,11 +118,23 @@ Yes — that is the default. The redeem box sits in the cart and in the My Accou
 
 = Does it work with the block-based Cart and Checkout? =
 
-Yes, and the redeem field is in the cart itself in both. In the block-based cart it sits inside Cart totals, next to where coupons go; in the classic cart it sits above the totals. The My Account rewards area works with both as well, and the points come off the order total either way.
+Yes, and the redeem field is in the cart itself in both. In the block-based cart it sits in the Cart totals panel, below the order total and the coupon accordion; in the classic cart it sits above the totals. The My Account rewards area works with both as well, and the points come off the order total either way.
 
 = When do points expire? =
 
 Never, by default. With a Pro license you can set an expiration window; points are then swept by a daily task.
+
+= Can a points balance go negative? =
+
+Yes, and it is meant to. If a customer earns points, spends them, and the order is then cancelled or refunded, the points they already spent are taken back — which can leave the balance below zero. The plugin leaves it there instead of rounding up to zero, because the balance is an honest record of what the customer owes the programme, and quietly forgiving it would let anyone reset their debt by cancelling an order. They earn their way back up; redeeming stays unavailable while the balance is at or below zero.
+
+= Can customers see their whole points history? =
+
+Yes. The Rewards tab in My Account lists every movement, twenty per page, with pages to reach the rest. The ledger keeps every entry — nothing is trimmed or rolled up — so what a customer sees is the same record the shop sees.
+
+= I already refunded part of an order before updating. Will points be adjusted for those? =
+
+No. Proportional adjustment applies to refunds issued from the moment you update onwards; orders you refunded before that are left exactly as they are, and no balance changes on update. If you want to settle an old case, adjust that customer by hand from the Customers screen — the change is recorded in the ledger like any other.
 
 = I'm switching from YITH WooCommerce Points and Rewards — can I migrate? =
 
@@ -183,11 +190,33 @@ Actions:
 * `acrwd_tier_changed` (Pro) — ( int $user_id, ?Tier $tier ) — fires when a customer's VIP tier changes; `$tier` is null when they drop below the lowest one.
 * `acrwd_email_points_expiring` (Pro) — ( int $user_id, int $points, string $expires ) — fires per customer when the expiry reminder runs, to send your own notification.
 
+= What happens if my Pro license lapses? =
+
+The free version keeps running and your points, ledger and history stay untouched — the Pro features switch off until you renew. Pro is one site: an annual subscription, or a one-time lifetime license that never expires. Refunds are handled by Freemius, our Merchant of Record, with a 14-day money-back guarantee.
+
 = Do you offer support? =
 
 Free users can ask questions in the WordPress.org support forum. A Pro license includes email support — write to info@australcode.io and we'll help you get your rewards program running.
 
+== Screenshots ==
+
+1. Dashboard — points in circulation with a 30-day trend, top earners and the biggest movers of the last 7 days, all from a fast custom-table ledger.
+2. My Account rewards area — customers see their balance, redeem points straight onto the current cart (no coupon code involved) and review their full earn/redeem history.
+3. Settings — configure earning, redemption and display, with inline guidance and a recommendation for each non-obvious option.
+4. VIP tiers — reward your most loyal customers with higher earning multipliers (Pro).
+5. Customers — per-customer balances and activity, all read from fast custom tables.
+6. Campaigns — schedule limited-time earning multipliers, like a double-points weekend, that stack on your base rate (Pro).
+7. Import — migrate your customers' point balances from YITH WooCommerce Points and Rewards, with a dry-run preview before anything is written.
+
 == Changelog ==
+
+= 1.3.0 =
+* New: refunding part of an order now adjusts points in proportion, in both directions. Until now a full refund took back all the points an order had earned and a partial refund took back nothing — so refunding half an order left the customer holding the full points for half the sale. A partial refund now claws back the matching share of what the order earned, and returns the matching share of what was spent on it. The share is recalculated from the total amount refunded so far, so several partial refunds add up exactly, refunding an order piece by piece ends in the same place as one full refund, and re-running a refund changes nothing.
+* Fixed: refunding an order in full after a partial refund no longer takes the points twice. Previously the full refund reverted the whole order without accounting for what the partial refund had already taken.
+* Fixed: an order that was already partly refunded before it reached the status that awards points now earns only the share that was actually paid. Previously the refund was ignored at that moment, so refunding part of an order while it was still processing and then completing it awarded the full points for a reduced sale.
+* Fixed: the points history in My Account is now paginated. It silently stopped at the twenty most recent movements, with no way to reach the rest and nothing to say the list was incomplete.
+* New: `wp acrwd recalc` rebuilds point balances from the transaction ledger, with `--customer` and `--dry-run`. Balances are kept as a running figure so reading them stays instant; if ledger rows are ever removed outside the plugin, this is what puts the two back in agreement.
+* Improved: the Customers screen now explains that a points balance can go below zero — for example when an order is refunded after the customer had already spent the points it earned. That is intentional rather than a fault to correct with a manual adjustment: the customer earns their way back up, and cannot redeem again until the balance is above zero.
 
 = 1.2.0 =
 * The plugin now appears in your Plugins list as "Australcode Loyalty Program, Points and Rewards for WooCommerce". Only the display name changed — your settings, points, ledger and history are untouched, and nothing needs reconfiguring.
@@ -199,7 +228,7 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Improved: Settings now warns you before you leave with unsaved changes, instead of discarding them silently.
 * Improved: the Campaigns, Earning rules, Redemption rewards and Referrals tables now show status as a colour-coded badge instead of plain text — and a campaign whose dates have passed reads "Ended" rather than "Paused", so you can tell a campaign you paused from one that simply finished.
 * Improved: a customer with no points yet now sees how to earn some, with your store's actual earning rate, instead of a bare "No points activity yet."
-* New: you can now redeem points directly in the block-based cart. Until now that cart only showed a notice telling you to go to My Account, which meant leaving the cart, finding the Rewards page, applying, and coming back — five steps at the moment you had already decided to buy. The redeem field now sits in Cart totals, next to the coupon field, exactly like the classic cart. The amount you can redeem updates on its own when you change quantities.
+* New: you can now redeem points directly in the block-based cart. Until now that cart only showed a notice telling you to go to My Account, which meant leaving the cart, finding the Rewards page, applying, and coming back — five steps at the moment you had already decided to buy. The redeem field now sits in the Cart totals panel, so points are spent without leaving the cart. The amount you can redeem updates on its own when you change quantities.
 * Fixed: the rewards list in My Account was indented out of line with the rest of the panel — noticeably so on a phone, where it took up a tenth of the width.
 * Improved: the admin screens now use the shared Australcode interface components throughout — form fields, dropdowns, help text and tables. Rows are tighter, fields respond to hover and focus instead of changing state in a hard jump, and the tables read the same on a phone as the rest of the plugin.
 * Updated the Freemius licensing library to 2.13.4.
@@ -300,6 +329,9 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Partial refunds now adjust points in proportion, both the points an order earned and the points spent on it. Until now they adjusted nothing. Nothing to reconfigure, but partial refunds you issue from now on will take points back where they used to take none.
 
 = 1.2.0 =
 Adds redemption directly in the block-based cart, so customers no longer leave the cart to spend points. Fixes a bug where saving Settings on the free version switched off a Pro review setting. The display name changes — display only, nothing to reconfigure. No breaking changes.

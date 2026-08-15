@@ -32,4 +32,19 @@ interface LedgerAnalytics {
 	 * @return list<array{user_id:int,volume:int,net:int}>
 	 */
 	public function top_movers( string $from, string $to, int $limit ): array;
+
+	/**
+	 * Per-user totals derived from the ledger, for auditing the denormalized
+	 * balance rows against it.
+	 *
+	 * Unlike the two methods above this one is deliberately NOT windowed and NOT
+	 * filtered by status: a balance is the whole history of a wallet, and a
+	 * partial view of it would produce a confident wrong answer.
+	 *
+	 * @param int|null $user_id Restrict to one user, or null for every user with
+	 *                          at least one ledger entry.
+	 *
+	 * @return LedgerTotals[] Keyed by nothing in particular; order is by user id.
+	 */
+	public function totals_by_user( ?int $user_id = null ): array;
 }

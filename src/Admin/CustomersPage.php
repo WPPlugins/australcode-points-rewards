@@ -299,6 +299,11 @@ final class CustomersPage {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Adjust points', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
 		echo '<p class="acds-muted">' . esc_html__( 'Add or remove points manually. Use a negative amount to deduct. The change is recorded in the ledger.', 'australcode-points-rewards' ) . '</p>';
+		// A balance below zero is intentional, not a bug to be tidied away: it is
+		// what a refund after a redemption honestly leaves behind. Said here
+		// because this screen is where an admin first meets a negative number and
+		// is tempted to "fix" it with a manual adjustment.
+		echo '<p class="acds-muted">' . esc_html__( 'A balance can go below zero — for example when an order is refunded after the customer had already spent the points it earned. That is intentional: the customer earns their way back up, and cannot redeem again until the balance is above zero.', 'australcode-points-rewards' ) . '</p>';
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( self::NONCE );

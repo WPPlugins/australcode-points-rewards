@@ -522,3 +522,42 @@
 	box-shadow: var(--acds-shadow-xs);
 	padding: 0 24px 0 10px;
 }
+
+/* ── Estados del guard: el par de :hover/:focus del bloque de arriba ──────────
+   El guard de la caja está calificado por `[type]` para ganarle a `forms.css`
+   (B-473) y con eso quedó en (0,3,1) — EMPATADO con `input[type].acds-input:focus`
+   del kit (0,3,1), que carga ANTES. El empate lo resuelve el orden, así que el
+   guard apagaba el anillo de foco y el hover de TODOS los controles que sí
+   adoptaron el primitivo: medido 23 de 37 controles sin un solo píxel de cambio
+   al recibir el foco (WCAG 2.4.7). Calificar estos selectores los deja en (0,4,1)
+   y el estado del DS vuelve a llegar, sin `!important` y sin tocar el guard.
+
+   RETIRO: junto con el guard de arriba, cuando el Admin Kit publique la regla
+   base calificada. Verificar el retiro midiendo, con CDP y `:focus` forzado,
+   `getComputedStyle(document.querySelector('.acds-input')).boxShadow` != el de
+   reposo. */
+.acrwd-page input[type="text"].acds-input:hover:not(:disabled),
+.acrwd-page input[type="number"].acds-input:hover:not(:disabled),
+.acrwd-page input[type="email"].acds-input:hover:not(:disabled),
+.acrwd-page input[type="url"].acds-input:hover:not(:disabled),
+.acrwd-page input[type="search"].acds-input:hover:not(:disabled),
+.acrwd-page input[type="date"].acds-input:hover:not(:disabled),
+.acrwd-page textarea.acds-textarea:hover:not(:disabled),
+.acrwd-page select.acds-select:hover:not(:disabled),
+.wp-core-ui .acrwd-page select.acds-select:hover:not(:disabled) {
+	border-color: var(--acds-border-strong);
+}
+
+.acrwd-page input[type="text"].acds-input:focus,
+.acrwd-page input[type="number"].acds-input:focus,
+.acrwd-page input[type="email"].acds-input:focus,
+.acrwd-page input[type="url"].acds-input:focus,
+.acrwd-page input[type="search"].acds-input:focus,
+.acrwd-page input[type="date"].acds-input:focus,
+.acrwd-page textarea.acds-textarea:focus,
+.acrwd-page select.acds-select:focus,
+.wp-core-ui .acrwd-page select.acds-select:focus {
+	outline: 2px solid transparent; /* forced-colors: Windows alto contraste */
+	border-color: var(--acds-border-focus);
+	box-shadow: var(--acds-shadow-focus);
+}

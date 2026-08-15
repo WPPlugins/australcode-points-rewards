@@ -19,6 +19,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class MyAccountRewards {
 
+	private const HISTORY_PER_PAGE = 20;
+	private const HISTORY_PAGE_ARG = 'acrwd_history_page';
+
 	public const ENDPOINT = 'rewards';
 
 	public function __construct(
@@ -177,7 +180,19 @@ final class MyAccountRewards {
 	}
 
 	private function render_history( int $user_id ): void {
-		$entries = $this->wallet->get_transactions( $user_id, 20 );
+		// The ledger is the customer's trust surface: this is where someone who asks
+		// "where did my points go?" comes to look. Cutting the list at 20 without
+		// saying so left them reading a list that does not know it is incomplete —
+		// worse here than anywhere else, because the append-only ledger is the thing
+		// this plugin says it does better than storing state in usermeta (FU-303).
+		$total   = $this->wallet->count_transactions( $user_id );
+		$pages   = (int) ceil( $total / self::HISTORY_PER_PAGE );
+		$paged   = max( 1, min( $this->history_page(), max( 1, $pages ) ) );
+		$entries = $this->wallet->get_transactions(
+			$user_id,
+			self::HISTORY_PER_PAGE,
+			( $paged - 1 ) * self::HISTORY_PER_PAGE
+		);
 		if ( array() === $entries ) {
 			// A customer with zero points is the single most common first contact
 			// with the loyalty programme, and "No points activity yet." told them
@@ -227,5 +242,53 @@ final class MyAccountRewards {
 		}
 
 		echo '</tbody></table>';
+
+		$this->render_history_pagination( $paged, $pages );
+	}
+
+	/**
+	 * Page links for the history table. Renders nothing on a single page, which is
+	 * the shape of most young stores — an empty pager there would be worse than the
+	 * truncation it replaces.
+	 */
+	private function render_history_pagination( int $paged, int $pages ): void {
+		if ( $pages <= 1 ) {
+			return;
+		}
+
+		echo '<nav class="acfk-pagination acrwd-history-nav" aria-label="'
+			. esc_attr__( 'Points history pages', 'australcode-points-rewards' ) . '">';
+		echo '<span class="acfk-pagination__pages">' . sprintf(
+			/* translators: 1: current page number, 2: total pages. */
+			esc_html__( 'Page %1$s of %2$s', 'australcode-points-rewards' ),
+			esc_html( number_format_i18n( $paged ) ),
+			esc_html( number_format_i18n( $pages ) )
+		) . '</span>';
+		echo '<span class="acfk-button-row">';
+		if ( $paged > 1 ) {
+			echo '<a class="acfk-btn acfk-btn--ghost" href="' . esc_url( $this->history_page_url( $paged - 1 ) ) . '">'
+				. esc_html__( '← Previous', 'australcode-points-rewards' ) . '</a>';
+		}
+		if ( $paged < $pages ) {
+			echo '<a class="acfk-btn acfk-btn--ghost" href="' . esc_url( $this->history_page_url( $paged + 1 ) ) . '">'
+				. esc_html__( 'Next →', 'australcode-points-rewards' ) . '</a>';
+		}
+		echo '</span></nav>';
+	}
+
+	/**
+	 * The requested history page. Read straight from the query string rather than a
+	 * registered query var: `get_query_var()` returns nothing for an unregistered
+	 * name, and that failure renders IDENTICALLY to the truncation bug this fixes —
+	 * page 1 forever, with a pager that looks like it works.
+	 */
+	private function history_page(): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only pagination param, no state change.
+		$paged = isset( $_GET[ self::HISTORY_PAGE_ARG ] ) ? absint( wp_unslash( $_GET[ self::HISTORY_PAGE_ARG ] ) ) : 1;
+		return max( 1, $paged );
+	}
+
+	private function history_page_url( int $paged ): string {
+		return add_query_arg( self::HISTORY_PAGE_ARG, $paged );
 	}
 }

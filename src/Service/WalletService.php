@@ -110,11 +110,86 @@ final class WalletService {
 	}
 
 	/**
+	 * Points already clawed back for an order — the sum of the compensating Refund
+	 * entries written by a partial or full reversal.
+	 *
+	 * Derived from the ledger rather than tracked in order meta on purpose: the
+	 * ledger is the only source of truth for what actually moved, so a partial
+	 * refund, a second partial and the final full reversal all compute against the
+	 * same number and cannot drift apart (nor double-charge the customer).
+	 *
+	 * @return int Positive magnitude of what was already taken back (0 if none).
+	 */
+	public function points_clawed_back_for_order( int $order_id ): int {
+		$total = 0;
+		foreach ( $this->transactions->active_for_order( $order_id ) as $entry ) {
+			if ( TransactionType::Refund === $entry->type && $entry->points_delta < 0 ) {
+				$total += -$entry->points_delta;
+			}
+		}
+		return $total;
+	}
+
+	/**
+	 * Points already given back to the customer for redemptions on an order.
+	 *
+	 * `RedemptionService::refund_redemption()` is the only writer of a positive
+	 * Adjust entry carrying an order id — every other Adjust writer (admin
+	 * add/subtract, bulk, CSV import, REST, the YITH opening balance and the
+	 * expired-coupon refund) leaves `order_id` null. So filtering by order id is
+	 * enough to isolate redemption returns; verified across all six writers.
+	 *
+	 * @return int Points already returned (0 if none).
+	 */
+	public function redemption_returned_for_order( int $order_id ): int {
+		$total = 0;
+		foreach ( $this->transactions->active_for_order( $order_id ) as $entry ) {
+			if ( TransactionType::Adjust === $entry->type && $entry->points_delta > 0 ) {
+				$total += $entry->points_delta;
+			}
+		}
+		return $total;
+	}
+
+	/**
+	 * Claws back part of what an order earned, without closing the order out.
+	 *
+	 * Unlike revert_order() this deliberately leaves the Earn entries ACTIVE: a
+	 * later partial refund — or the final full reversal — still needs to see the
+	 * original award to work out its own share. Closing them here would make the
+	 * second partial compute against 0.
+	 *
+	 * @param int $points Positive magnitude to take back.
+	 * @return int Points taken back (0 if the amount was not positive).
+	 */
+	public function revert_order_partial( int $order_id, int $user_id, int $points ): int {
+		if ( $points <= 0 ) {
+			return 0;
+		}
+
+		$this->credit(
+			$user_id,
+			-$points,
+			TransactionType::Refund,
+			/* translators: %d: order number. */
+			sprintf( 'Partial refund of order #%d', $order_id ),
+			$order_id
+		);
+
+		return $points;
+	}
+
+	/**
 	 * Reverts the points earned for an order (on refund/cancel): marks the active
 	 * earn entries as reverted and adds a compensating Refund entry. Idempotent at
 	 * the data level — if there are no active earn entries, it does nothing.
 	 *
-	 * @return int Points reverted (0 if none).
+	 * Anything already taken back by partial refunds is subtracted first, so a
+	 * partial-then-full sequence takes back the award exactly once. The earn
+	 * entries are closed even when nothing is left to take, otherwise the order
+	 * would stay open forever once the partials had already covered it.
+	 *
+	 * @return int Points reverted by THIS call (0 if the partials already covered it).
 	 */
 	public function revert_order( int $order_id, int $user_id ): int {
 		$total = 0;
@@ -133,16 +208,23 @@ final class WalletService {
 			return 0;
 		}
 
+		$remaining = $total - $this->points_clawed_back_for_order( $order_id );
+
 		$this->transactions->mark_reverted( $ids );
+
+		if ( $remaining <= 0 ) {
+			return 0;
+		}
+
 		$this->credit(
 			$user_id,
-			-$total,
+			-$remaining,
 			TransactionType::Refund,
 			/* translators: %d: order number. */
 			sprintf( 'Reverted points from order #%d', $order_id ),
 			$order_id
 		);
 
-		return $total;
+		return $remaining;
 	}
 }

@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Australcode Points and Rewards for WooCommerce 0.8.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/australcode-"
 "points-rewards\n"
-"POT-Creation-Date: 2026-08-11T02:49:13+00:00\n"
+"POT-Creation-Date: 2026-08-13T00:35:28+00:00\n"
 "PO-Revision-Date: 2026-06-11 23:00+0000\n"
 "Last-Translator: Rey Cabrera <rcabrera@tigovape.cl>\n"
 "Language-Team: Spanish (Chile)\n"
@@ -53,27 +53,39 @@ msgstr "Australcode"
 msgid "https://australcode.io"
 msgstr "https://australcode.io"
 
-#: assets/acds/upgrade-page.php:89
-msgid "Pro active"
-msgstr "Pro activo"
+#: assets/acds/upgrade-page.php:94 src/Admin/AdminMenu.php:438
+#: src/Admin/HelpPage.php:384 src/Admin/ProEarningSettings.php:88
+#: src/Admin/ProEarningSettings.php:129 src/Admin/ProEarningSettings.php:161
+msgid "Pro"
+msgstr "Pro"
 
-#: assets/acds/upgrade-page.php:90
-msgid "Thanks for going Pro — every feature is unlocked."
-msgstr "Gracias por elegir Pro — todas las funciones están desbloqueadas."
+#. translators: %s: license plan name, e.g. Pro or Agency.
+#: assets/acds/upgrade-page.php:100
+#, php-format
+msgid "%s active"
+msgstr "%s activo"
 
-#: assets/acds/upgrade-page.php:93 src/Admin/AdminMenu.php:240
+#. translators: %s: license plan name, e.g. Pro or Agency.
+#: assets/acds/upgrade-page.php:104
+#, php-format
+msgid "Thanks for going %s — every feature is unlocked."
+msgstr "Gracias por elegir %s — todas las funciones están desbloqueadas."
+
+#: assets/acds/upgrade-page.php:108 src/Admin/AdminMenu.php:240
 msgid "Manage license"
 msgstr "Gestionar licencia"
 
-#: assets/acds/upgrade-page.php:99
-msgid "Included in your Pro license"
-msgstr "Incluido en tu licencia Pro"
+#. translators: %s: license plan name, e.g. Pro or Agency.
+#: assets/acds/upgrade-page.php:116
+#, php-format
+msgid "Included in your %s license"
+msgstr "Incluido en tu licencia %s"
 
-#: assets/acds/upgrade-page.php:111
+#: assets/acds/upgrade-page.php:129
 msgid "License active"
 msgstr "Licencia activa"
 
-#: assets/acds/upgrade-page.php:112
+#: assets/acds/upgrade-page.php:130
 msgid ""
 "Your license is active. One step left: install the Pro version of the plugin "
 "— its features live in that download, so they stay off until it is running."
@@ -82,23 +94,23 @@ msgstr ""
 "sus funciones viven en esa descarga, así que permanecen desactivadas hasta "
 "que esté corriendo."
 
-#: assets/acds/upgrade-page.php:115
+#: assets/acds/upgrade-page.php:133
 msgid "Download the Pro version"
 msgstr "Descargar la versión Pro"
 
-#: assets/acds/upgrade-page.php:118
+#: assets/acds/upgrade-page.php:136
 msgid "Ask a site administrator to install the Pro version."
 msgstr "Pide a un administrador del sitio que instale la versión Pro."
 
-#: assets/acds/upgrade-page.php:123
+#: assets/acds/upgrade-page.php:141
 msgid "Waiting for you in the Pro version"
 msgstr "Te espera en la versión Pro"
 
-#: assets/acds/upgrade-page.php:135
+#: assets/acds/upgrade-page.php:153
 msgid "License lapsed"
 msgstr "Licencia vencida"
 
-#: assets/acds/upgrade-page.php:136
+#: assets/acds/upgrade-page.php:154
 msgid ""
 "Your license expired, so the Pro features are paused. Nothing was deleted — "
 "your data is intact and comes back the moment the license is renewed."
@@ -106,23 +118,23 @@ msgstr ""
 "Tu licencia venció, así que las funciones Pro están en pausa. No se borró "
 "nada: tus datos están intactos y vuelven apenas se renueve la licencia."
 
-#: assets/acds/upgrade-page.php:139
+#: assets/acds/upgrade-page.php:157
 msgid "Renew license"
 msgstr "Renovar licencia"
 
-#: assets/acds/upgrade-page.php:142
+#: assets/acds/upgrade-page.php:160
 msgid "Ask a site administrator to renew the license."
 msgstr "Pídele a un administrador del sitio que renueve la licencia."
 
-#: assets/acds/upgrade-page.php:147
+#: assets/acds/upgrade-page.php:165
 msgid "Paused until you renew"
 msgstr "En pausa hasta que renueves"
 
-#: assets/acds/upgrade-page.php:164
+#: assets/acds/upgrade-page.php:182
 msgid "What you get with Pro"
 msgstr "Qué obtienes con Pro"
 
-#: assets/acds/upgrade-page.php:173
+#: assets/acds/upgrade-page.php:191
 msgid ""
 "Unlock every Pro feature — same clean code, honest pricing, support that "
 "answers."
@@ -130,11 +142,11 @@ msgstr ""
 "Desbloquea todas las funciones Pro — el mismo código limpio, precios "
 "honestos y soporte que responde."
 
-#: assets/acds/upgrade-page.php:177
+#: assets/acds/upgrade-page.php:195
 msgid "Upgrade to Pro"
 msgstr "Mejorar a Pro"
 
-#: assets/acds/upgrade-page.php:179 src/Admin/UpgradeCta.php:40
+#: assets/acds/upgrade-page.php:197 src/Admin/UpgradeCta.php:40
 msgid "Ask a site administrator to activate a Pro license."
 msgstr "Pídele a un administrador del sitio que active una licencia Pro."
 
@@ -155,7 +167,7 @@ msgstr "Australcode Points and Rewards"
 msgid "Dashboard"
 msgstr "Panel"
 
-#: src/Admin/AdminMenu.php:83 src/Admin/CustomersPage.php:385
+#: src/Admin/AdminMenu.php:83 src/Admin/CustomersPage.php:390
 msgid "Customers"
 msgstr "Clientes"
 
@@ -202,14 +214,14 @@ msgstr "Miembros con puntos"
 
 #: src/Admin/AdminMenu.php:189 src/Admin/AdminMenu.php:376
 #: src/Admin/AdminMenu.php:390 src/Admin/CustomersPage.php:165
-#: src/Admin/CustomersPage.php:271 src/Admin/CustomersPage.php:468
-#: src/Admin/CustomersPage.php:523
+#: src/Admin/CustomersPage.php:271 src/Admin/CustomersPage.php:473
+#: src/Admin/CustomersPage.php:528
 msgid "Lifetime earned"
 msgstr "Total ganado histórico"
 
 #: src/Admin/AdminMenu.php:190 src/Admin/CustomersPage.php:166
-#: src/Admin/CustomersPage.php:272 src/Admin/CustomersPage.php:469
-#: src/Admin/CustomersPage.php:524
+#: src/Admin/CustomersPage.php:272 src/Admin/CustomersPage.php:474
+#: src/Admin/CustomersPage.php:529
 msgid "Lifetime redeemed"
 msgstr "Total canjeado histórico"
 
@@ -285,14 +297,14 @@ msgstr ""
 "juntar puntos."
 
 #: src/Admin/AdminMenu.php:374 src/Admin/AdminMenu.php:388
-#: src/Admin/CustomersPage.php:465 src/Admin/CustomersPage.php:516
+#: src/Admin/CustomersPage.php:470 src/Admin/CustomersPage.php:521
 msgid "Customer"
 msgstr "Cliente"
 
 #: src/Admin/AdminMenu.php:375 src/Admin/AdminMenu.php:389
 #: src/Admin/CustomersPage.php:164 src/Admin/CustomersPage.php:270
-#: src/Admin/CustomersPage.php:339 src/Admin/CustomersPage.php:368
-#: src/Admin/CustomersPage.php:467 src/Admin/CustomersPage.php:522
+#: src/Admin/CustomersPage.php:344 src/Admin/CustomersPage.php:373
+#: src/Admin/CustomersPage.php:472 src/Admin/CustomersPage.php:527
 msgid "Balance"
 msgstr "Saldo"
 
@@ -312,12 +324,6 @@ msgstr "Sin actividad de puntos en los últimos 7 días."
 msgid "Expiring soon"
 msgstr "Por expirar"
 
-#: src/Admin/AdminMenu.php:438 src/Admin/HelpPage.php:384
-#: src/Admin/ProEarningSettings.php:88 src/Admin/ProEarningSettings.php:129
-#: src/Admin/ProEarningSettings.php:161
-msgid "Pro"
-msgstr "Pro"
-
 #: src/Admin/AdminMenu.php:439
 msgid "next 30 days"
 msgstr "próximos 30 días"
@@ -328,7 +334,7 @@ msgstr "Sin puntos por expirar en los próximos 30 días."
 
 #. translators: %d: WordPress user id.
 #: src/Admin/AdminMenu.php:460 src/Admin/CustomersPage.php:252
-#: src/Admin/CustomersPage.php:507 src/Admin/ReferralsPage.php:202
+#: src/Admin/CustomersPage.php:512 src/Admin/ReferralsPage.php:202
 #, php-format
 msgid "User #%d"
 msgstr "Usuario n.º %d"
@@ -570,8 +576,8 @@ msgstr "Restar puntos"
 msgid "Expire all points"
 msgstr "Caducar todos los puntos"
 
-#: src/Admin/CustomerAdminPro.php:125 src/Admin/CustomersPage.php:338
-#: src/Admin/CustomersPage.php:367 src/Admin/ReferralsPage.php:164
+#: src/Admin/CustomerAdminPro.php:125 src/Admin/CustomersPage.php:343
+#: src/Admin/CustomersPage.php:372 src/Admin/ReferralsPage.php:164
 #: src/Admin/ReferralsPage.php:191 src/Frontend/MyAccountRewards.php:206
 #: src/Frontend/MyAccountRewards.php:222 src/Frontend/Shortcodes.php:124
 #: src/Frontend/Shortcodes.php:136
@@ -665,7 +671,7 @@ msgstr ""
 msgid "Imported %1$s adjustment(s) (%2$s points). %3$s skipped."
 msgstr "Se importaron %1$s ajuste(s) (%2$s puntos). %3$s omitidos."
 
-#: src/Admin/CustomerAdminPro.php:316 src/Admin/CustomersPage.php:653
+#: src/Admin/CustomerAdminPro.php:316 src/Admin/CustomersPage.php:658
 msgid "You are not allowed to manage Australcode Rewards customers."
 msgstr "No tienes permiso para gestionar los clientes de Australcode Rewards."
 
@@ -695,17 +701,17 @@ msgstr "Saldo ajustado en %s puntos."
 msgid "User ID"
 msgstr "ID de usuario"
 
-#: src/Admin/CustomersPage.php:163 src/Admin/CustomersPage.php:466
-#: src/Admin/CustomersPage.php:521
+#: src/Admin/CustomersPage.php:163 src/Admin/CustomersPage.php:471
+#: src/Admin/CustomersPage.php:526
 msgid "Email"
 msgstr "Correo electrónico"
 
-#: src/Admin/CustomersPage.php:169 src/Admin/CustomersPage.php:471
-#: src/Admin/CustomersPage.php:527
+#: src/Admin/CustomersPage.php:169 src/Admin/CustomersPage.php:476
+#: src/Admin/CustomersPage.php:532
 msgid "Tier"
 msgstr "Nivel"
 
-#: src/Admin/CustomersPage.php:170 src/Admin/CustomersPage.php:518
+#: src/Admin/CustomersPage.php:170 src/Admin/CustomersPage.php:523
 msgid "Blocked"
 msgstr "Bloqueado"
 
@@ -725,80 +731,91 @@ msgstr ""
 "Agrega o quita puntos manualmente. Usa una cantidad negativa para descontar. "
 "El cambio queda registrado en el historial."
 
-#: src/Admin/CustomersPage.php:308
+#: src/Admin/CustomersPage.php:306
+msgid ""
+"A balance can go below zero — for example when an order is refunded after "
+"the customer had already spent the points it earned. That is intentional: "
+"the customer earns their way back up, and cannot redeem again until the "
+"balance is above zero."
+msgstr "El saldo puede quedar bajo cero — por ejemplo, cuando se reembolsa un pedido "
+"después de que el cliente ya gastó los puntos que ese pedido le dio. Es "
+"intencional: el cliente vuelve a acumular hasta cubrirlo, y no puede canjear de "
+"nuevo hasta que el saldo sea mayor que cero."
+
+#: src/Admin/CustomersPage.php:313
 msgid "Points (use a negative number to deduct)"
 msgstr "Puntos (usa un número negativo para descontar)"
 
-#: src/Admin/CustomersPage.php:311
+#: src/Admin/CustomersPage.php:316
 msgid "Reason (optional)"
 msgstr "Motivo (opcional)"
 
-#: src/Admin/CustomersPage.php:313
+#: src/Admin/CustomersPage.php:318
 msgid "e.g. Goodwill gesture"
 msgstr "p. ej. Gesto de cortesía"
 
-#: src/Admin/CustomersPage.php:315
+#: src/Admin/CustomersPage.php:320
 msgid "Apply adjustment"
 msgstr "Aplicar ajuste"
 
-#: src/Admin/CustomersPage.php:323
+#: src/Admin/CustomersPage.php:328
 msgid "History"
 msgstr "Historial"
 
-#: src/Admin/CustomersPage.php:326 src/Frontend/Shortcodes.php:109
+#: src/Admin/CustomersPage.php:331 src/Frontend/Shortcodes.php:109
 msgid "No points activity yet."
 msgstr "Aún no hay actividad de puntos."
 
-#: src/Admin/CustomersPage.php:336 src/Admin/CustomersPage.php:365
+#: src/Admin/CustomersPage.php:341 src/Admin/CustomersPage.php:370
 #: src/Admin/ReferralsPage.php:165 src/Admin/ReferralsPage.php:192
 #: src/Frontend/MyAccountRewards.php:204 src/Frontend/MyAccountRewards.php:220
 #: src/Frontend/Shortcodes.php:122 src/Frontend/Shortcodes.php:134
 msgid "Date"
 msgstr "Fecha"
 
-#: src/Admin/CustomersPage.php:337 src/Admin/CustomersPage.php:366
+#: src/Admin/CustomersPage.php:342 src/Admin/CustomersPage.php:371
 #: src/Admin/HelpPage.php:364 src/Admin/HelpPage.php:372
 #: src/Admin/RedemptionRulesPage.php:199 src/Admin/RedemptionRulesPage.php:207
 msgid "Type"
 msgstr "Tipo"
 
-#: src/Admin/CustomersPage.php:340 src/Admin/CustomersPage.php:369
+#: src/Admin/CustomersPage.php:345 src/Admin/CustomersPage.php:374
 msgid "Reason"
 msgstr "Motivo"
 
 #. translators: %d: order number.
-#: src/Admin/CustomersPage.php:361
+#: src/Admin/CustomersPage.php:366
 #, php-format
 msgid "Order #%d"
 msgstr "Pedido n.º %d"
 
-#: src/Admin/CustomersPage.php:386
+#: src/Admin/CustomersPage.php:391
 msgid "Customers with a points balance and their accumulated activity."
 msgstr "Clientes con saldo de puntos y su actividad acumulada."
 
-#: src/Admin/CustomersPage.php:393
+#: src/Admin/CustomersPage.php:398
 msgid "No customers have earned points yet"
 msgstr "Aún no hay clientes que hayan ganado puntos"
 
-#: src/Admin/CustomersPage.php:394
+#: src/Admin/CustomersPage.php:399
 msgid "Once customers complete an order, their points balance appears here."
 msgstr ""
 "Cuando los clientes completen un pedido, su saldo de puntos aparecerá aquí."
 
-#: src/Admin/CustomersPage.php:396
+#: src/Admin/CustomersPage.php:401
 msgid "Review earning settings"
 msgstr "Revisar ajustes de acumulación"
 
-#: src/Admin/CustomersPage.php:407
+#: src/Admin/CustomersPage.php:412
 msgid "No customers match your search"
 msgstr "Ningún cliente coincide con tu búsqueda"
 
-#: src/Admin/CustomersPage.php:408
+#: src/Admin/CustomersPage.php:413
 msgid "Try a different name, email or user ID."
 msgstr "Prueba con otro nombre, correo o ID de usuario."
 
 #. translators: %s: number of matching customers.
-#: src/Admin/CustomersPage.php:424
+#: src/Admin/CustomersPage.php:429
 #, php-format
 msgid "%s customer matches your search."
 msgid_plural "%s customers match your search."
@@ -806,60 +823,60 @@ msgstr[0] "%s cliente coincide con tu búsqueda."
 msgstr[1] "%s clientes coinciden con tu búsqueda."
 
 #. translators: %s: number of customers.
-#: src/Admin/CustomersPage.php:429
+#: src/Admin/CustomersPage.php:434
 #, php-format
 msgid "%s customer with points."
 msgid_plural "%s customers with points."
 msgstr[0] "%s cliente con puntos."
 msgstr[1] "%s clientes con puntos."
 
-#: src/Admin/CustomersPage.php:497
+#: src/Admin/CustomersPage.php:502
 msgid "Export CSV"
 msgstr "Exportar CSV"
 
-#: src/Admin/CustomersPage.php:538 src/Admin/CustomersPage.php:541
+#: src/Admin/CustomersPage.php:543 src/Admin/CustomersPage.php:546
 msgid "Search customers"
 msgstr "Buscar clientes"
 
-#: src/Admin/CustomersPage.php:540
+#: src/Admin/CustomersPage.php:545
 msgid "Name, email or user ID"
 msgstr "Nombre, correo o ID de usuario"
 
-#: src/Admin/CustomersPage.php:544
+#: src/Admin/CustomersPage.php:549
 msgid "Clear"
 msgstr "Limpiar"
 
-#: src/Admin/CustomersPage.php:565
+#: src/Admin/CustomersPage.php:570
 msgid "Earned"
 msgstr "Ganados"
 
-#: src/Admin/CustomersPage.php:566
+#: src/Admin/CustomersPage.php:571
 msgid "Redeemed"
 msgstr "Canjeados"
 
-#: src/Admin/CustomersPage.php:567
+#: src/Admin/CustomersPage.php:572
 msgid "Expired"
 msgstr "Expirados"
 
-#: src/Admin/CustomersPage.php:568
+#: src/Admin/CustomersPage.php:573
 msgid "Adjustment"
 msgstr "Ajuste"
 
-#: src/Admin/CustomersPage.php:569
+#: src/Admin/CustomersPage.php:574
 msgid "Refund"
 msgstr "Reembolso"
 
 #. translators: 1: current page number, 2: total pages.
-#: src/Admin/CustomersPage.php:601 src/Admin/ReferralsPage.php:213
+#: src/Admin/CustomersPage.php:606 src/Admin/ReferralsPage.php:213
 #, php-format
 msgid "Page %1$s of %2$s"
 msgstr "Página %1$s de %2$s"
 
-#: src/Admin/CustomersPage.php:608 src/Admin/ReferralsPage.php:220
+#: src/Admin/CustomersPage.php:613 src/Admin/ReferralsPage.php:220
 msgid "← Previous"
 msgstr "← Anterior"
 
-#: src/Admin/CustomersPage.php:612 src/Admin/ReferralsPage.php:224
+#: src/Admin/CustomersPage.php:617 src/Admin/ReferralsPage.php:224
 msgid "Next →"
 msgstr "Siguiente →"
 
@@ -1208,7 +1225,10 @@ msgstr "Personaliza el multiplicador de acumulación por rol de un cliente."
 msgid ""
 "Add flat bonus points on top of what an order earned, after every multiplier "
 "has been applied — e.g. a fixed reward for a first order."
-msgstr "Suma puntos extra fijos sobre lo que ganó una orden, después de aplicar todos los multiplicadores — por ejemplo, una recompensa fija por la primera compra."
+msgstr ""
+"Suma puntos extra fijos sobre lo que ganó una orden, después de aplicar "
+"todos los multiplicadores — por ejemplo, una recompensa fija por la primera "
+"compra."
 
 #: src/Admin/HelpPage.php:223
 msgid ""
@@ -1254,26 +1274,36 @@ msgstr ""
 msgid ""
 "Fires in the My Account “Rewards” tab right after the balance summary — add "
 "your own panel above the redeem form and history."
-msgstr "Se dispara en la pestaña «Recompensas» de Mi cuenta, justo después del resumen de saldo — agrega tu propio panel sobre el formulario de canje y el historial."
+msgstr ""
+"Se dispara en la pestaña «Recompensas» de Mi cuenta, justo después del "
+"resumen de saldo — agrega tu propio panel sobre el formulario de canje y el "
+"historial."
 
 #: src/Admin/HelpPage.php:259
 msgid ""
 "Fires after you adjust a customer’s balance by hand on the Customers screen. "
 "The points are signed: positive added, negative removed."
-msgstr "Se dispara después de ajustar a mano el saldo de un cliente en la pantalla Clientes. Los puntos llevan signo: positivo suma, negativo resta."
+msgstr ""
+"Se dispara después de ajustar a mano el saldo de un cliente en la pantalla "
+"Clientes. Los puntos llevan signo: positivo suma, negativo resta."
 
 #: src/Admin/HelpPage.php:265
 msgid ""
 "Fires once per customer whose points are about to expire, when the daily "
 "reminder job runs (Pro) — send your own notification instead of the bundled "
 "email."
-msgstr "Se dispara una vez por cliente con puntos por vencer, cuando corre el recordatorio diario (Pro) — envía tu propia notificación en vez del correo incluido."
+msgstr ""
+"Se dispara una vez por cliente con puntos por vencer, cuando corre el "
+"recordatorio diario (Pro) — envía tu propia notificación en vez del correo "
+"incluido."
 
 #: src/Admin/HelpPage.php:271
 msgid ""
 "Supply the display label for a VIP tier id (Pro answers this) — useful if "
 "you render tiers in your own template."
-msgstr "Entrega la etiqueta visible de un nivel VIP a partir de su id (Pro responde esto) — útil si renderizas los niveles en tu propia plantilla."
+msgstr ""
+"Entrega la etiqueta visible de un nivel VIP a partir de su id (Pro responde "
+"esto) — útil si renderizas los niveles en tu propia plantilla."
 
 #: src/Admin/HelpPage.php:278 src/Admin/ImportPage.php:94
 #: src/Admin/UpgradePage.php:83
@@ -2791,7 +2821,9 @@ msgstr ""
 msgid ""
 "This redemption no longer meets the store minimum of %s. Remove it to "
 "continue."
-msgstr "Este canje ya no alcanza el mínimo de %s de la tienda. Quítalo para continuar."
+msgstr ""
+"Este canje ya no alcanza el mínimo de %s de la tienda. Quítalo para "
+"continuar."
 
 #: src/Frontend/CartPointsNotice.php:236 src/Frontend/RedeemFormRenderer.php:83
 #: assets/cart-redeem.js:117
@@ -2845,11 +2877,14 @@ msgstr "Si el cliente actual tiene puntos para canjear en este carrito."
 msgid ""
 "Whether an applied redemption no longer meets the store minimum and can only "
 "be removed."
-msgstr "Si un canje aplicado ya no alcanza el mínimo de la tienda y solo se puede quitar."
+msgstr ""
+"Si un canje aplicado ya no alcanza el mínimo de la tienda y solo se puede "
+"quitar."
 
 #: src/Frontend/CartRedeemBlock.php:174
 msgid "Points still applied to the cart while below the store minimum."
-msgstr "Puntos que siguen aplicados al carrito estando bajo el mínimo de la tienda."
+msgstr ""
+"Puntos que siguen aplicados al carrito estando bajo el mínimo de la tienda."
 
 #: src/Frontend/CartRedeemBlock.php:179
 msgid "Minimum points the store requires to redeem."
@@ -2877,16 +2912,21 @@ msgstr "El descuento con formato que equivale al máximo."
 
 #: src/Frontend/CartRedeemBlock.php:213
 msgid "The customer point balance, formatted for the store locale."
-msgstr "El saldo de puntos del cliente, con el formato del idioma de la tienda."
+msgstr ""
+"El saldo de puntos del cliente, con el formato del idioma de la tienda."
 
 #: src/Frontend/CartRedeemBlock.php:218
 msgid "Points currently applied to this cart, formatted for the store locale."
-msgstr "Puntos aplicados actualmente a este carrito, con el formato del idioma de la tienda."
+msgstr ""
+"Puntos aplicados actualmente a este carrito, con el formato del idioma de la "
+"tienda."
 
 #: src/Frontend/CartRedeemBlock.php:223
 msgid ""
 "Minimum points the store requires to redeem, formatted for the store locale."
-msgstr "Mínimo de puntos que la tienda exige para canjear, con el formato del idioma de la tienda."
+msgstr ""
+"Mínimo de puntos que la tienda exige para canjear, con el formato del idioma "
+"de la tienda."
 
 #: src/Frontend/Email/ExpiringPointsEmail.php:26
 msgid "Rewards: points expiring soon"
@@ -3167,7 +3207,7 @@ msgstr "Bono por hito de gasto acumulado"
 msgid "Orders milestone bonus (%d orders)"
 msgstr "Bono por cantidad de pedidos (%d pedidos)"
 
-#: src/Hooks/RedemptionCartHook.php:87
+#: src/Hooks/RedemptionCartHook.php:88
 msgid "Points redemption"
 msgstr "Canje de puntos"
 
@@ -3422,6 +3462,15 @@ msgctxt "block keyword"
 msgid "vip"
 msgstr "vip"
 
+#~ msgid "Pro active"
+#~ msgstr "Pro activo"
+
+#~ msgid "Thanks for going Pro — every feature is unlocked."
+#~ msgstr "Gracias por elegir Pro — todas las funciones están desbloqueadas."
+
+#~ msgid "Included in your Pro license"
+#~ msgstr "Incluido en tu licencia Pro"
+
 #, php-format
 #~ msgid ""
 #~ "%1$s %2$s applied — %3$s off this order. %4$sManage them on your Rewards "
@@ -3594,3 +3643,7 @@ msgstr "vip"
 #~ msgstr ""
 #~ "Ganaste recompensas con este pedido. Tu saldo de puntos ahora es %1$s "
 #~ "%2$s."
+
+#: src/Frontend/MyAccountRewards.php:260
+msgid "Points history pages"
+msgstr "Páginas del historial de puntos"
