@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Australcode Points and Rewards for WooCommerce 0.8.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/plugin\n"
-"POT-Creation-Date: 2026-10-19T17:40:53+00:00\n"
+"POT-Creation-Date: 2026-10-21T20:35:51+00:00\n"
 "PO-Revision-Date: 2026-06-11 23:00+0000\n"
 "Last-Translator: Rey Cabrera <rcabrera@tigovape.cl>\n"
 "Language-Team: Spanish (Spain)\n"
@@ -23,8 +23,8 @@ msgstr "Australcode Loyalty Program, Points and Rewards for WooCommerce"
 
 #. Plugin URI of the plugin
 #: australcode-points-rewards.php
-msgid "https://points-rewards.australcode.io"
-msgstr "https://points-rewards.australcode.io"
+msgid "https://australcode.io/points-rewards/"
+msgstr "https://australcode.io/points-rewards/"
 
 #. Description of the plugin
 #: australcode-points-rewards.php
@@ -1166,10 +1166,10 @@ msgid ""
 "role that redeems, a balance at or above the minimum) — for a “redeem your "
 "points in the cart” note in a header or a side cart."
 msgstr ""
-"Envuelve contenido que sólo ven los clientes que pueden canjear ahora "
-"(con sesión iniciada, con un rol que canjea y un saldo igual o mayor al "
-"mínimo): para una nota «canjea tus puntos en el carrito» en un header o un "
-"carrito lateral."
+"Envuelve contenido que sólo ven los clientes que pueden canjear ahora (con "
+"sesión iniciada, con un rol que canjea y un saldo igual o mayor al mínimo): "
+"para una nota «canjea tus puntos en el carrito» en un header o un carrito "
+"lateral."
 
 #: src/Admin/HelpPage.php:77
 msgid "The customer’s current VIP tier and earning multiplier."

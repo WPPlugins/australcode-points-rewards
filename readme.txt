@@ -4,7 +4,7 @@ Tags: loyalty, loyalty program, points and rewards, reward points, points
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.5
+Stable tag: 1.5.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -223,15 +223,20 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 
 == Screenshots ==
 
-1. Dashboard — points in circulation with a 30-day trend, top earners and the biggest movers of the last 7 days, all from a fast custom-table ledger.
+1. Dashboard — outstanding points with a 30-day trend, members with points, lifetime earned and redeemed, and your top earners, all from a fast custom-table ledger.
 2. My Account rewards area — customers see their balance, redeem points straight onto the current cart (no coupon code involved) and review their full earn/redeem history.
 3. Settings — configure earning, redemption and display, with inline guidance and a recommendation for each non-obvious option.
 4. VIP tiers — reward your most loyal customers with higher earning multipliers (Pro).
-5. Customers — per-customer balances and activity, all read from fast custom tables.
+5. Customers — per-customer balances and lifetime activity with search and CSV export. The tier column, bulk actions and blocking are Pro.
 6. Campaigns — schedule limited-time earning multipliers, like a double-points weekend, that stack on your base rate (Pro).
-7. Import — migrate your customers' point balances from YITH WooCommerce Points and Rewards, with a dry-run preview before anything is written.
+7. Import — bring each customer's YITH WooCommerce Points and Rewards history over entry by entry, with its original dates, plus the YITH settings that have an equivalent here.
 
 == Changelog ==
+
+= 1.5.6 =
+* Fixed: in the "Add a tier" and "Add a campaign" forms the fields kept the browser's default width, so the last one spilled out of its card and over its neighbor. They now fill their column.
+* The plugin's homepage is now https://australcode.io/points-rewards/ (the old address redirects there).
+* New screenshots, shown at their real size.
 
 = 1.5.5 =
 * New: `[acrwd_if_can_redeem]…[/acrwd_if_can_redeem]` shows its content only to customers who can redeem right now (logged in, a role that redeems, not blocked, and a balance that clears the redemption minimum — the same rule the cart applies) — for a "redeem your points in the cart" note in a header or a side cart built with a page builder. Guests and customers without enough points no longer see it.
@@ -421,6 +426,9 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.5.6 =
+The tier and campaign forms no longer overflow their card. No breaking changes.
 
 = 1.5.5 =
 New `[acrwd_if_can_redeem]` shortcode for redeem notes that only customers with points should see, and an exact order count in the YITH import dry run. No breaking changes.

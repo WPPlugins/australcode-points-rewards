@@ -2,9 +2,9 @@
 
 /**
  * Plugin Name:       Australcode Loyalty Program, Points and Rewards for WooCommerce
- * Plugin URI:        https://points-rewards.australcode.io
+ * Plugin URI:        https://australcode.io/points-rewards/
  * Description:       Loyalty points and rewards for WooCommerce: earn on purchases with per-product, per-category and per-role rules, redeem points for cart discounts, a My Account rewards area, a floating widget, shortcodes/blocks and dark mode. Pro adds VIP tiers, time-boxed campaigns, signup/daily-login/first-order/review/birthday bonuses, two-sided referrals and points expiration.
- * Version:           1.5.5
+ * Version:           1.5.6
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Australcode
@@ -79,7 +79,7 @@ if ( function_exists( 'acrwd_fs' ) ) {
  * can load both main files for an instant; without the guard the second define()
  * emits "already defined" warnings.
  */
-defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.5.5' );
+defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.5.6' );
 defined( 'ACRWD_FILE' ) || define( 'ACRWD_FILE', __FILE__ );
 defined( 'ACRWD_PATH' ) || define( 'ACRWD_PATH', plugin_dir_path( __FILE__ ) );
 defined( 'ACRWD_URL' ) || define( 'ACRWD_URL', plugin_dir_url( __FILE__ ) );
