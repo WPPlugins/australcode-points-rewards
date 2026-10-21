@@ -6,6 +6,9 @@ namespace Australcode\Rewards\Admin;
 
 use Australcode\Rewards\Domain\Settings\Settings;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
+use Australcode\Rewards\Frontend\Appearance;
+use Australcode\Rewards\Frontend\TemplateLoader;
+use Australcode\Rewards\Frontend\TextRegistry;
 use Australcode\Rewards\Infrastructure\Settings\OptionsSettingsRepository;
 use Australcode\Rewards\Service\Licensing\LicenseGate;
 
@@ -14,12 +17,14 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Server-rendered settings form (hybrid-UI decision: PHP for config surfaces).
  *
- * The five Pro-only earning settings are shown but disabled (with an upsell
- * badge) when the license isn't Pro. Crucially, saving in Free does NOT wipe a
- * previously configured Pro value: merge_settings() starts from the raw stored
- * option and only overwrites Pro fields when Pro is active — so the FeatureMap
- * "save the real config, gate it on read" contract holds, and re-activating a
- * license restores the admin's Pro settings without reconfiguring.
+ * The Pro-only settings rows render only in the premium build (ProEarningSettings is a
+ * premium-only file), disabled with an upsell note when the license is not active. Saving NEVER
+ * wipes a configured Pro value: merge_settings() starts from the raw stored option and writes a
+ * Pro key only when it came in the request — la AUSENCIA de la clave en `$_POST` preserva lo
+ * guardado (wp-auditor/A-26, DS-12, trampa de release.md). A disabled row is not submitted and a
+ * stripped row does not exist, so both keep the stored value; re-activating a license restores the
+ * admin's Pro settings without reconfiguring. El guard vive acá, del lado core de la frontera: uno
+ * dentro de un archivo `@fs_premium_only` se strippearía junto con las claves que debía salvar.
  *
  * Save goes through admin-post (nonce + capability), then Settings::from_array()
  * does the final clamping/validation as a second line of defense.
@@ -27,6 +32,7 @@ defined( 'ABSPATH' ) || exit;
 final class SettingsPage {
 
 	use RendersPageHeader;
+	use RendersNotice;
 
 	public const ACTION = 'acrwd_save_settings';
 	public const NONCE  = 'acrwd_settings';
@@ -35,7 +41,6 @@ final class SettingsPage {
 	private const PAGE_SLUG  = 'acrwd-settings';
 
 	/** Sample amounts used by the live earning/redemption preview (A-103). */
-	private const CALC_SAMPLE_SPEND  = 10000;
 	private const CALC_SAMPLE_POINTS = 1000;
 
 	/** Pro-gated settings (forced to 0 in Free by the FeatureMap). */
@@ -58,12 +63,21 @@ final class SettingsPage {
 	);
 
 	/**
-	 * Pro float settings (currency thresholds). Merged like PRO_FIELDS but kept as
-	 * floats; only written on a Pro build so a tampered Free submit can't set them.
+	 * Pro float settings (currency thresholds). Merged like PRO_FIELDS but kept as floats.
 	 */
 	private const PRO_FLOAT_FIELDS = array(
 		'cart_threshold_amount',
 		'lifetime_spend_amount',
+	);
+
+	/**
+	 * Pro checkboxes. «No marcado» también es ausencia en `$_POST`, así que la fila Pro habilitada
+	 * emite un campo compañero oculto con 0 antes del checkbox (ProEarningSettings): presente = se
+	 * escribe lo que dice; ausente (fila deshabilitada o strippeada) = se preserva.
+	 */
+	private const PRO_BOOL_FIELDS = array(
+		'notify_points_updated',
+		'review_require_verified',
 	);
 
 	public function __construct(
@@ -95,40 +109,80 @@ final class SettingsPage {
 				$input[ $msg_key ] = wp_kses_post( wp_unslash( $_POST[ $msg_key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_kses_post sanitizes.
 			}
 		}
+		// El wording de «Apariencia» (§6): el escape lo decide la CLAVE (TextRegistry), no el form.
+		if ( isset( $_POST['acrwd_text'] ) && is_array( $_POST['acrwd_text'] ) ) {
+			$input['acrwd_text'] = array();
+			foreach ( wp_unslash( $_POST['acrwd_text'] ) as $text_key => $text ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- TextRegistry::sanitize() por clave, abajo.
+				$text_key = sanitize_key( (string) $text_key );
+				if ( in_array( $text_key, TextRegistry::keys(), true ) && is_string( $text ) ) {
+					$input['acrwd_text'][ $text_key ] = TextRegistry::sanitize( $text_key, $text );
+				}
+			}
+		}
 
 		$raw = get_option( OptionsSettingsRepository::OPTION_NAME, array() );
 		$raw = is_array( $raw ) ? $raw : array();
 
-		$merged = $this->merge_settings( $raw, $input, $this->gate->is_pro_active() );
+		$merged = $this->merge_settings( $raw, $input );
 		$this->settings->save( Settings::from_array( $merged ) );
 
-		wp_safe_redirect(
-			add_query_arg(
-				'acrwd_updated',
-				'1',
-				admin_url( 'admin.php?page=' . self::PAGE_SLUG )
-			)
-		);
+		$tab = isset( $_POST['acrwd_tab'] ) ? sanitize_key( wp_unslash( $_POST['acrwd_tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- el nonce ya se verificó arriba, en handle_save().
+
+		wp_safe_redirect( self::redirect_url( $tab ) );
 		exit;
 	}
 
 	/**
-	 * Pure merge: the persisted result starts from the raw stored values, then
-	 * every non-Pro field is overwritten from the request (checkboxes resolved by
-	 * presence). Pro fields are overwritten ONLY when Pro is active; in Free they
-	 * keep their stored value, so a downgrade never erases a paid configuration.
+	 * A dónde vuelve el formulario después de guardar.
+	 *
+	 * 🔴 QUÉ DEFECTO CIERRA. El redirect era siempre a la página pelada, así que guardar
+	 * desde cualquier pestaña devolvía a la primera. Quien editaba las cuatro plantillas
+	 * de «Messages» aparecía en «Earning», arriba de 25 filas que no estaba mirando, sin
+	 * saber si lo suyo se guardó —el aviso es genérico— y teniendo que volver a buscar su
+	 * pestaña. En cada edición.
+	 *
+	 * La pieza que faltaba no era el deep link: `#acrwd-tab-<id>` ya funcionaba y el JS de
+	 * tabs ya lo honra al cargar. Faltaba que el servidor supiera de qué pestaña venía,
+	 * porque un fragmento de URL NUNCA viaja en una petición HTTP — de ahí el campo oculto
+	 * que el propio JS mantiene al conmutar.
+	 *
+	 * Un id que no existe no necesita validarse contra la lista: `settings-tabs.js` ya cae
+	 * al primer tab cuando no lo encuentra. Lo que sí importa es que no llegue crudo a una
+	 * cabecera `Location`, y por eso se sanea ACÁ y no sólo en el llamador: este método
+	 * construye la cabecera, así que la garantía vive donde está el riesgo y no depende de
+	 * que todos los llamadores futuros se acuerden.
+	 */
+	private static function redirect_url( string $tab ): string {
+		$url = add_query_arg(
+			'acrwd_updated',
+			'1',
+			admin_url( 'admin.php?page=' . self::PAGE_SLUG )
+		);
+
+		$tab = sanitize_key( $tab );
+
+		return '' === $tab ? $url : $url . '#acrwd-tab-' . $tab;
+	}
+
+	/**
+	 * Pure merge: the persisted result starts from the raw stored values, then every non-Pro
+	 * field is overwritten from the request (checkboxes resolved by presence). Pro fields are
+	 * overwritten ONLY when their key came in the request; otherwise they keep the stored value,
+	 * so neither a free build, nor a disabled row, nor a downgrade ever erases a paid configuration.
 	 *
 	 * @param array<string,mixed> $stored Raw stored option (NOT FeatureMap-overlaid).
 	 * @param array<string,mixed> $input  Sanitized request payload.
 	 * @return array<string,mixed>
 	 */
-	public function merge_settings( array $stored, array $input, bool $is_pro ): array {
+	public function merge_settings( array $stored, array $input ): array {
 		$result = $stored;
 
-		$result['earning_enabled']          = ! empty( $input['earning_enabled'] );
-		$result['redemption_enabled']       = ! empty( $input['redemption_enabled'] );
-		$result['earning_include_tax']      = ! empty( $input['earning_include_tax'] );
-		$result['dark_mode_default']        = ! empty( $input['dark_mode_default'] );
+		$result['earning_enabled']     = ! empty( $input['earning_enabled'] );
+		$result['redemption_enabled']  = ! empty( $input['redemption_enabled'] );
+		$result['earning_include_tax'] = ! empty( $input['earning_include_tax'] );
+		// D6 (ADR-018): el interruptor se fue; el esquema lo reemplaza y la clave vieja se apaga
+		// para que no vuelva a leerse como «oscuro» (Settings::scheme()).
+		$result['dark_mode_default']        = false;
 		$result['show_floating_widget']     = ! empty( $input['show_floating_widget'] );
 		$result['delete_data_on_uninstall'] = ! empty( $input['delete_data_on_uninstall'] );
 		$result['show_product_message']     = ! empty( $input['show_product_message'] );
@@ -161,6 +215,23 @@ final class SettingsPage {
 		$result['earning_exclude_sale']      = ! empty( $input['earning_exclude_sale'] );
 		$result['earning_exclude_redeemed']  = ! empty( $input['earning_exclude_redeemed'] );
 		$result['earning_link_guest_orders'] = ! empty( $input['earning_link_guest_orders'] );
+		$result['earning_guest_email_match'] = ! empty( $input['earning_guest_email_match'] );
+
+		$result['redemption_mode']            = self::one_of( $input['redemption_mode'] ?? 'fee', Settings::REDEMPTION_MODES, 'fee' );
+		$result['redemption_coupon_policy']   = self::one_of( $input['redemption_coupon_policy'] ?? 'combine', Settings::COUPON_POLICIES, 'combine' );
+		$result['redemption_exclude_sale']    = ! empty( $input['redemption_exclude_sale'] );
+		$result['redemption_cap_include_tax'] = ! empty( $input['redemption_cap_include_tax'] );
+		$result['earning_roles']              = self::collect_roles( $input, 'earning_roles' );
+		$result['redemption_roles']           = self::collect_roles( $input, 'redemption_roles' );
+		$result['cart_redeem_position']       = self::one_of( $input['cart_redeem_position'] ?? 'proceed', Settings::CART_POSITIONS, 'proceed' );
+		$result['checkout_redeem_position']   = self::one_of( $input['checkout_redeem_position'] ?? 'before_form', Settings::CHECKOUT_POSITIONS, 'before_form' );
+		if ( isset( $input['account_tab_label'] ) ) {
+			$result['account_tab_label'] = sanitize_text_field( (string) $input['account_tab_label'] );
+		}
+		if ( isset( $input['account_endpoint'] ) ) {
+			$endpoint                   = sanitize_title( (string) $input['account_endpoint'] );
+			$result['account_endpoint'] = '' !== $endpoint ? $endpoint : Settings::DEFAULT_ACCOUNT_ENDPOINT;
+		}
 
 		// Hex whitelist at the save site, not just text sanitisation: the accent is
 		// the only setting that gets concatenated into a stylesheet
@@ -171,6 +242,26 @@ final class SettingsPage {
 		// same value the old code reached. No behaviour change, explicit intent.
 		$result['accent_color'] = sanitize_hex_color( (string) ( $input['accent_color'] ?? '' ) );
 
+		// «Apariencia» (D6/D7): listas cerradas; Settings::from_array() las vuelve a validar.
+		$result['color_scheme']      = self::one_of( $input['color_scheme'] ?? 'auto', Settings::SCHEMES, 'auto' );
+		$result['appearance_accent'] = self::one_of( $input['appearance_accent'] ?? 'plugin', Settings::ACCENTS, 'plugin' );
+		if ( isset( $input['appearance_accent'] ) && 'plugin' === $result['appearance_accent'] ) {
+			// «El del plugin» es EL default: un acento propio que quedara guardado se leería como
+			// elección (Settings::from_array()).
+			$result['accent_color'] = Settings::DEFAULT_ACCENT;
+		}
+		$result['appearance_density'] = self::one_of( $input['appearance_density'] ?? 'normal', Settings::DENSITIES, 'normal' );
+		$result['appearance_radius']  = self::one_of( $input['appearance_radius'] ?? 'soft', Settings::RADII, 'soft' );
+		if ( isset( $input['acrwd_text'] ) && is_array( $input['acrwd_text'] ) ) {
+			$texts = array();
+			foreach ( $input['acrwd_text'] as $text_key => $text ) {
+				if ( is_string( $text ) && '' !== trim( $text ) && 'text_overrides' === TextRegistry::field( (string) $text_key ) ) {
+					$texts[ (string) $text_key ] = $text;
+				}
+			}
+			$result['text_overrides'] = $texts;
+		}
+
 		$singular = sanitize_text_field( (string) ( $input['points_label_singular'] ?? '' ) );
 		$plural   = sanitize_text_field( (string) ( $input['points_label_plural'] ?? '' ) );
 
@@ -179,21 +270,21 @@ final class SettingsPage {
 
 		$result['role_earning_multipliers'] = $this->collect_role_multipliers( $input );
 
-		if ( $is_pro ) {
-			foreach ( self::PRO_FIELDS as $field ) {
-				$result[ $field ] = max( 0, (int) ( $input[ $field ] ?? 0 ) );
+		// Las claves Pro, por PRESENCIA (ver el docblock de la clase): nada de licencia acá.
+		foreach ( self::PRO_FIELDS as $field ) {
+			if ( array_key_exists( $field, $input ) ) {
+				$result[ $field ] = max( 0, (int) $input[ $field ] );
 			}
-			foreach ( self::PRO_FLOAT_FIELDS as $field ) {
-				$result[ $field ] = max( 0.0, (float) ( $input[ $field ] ?? 0 ) );
+		}
+		foreach ( self::PRO_FLOAT_FIELDS as $field ) {
+			if ( array_key_exists( $field, $input ) ) {
+				$result[ $field ] = max( 0.0, (float) $input[ $field ] );
 			}
-			// Pro bools — written only on a Pro build so a Free save never wipes them
-			// (their checkboxes are stripped in Free; absence must not force them to
-			// false). `review_require_verified` lived outside this block until FC-201:
-			// its checkbox renders only in ProEarningSettings, which is
-			// @fs_premium_only, so every free-build save silently overwrote a paid
-			// configuration with `false`.
-			$result['notify_points_updated']   = ! empty( $input['notify_points_updated'] );
-			$result['review_require_verified'] = ! empty( $input['review_require_verified'] );
+		}
+		foreach ( self::PRO_BOOL_FIELDS as $field ) {
+			if ( array_key_exists( $field, $input ) ) {
+				$result[ $field ] = ! empty( $input[ $field ] );
+			}
 		}
 
 		return $result;
@@ -243,6 +334,50 @@ final class SettingsPage {
 	}
 
 	/**
+	 * Los roles marcados de un grupo de casillas. Todos marcados o ninguno se guarda como lista
+	 * vacía, que significa «todos los roles» (así un rol que se cree después también participa).
+	 *
+	 * @param array<string,mixed> $input Sanitized request payload.
+	 * @return array<int,string>
+	 */
+	private static function collect_roles( array $input, string $field ): array {
+		$raw   = ( isset( $input[ $field ] ) && is_array( $input[ $field ] ) ) ? $input[ $field ] : array();
+		$roles = array();
+		foreach ( $raw as $role ) {
+			$slug = sanitize_key( (string) $role );
+			if ( '' !== $slug && ! in_array( $slug, $roles, true ) ) {
+				$roles[] = $slug;
+			}
+		}
+		$all = function_exists( 'wp_roles' ) ? array_keys( wp_roles()->get_names() ) : array();
+		return ( array() !== $all && array() === array_diff( $all, $roles ) ) ? array() : $roles;
+	}
+
+	/**
+	 * Las casillas de roles: los roles del sitio, y vacío marcado como «todos».
+	 *
+	 * @param array<int,string> $selected Lo guardado (vacío = todos).
+	 */
+	private function roles_row( string $name, string $label, array $selected, string $help ): void {
+		if ( ! function_exists( 'wp_roles' ) ) {
+			return;
+		}
+		$names = array_map( 'translate_user_role', wp_roles()->get_names() );
+		$this->checkboxes_row( $name, $label, array() === $selected ? array_keys( $names ) : $selected, $names, $help );
+	}
+
+	/**
+	 * El valor si está en la lista, o el default.
+	 *
+	 * @param mixed    $value
+	 * @param string[] $allowed
+	 */
+	private static function one_of( mixed $value, array $allowed, string $fallback ): string {
+		$value = sanitize_text_field( is_string( $value ) ? $value : '' );
+		return in_array( $value, $allowed, true ) ? $value : $fallback;
+	}
+
+	/**
 	 * Decomposes the stored earning rate into a clean "<points> per <per>" ratio for
 	 * the 2-field input: the smallest power-of-ten base that makes points a whole
 	 * number (0.03 → 3 per 100; 1.0 → 1 per 1). Pure + public for unit testing.
@@ -258,7 +393,6 @@ final class SettingsPage {
 
 	public function render(): void {
 		$settings = $this->settings->get();
-		$is_pro   = $this->gate->is_pro_active();
 
 		echo '<div class="wrap acds-root acrwd-page"><div class="acds-wrap">';
 		$this->render_page_header(
@@ -268,13 +402,17 @@ final class SettingsPage {
 		);
 
 		if ( isset( $_GET['acrwd_updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only confirmation flag, no state change.
-			echo '<div class="notice notice-success is-dismissible"><p>'
-				. esc_html__( 'Settings saved.', 'australcode-points-rewards' )
-				. '</p></div>';
+			$this->render_notice( 'success', __( 'Settings saved.', 'australcode-points-rewards' ) );
 		}
+		$this->render_template_drift_notice();
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" />';
+		// La pestaña activa viaja como campo, no como fragmento: un `#hash` NUNCA llega al
+		// servidor, así que sin esto el redirect de vuelta no puede saber de dónde se
+		// guardó. Lo mantiene `settings-tabs.js` al conmutar; vacío significa «sin JS», y
+		// el redirect se comporta como antes.
+		echo '<input type="hidden" name="acrwd_tab" id="acrwd-active-tab" value="" />';
 		wp_nonce_field( self::NONCE );
 
 		// Tabs are show/hide (settings-tabs.js): every panel's fields stay in the DOM,
@@ -284,7 +422,7 @@ final class SettingsPage {
 			'earning'    => __( 'Earning', 'australcode-points-rewards' ),
 			'redemption' => __( 'Redemption', 'australcode-points-rewards' ),
 			'display'    => __( 'Display & Widgets', 'australcode-points-rewards' ),
-			'messages'   => __( 'Messages', 'australcode-points-rewards' ),
+			'appearance' => __( 'Appearance', 'australcode-points-rewards' ),
 			'advanced'   => __( 'Advanced', 'australcode-points-rewards' ),
 		);
 		echo '<div class="acrwd-settings-tabs">';
@@ -305,35 +443,55 @@ final class SettingsPage {
 		}
 		echo '</nav>';
 
-		echo '<div class="acrwd-tab-panel is-active" id="acrwd-tab-earning" data-acrwd-panel="earning">';
-		$this->render_earning_section( $settings, $is_pro );
-		echo '</div>';
-		echo '<div class="acrwd-tab-panel" id="acrwd-tab-redemption" data-acrwd-panel="redemption">';
-		$this->render_redemption_section( $settings );
-		echo '</div>';
-		echo '<div class="acrwd-tab-panel" id="acrwd-tab-display" data-acrwd-panel="display">';
-		$this->render_display_section( $settings );
-		echo '</div>';
-		echo '<div class="acrwd-tab-panel" id="acrwd-tab-messages" data-acrwd-panel="messages">';
-		$this->render_messages_section( $settings );
-		echo '</div>';
-		echo '<div class="acrwd-tab-panel" id="acrwd-tab-advanced" data-acrwd-panel="advanced">';
-		$this->render_advanced_section( $settings );
-		echo '</div>';
+		// El contrato ARIA de tabs es de DOS lados y sólo estaba escrito uno. La tira ya
+		// emitía `role=tablist`, `role=tab`, `aria-selected` y `aria-controls`; los paneles
+		// no declaraban `role=tabpanel` ni `aria-labelledby`, así que un lector de pantalla
+		// llegaba a un contenedor anónimo y no podía decir a qué tab pertenece. Un contrato
+		// a medias no es medio contrato: para la tecnología asistiva no es ninguno.
+		$paneles = array(
+			'earning'    => array( $this, 'render_earning_section' ),
+			'redemption' => array( $this, 'render_redemption_section' ),
+			'display'    => array( $this, 'render_display_section' ),
+			'appearance' => array( $this, 'render_appearance_section' ),
+			'advanced'   => array( $this, 'render_advanced_section' ),
+		);
+		$primero = true;
+		foreach ( $paneles as $id => $render ) {
+			echo '<div class="acrwd-tab-panel' . ( $primero ? ' is-active' : '' ) . '"'
+				. ' id="acrwd-tab-' . esc_attr( $id ) . '"'
+				. ' role="tabpanel"'
+				. ' aria-labelledby="acrwd-tabbtn-' . esc_attr( $id ) . '"'
+				. ' tabindex="0"'
+				. ' data-acrwd-panel="' . esc_attr( $id ) . '">';
+			call_user_func( $render, $settings );
+			echo '</div>';
+			$primero = false;
+		}
 		echo '</div>';
 
-		// The Earning tab alone is 28 fields (~2,970 CSS px tall) and the form had no
+		// ⚠️ Las cifras de este bloque se midieron el 2026-08-30, ANTES de que
+		// `wp-ui-auditor/A-11` sacara de «Earning» las tres filas de ciclo de vida de
+		// los puntos hacia «Advanced». Bajaron todas; ninguna se volvió a medir, porque
+		// hacerlo pide el entorno vivo y ninguna es la razón del componente — la razón
+		// es el descarte silencioso, que no depende del alto. Se dejan fechadas en vez
+		// de actualizadas a ojo: un número inventado sería peor que uno viejo y
+		// declarado.
+		// The Earning tab alone was 28 fields (~2,970 CSS px tall) and the form had no
 		// dirty-state affordance and no beforeunload guard, so navigating away after
 		// an edit discarded it in silence. `.acds-savebar` (Admin Kit, unused here
 		// until now) is the kit's closing-action container; note it deliberately
-		// does NOT float (B-139: family canon after three surfaces were measured
+		// does NOT float (family canon after three surfaces were measured
 		// broken by sticky bars), so this closes the silent-discard hazard, not the
 		// scroll distance to the button.
-		echo '<div class="acds-savebar">';
+		// `--sticky` porque este formulario mide ~3.200px: al pie, el botón y el aviso de
+		// «sin guardar» quedaban 2.473px por debajo del primer campo que se toca, así que
+		// el aviso se mostraba correctamente fuera de la pantalla. La variante es sólo de
+		// esta superficie: en Upgrade el mismo componente es una nota informativa.
+		echo '<div class="acds-savebar acds-savebar--sticky">';
 		echo '<span class="acds-savebar__hint" data-acrwd-dirty-hint hidden>'
 			. esc_html__( 'You have unsaved changes.', 'australcode-points-rewards' ) . '</span>';
 		echo '<div class="acds-savebar__actions">';
-		echo '<button type="submit" name="submit" id="submit" class="acds-btn acds-btn--primary">'
+		echo '<button type="submit" name="acrwd_submit" id="acrwd-submit" class="acds-btn acds-btn--primary">'
 			. esc_html__( 'Save changes', 'australcode-points-rewards' ) . '</button>';
 		echo '</div>';
 		echo '</div>';
@@ -361,7 +519,7 @@ final class SettingsPage {
 		echo '</div></div>';
 	}
 
-	private function render_earning_section( Settings $settings, bool $is_pro ): void {
+	private function render_earning_section( Settings $settings ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
 			. esc_html__( 'Earning', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
 		echo '<div class="acrwd-fields">';
@@ -413,22 +571,60 @@ final class SettingsPage {
 			__( 'Recommended on — stops customers earning new points on the part of an order they paid for by redeeming points ("points on points"). The redeemed amount is removed from the earning base.', 'australcode-points-rewards' )
 		);
 		$this->checkbox_row(
+			'earning_guest_email_match',
+			__( 'Award guest orders placed with a customer\'s email', 'australcode-points-rewards' ),
+			$settings->earning_guest_email_match,
+			__( 'When a guest checks out with the email of an existing account, the points go to that account. Safe to turn on: the points always go to the account owner, never to whoever placed the order.', 'australcode-points-rewards' )
+		);
+		$this->checkbox_row(
 			'earning_link_guest_orders',
 			__( 'Credit past guest orders when a customer registers', 'australcode-points-rewards' ),
 			$settings->earning_link_guest_orders,
-			__( 'When a new account is created, match earlier guest orders by email and award the points they would have earned. Off by default; looks back at the most recent guest orders.', 'australcode-points-rewards' )
+			// ⚠️ El texto NOMBRA la condición a propósito. WordPress no verifica el correo
+			// al registrarse, y sólo impide reusar el de un usuario que YA existe — un
+			// comprador invitado, por definición, no lo es. Así que quien conozca el correo
+			// de un invitado con historial puede registrarse con él y llevarse los puntos
+			// de hasta 50 pedidos ajenos, y como el enlace queda marcado, el dueño legítimo
+			// ya no los puede reclamar. El ajuste viene apagado, lo que baja la exposición
+			// pero no la severidad: quien lo enciende tiene que poder saber qué enciende.
+			// El arreglo de fondo —exigir correo verificado, o mover la acreditación a la
+			// primera compra autenticada— es una decisión de diseño y va por ADR.
+			__( 'When a new account is created, match earlier guest orders by email and award the points they would have earned. Off by default; looks back at the 50 most recent guest orders. Leave it off unless your store verifies email addresses at signup: WordPress does not, so anyone who knows a guest shopper\'s email can register with it and claim those points once — and the real owner can no longer claim them.', 'australcode-points-rewards' )
 		);
-		$this->checkbox_row( 'earning_include_tax', __( 'Include tax in the earning amount', 'australcode-points-rewards' ), $settings->earning_include_tax );
+		$this->checkbox_row(
+			'earning_include_tax',
+			__( 'Include tax in the earning amount', 'australcode-points-rewards' ),
+			$settings->earning_include_tax,
+			// La única fila de esta sección que no traía ayuda, y la que más la
+			// necesita en una tienda con precios IVA incluido: el default apagado hace
+			// exactamente lo que dice, pero lo que dice no se ve. Con «1 punto por $1»
+			// y un pedido de $11.900 IVA incluido el comerciante espera 11.900 y el
+			// cliente recibe 10.000, porque el total de línea de WooCommerce es
+			// siempre ex-impuesto. `wp-auditor/A-10`: el default es defendible, lo que
+			// faltaba era que se supiera que hay algo que decidir.
+			__( 'Off by default: points are calculated on the pre-tax amount, so two stores with different tax rates reward the same purchase equally. Turn it on if your prices include tax and you want customers to earn on the price they actually see — otherwise a $11,900 tax-inclusive order at 1 point per $1 earns 10,000 points, not 11,900.', 'australcode-points-rewards' )
+		);
 
-		// Pro earning bonuses + expiration. The renderer is @fs_premium_only, so these
-		// locked settings are stripped from the free WP.org build (Guideline 5,
-		// Trialware) instead of shipping disabled. class_exists keeps the free build
-		// from referencing the missing class.
+		// Pro earning bonuses. The renderer is @fs_premium_only, so these locked
+		// settings are stripped from the free WP.org build (Guideline 5, Trialware)
+		// instead of shipping disabled. class_exists keeps the free build from
+		// referencing the missing class. La caducidad y los avisos SALIERON de acá:
+		// se renderizan en «Advanced» (`render_lifecycle_rows`), porque caducar es
+		// pérdida y no ganancia — `wp-ui-auditor/A-11`.
 		if ( class_exists( ProEarningSettings::class ) ) {
-			( new ProEarningSettings() )->render_rows( $settings, $is_pro );
+			// La URL va para que las 16 notas de upsell ofrezcan a dónde ir; el gate, para que la
+			// fila Pro decida ELLA si se habilita: el check de licencia vive en ese archivo Pro, no
+			// en éste (wp-auditor/A-26).
+			( new ProEarningSettings( $this->gate->upgrade_url(), $this->gate ) )->render_rows( $settings );
 		}
 
 		$this->render_role_multiplier_rows( $settings );
+		$this->roles_row(
+			'earning_roles',
+			__( 'Roles that earn', 'australcode-points-rewards' ),
+			$settings->earning_roles,
+			__( 'Only customers with one of these roles earn points (orders and bonuses). All ticked — or none — means everyone; to stop earning altogether, turn off "Enable earning". Manual adjustments always apply.', 'australcode-points-rewards' )
+		);
 
 		echo '</div></div></div>';
 	}
@@ -548,7 +744,45 @@ final class SettingsPage {
 				'min' => '1',
 				'max' => '100',
 			),
-			__( 'Caps how much of a cart can be paid with points. 50–100% is a healthy range depending on your margins.', 'australcode-points-rewards' )
+			__( 'Caps how much of a cart can be paid with points. 50–100% is a healthy range depending on your margins. By default the cap is measured on the products before tax: with tax-inclusive prices, 100% covers the net amount and the customer still pays the tax.', 'australcode-points-rewards' )
+		);
+		$this->checkbox_row(
+			'redemption_cap_include_tax',
+			__( 'Measure the cap on prices with tax', 'australcode-points-rewards' ),
+			$settings->redemption_cap_include_tax,
+			__( 'Turn it on if your prices include tax and the cap should be measured on the price customers see: then 100% lets them pay the whole product with points. With the discount-line method the discount can never exceed the pre-tax amount, whatever the cap says.', 'australcode-points-rewards' )
+		);
+		$this->checkbox_row(
+			'redemption_exclude_sale',
+			__( 'Do not redeem points on items already on sale', 'australcode-points-rewards' ),
+			$settings->redemption_exclude_sale,
+			__( 'When on, products with an active sale price do not count towards what can be paid with points.', 'australcode-points-rewards' )
+		);
+		$this->select_row(
+			'redemption_mode',
+			__( 'Apply the points discount as', 'australcode-points-rewards' ),
+			$settings->redemption_mode,
+			array(
+				'fee'    => __( 'A discount line, like a payment (recommended)', 'australcode-points-rewards' ),
+				'coupon' => __( 'A coupon', 'australcode-points-rewards' ),
+			),
+			__( '<strong>Recommended: discount line</strong> — points settle part of the total like a payment, without lowering the products\' taxable base. Choose coupon if your invoicing or other integrations only understand coupons (for example, electronic invoices that would otherwise spread the discount over shipping): the discount is then a virtual coupon spread over the products, and the cap, the debit and refunds follow it.', 'australcode-points-rewards' )
+		);
+		$this->select_row(
+			'redemption_coupon_policy',
+			__( 'Other coupons', 'australcode-points-rewards' ),
+			$settings->redemption_coupon_policy,
+			array(
+				'combine'   => __( 'Can be combined with points', 'australcode-points-rewards' ),
+				'exclusive' => __( 'Cannot be combined with points', 'australcode-points-rewards' ),
+			),
+			__( 'Exclusive: redeeming points removes the coupons in the cart, and no coupon can be added while points are applied.', 'australcode-points-rewards' )
+		);
+		$this->roles_row(
+			'redemption_roles',
+			__( 'Roles that can redeem', 'australcode-points-rewards' ),
+			$settings->redemption_roles,
+			__( 'Only customers with one of these roles can redeem points. All ticked — or none — means everyone; to stop redemption altogether, turn off "Enable redemption".', 'australcode-points-rewards' )
 		);
 
 		echo '</div></div></div>';
@@ -585,15 +819,35 @@ final class SettingsPage {
 	}
 
 	/**
+	 * El monto de ejemplo del preview, DERIVADO de la moneda de la tienda.
+	 *
+	 * Era una constante de 10.000 sin relación con la moneda. En CLP —cero decimales—
+	 * $10.000 es un pedido normal; en USD o EUR es un pedido absurdo, y este
+	 * plugin es de mercado GLOBAL, así que el caso raro era el default. El
+	 * contraste estaba dentro del mismo producto: el storefront ya formatea bien
+	 * («You earn 3 points for every $100.00 you spend here»).
+	 *
+	 * `wc_get_price_decimals()` es el discriminador correcto y no una lista de monedas:
+	 * las de cero decimales (CLP, JPY, KRW, ISK…) manejan órdenes de magnitud distintos
+	 * por definición, y una lista se desactualiza con la moneda siguiente.
+	 */
+	private static function muestra_de_pedido(): int {
+		return function_exists( 'wc_get_price_decimals' ) && 0 === (int) wc_get_price_decimals()
+			? 10000
+			: 100;
+	}
+
+	/**
 	 * Live "what a customer earns" preview (A-103). The wording is translatable;
 	 * admin-settings-calc.js only updates the numbers as the rate changes.
 	 */
 	private function render_earning_preview(): void {
 		$symbol = get_woocommerce_currency_symbol();
-		$sample = $symbol . number_format_i18n( self::CALC_SAMPLE_SPEND );
+		$monto  = self::muestra_de_pedido();
+		$sample = $symbol . number_format_i18n( $monto );
 
 		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Preview', 'australcode-points-rewards' ) . '</div><div>';
-		echo '<p class="acds-muted" id="acrwd-earning-calc" data-sample="' . esc_attr( (string) self::CALC_SAMPLE_SPEND ) . '">';
+		echo '<p class="acds-muted" id="acrwd-earning-calc" data-sample="' . esc_attr( (string) $monto ) . '">';
 		echo wp_kses_post(
 			sprintf(
 				/* translators: 1: a sample order amount (e.g. $10,000), 2: the computed points. */
@@ -631,13 +885,6 @@ final class SettingsPage {
 
 		$this->text_row( 'points_label_singular', __( 'Points label (singular)', 'australcode-points-rewards' ), $settings->points_label_singular );
 		$this->text_row( 'points_label_plural', __( 'Points label (plural)', 'australcode-points-rewards' ), $settings->points_label_plural );
-		$this->color_row( 'accent_color', __( 'Accent color', 'australcode-points-rewards' ), $settings->accent_color );
-		$this->checkbox_row(
-			'dark_mode_default',
-			__( 'Dark mode by default', 'australcode-points-rewards' ),
-			$settings->dark_mode_default,
-			__( 'Renders the customer-facing rewards surfaces (My Account tab, widget, cart message) on dark backgrounds. Pick this when your storefront theme is dark.', 'australcode-points-rewards' )
-		);
 
 		// Per-surface visibility (FREE). Each toggle turns one storefront surface on
 		// or off; redemption still works from the My Account Rewards page even when
@@ -651,6 +898,8 @@ final class SettingsPage {
 			$settings->show_account_tab,
 			__( 'The Rewards tab in My Account with the balance, redeem form and points history. This is the main customer surface — leave it on unless you place the shortcodes elsewhere.', 'australcode-points-rewards' )
 		);
+		$this->text_row( 'account_tab_label', __( 'My Account tab name (empty: "Rewards")', 'australcode-points-rewards' ), $settings->account_tab_label );
+		$this->text_row( 'account_endpoint', __( 'My Account tab address', 'australcode-points-rewards' ), $settings->account_endpoint );
 		$this->checkbox_row(
 			'show_points_value',
 			__( 'Show what points are worth', 'australcode-points-rewards' ),
@@ -680,6 +929,28 @@ final class SettingsPage {
 			__( 'Cart points message & redeem form', 'australcode-points-rewards' ),
 			$settings->show_cart_notice,
 			__( 'The balance message and “use your points” form shown on the cart.', 'australcode-points-rewards' )
+		);
+		$this->select_row(
+			'cart_redeem_position',
+			__( 'Redeem form position in the cart', 'australcode-points-rewards' ),
+			$settings->cart_redeem_position,
+			array(
+				'proceed'     => __( 'Below the cart totals, next to Proceed to checkout', 'australcode-points-rewards' ),
+				'before_cart' => __( 'Above the cart', 'australcode-points-rewards' ),
+				'none'        => __( 'Nowhere (I place the [acrwd_redeem] shortcode myself)', 'australcode-points-rewards' ),
+			),
+			__( 'Page builders do not always print every WooCommerce hook: pick the place your cart template does show.', 'australcode-points-rewards' )
+		);
+		$this->select_row(
+			'checkout_redeem_position',
+			__( 'Redeem form position in the checkout', 'australcode-points-rewards' ),
+			$settings->checkout_redeem_position,
+			array(
+				'before_form'    => __( 'Above the checkout form, folded like the coupon notice', 'australcode-points-rewards' ),
+				'before_payment' => __( 'Next to the payment methods', 'australcode-points-rewards' ),
+				'none'           => __( 'Nowhere', 'australcode-points-rewards' ),
+			),
+			__( 'Next to the payment methods suits multi-step checkouts: the points are applied without reloading the page, so the customer stays on the same step.', 'australcode-points-rewards' )
 		);
 		$this->checkbox_row(
 			'show_order_email',
@@ -712,6 +983,13 @@ final class SettingsPage {
 			. esc_html__( 'Advanced', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
 		echo '<div class="acrwd-fields">';
 
+		// Ciclo de vida de los puntos, mudado desde «Earning». Mismo archivo
+		// @fs_premium_only, así que el build free no lo referencia y el guard de
+		// class_exists es el mismo que usa la sección de ganancia.
+		if ( class_exists( ProEarningSettings::class ) ) {
+			( new ProEarningSettings( $this->gate->upgrade_url(), $this->gate ) )->render_lifecycle_rows( $settings );
+		}
+
 		$this->checkbox_row(
 			'delete_data_on_uninstall',
 			__( 'Delete all plugin data on uninstall', 'australcode-points-rewards' ),
@@ -723,50 +1001,193 @@ final class SettingsPage {
 	}
 
 	/**
-	 * Merchant-editable storefront copy. Each field overrides the built-in default
-	 * for its surface (blank = default); the help lists the placeholders the surface
-	 * fills in. Writing the copy here also lets a store phrase it in its own language.
+	 * «Apariencia» (canon §5 y §6, D6/D7, ADR-018/019): una sola pestaña con las dos preguntas de
+	 * «¿cómo hago que esto sea mío?» — cómo se VE (acento, esquema, densidad, radio: variables inline
+	 * scopeadas, nunca CSS a disco) y cómo SUENA (el wording de las 8 claves de `acrwd_text`, iterado
+	 * desde el registro: cero formulario a mano).
 	 */
-	private function render_messages_section( Settings $settings ): void {
+	private function render_appearance_section( Settings $settings ): void {
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Messages', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<p class="acds-muted">' . esc_html__( 'Customise the wording customers see — in your own language. Leave a field blank to use the built-in default.', 'australcode-points-rewards' ) . '</p>';
+			. esc_html__( 'Look', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
+		echo '<p class="acds-muted">' . esc_html__( 'By default the rewards surfaces inherit your theme: its text color, fonts and backgrounds. These settings only change what you pick.', 'australcode-points-rewards' ) . '</p>';
 		echo '<div class="acrwd-fields">';
 
-		$this->message_row(
-			'msg_product',
-			__( 'Product page message', 'australcode-points-rewards' ),
-			$settings->msg_product,
-			__( 'Earn <strong>{points} {points_label}</strong> with this purchase.', 'australcode-points-rewards' ),
-			array( '{points}', '{points_label}' ),
-			__( 'Shown on single product pages.', 'australcode-points-rewards' )
+		$theme       = Appearance::theme_accent();
+		$theme_label = __( 'Use my theme\'s brand color (your theme does not publish one, so the default is used)', 'australcode-points-rewards' );
+		if ( null !== $theme ) {
+			/* translators: %s: the theme brand color, e.g. #ffee58. */
+			$theme_label = sprintf( __( 'Use my theme\'s brand color (%s)', 'australcode-points-rewards' ), $theme );
+		}
+		$this->select_row(
+			'appearance_accent',
+			__( 'Accent color', 'australcode-points-rewards' ),
+			$settings->appearance_accent,
+			array(
+				'plugin' => __( 'Australcode green (default)', 'australcode-points-rewards' ),
+				'theme'  => $theme_label,
+				'custom' => __( 'A color I choose', 'australcode-points-rewards' ),
+			),
+			__( 'Fills the floating badge, solid buttons and the progress bar. The text on top is picked automatically for contrast (white or near-black), so any color stays readable.', 'australcode-points-rewards' )
 		);
-		$this->message_row(
-			'msg_cart',
-			__( 'Cart message', 'australcode-points-rewards' ),
-			$settings->msg_cart,
-			__( 'You have <strong>{points} {points_label}</strong> — redeem up to {max_discount} off this order.', 'australcode-points-rewards' ),
-			array( '{points}', '{points_label}', '{max_discount}' ),
-			__( 'Shown above the cart totals.', 'australcode-points-rewards' )
+		$this->color_row( 'accent_color', __( 'Your color', 'australcode-points-rewards' ), $settings->accent_color );
+		$this->select_row(
+			'color_scheme',
+			__( 'Card colors', 'australcode-points-rewards' ),
+			$settings->color_scheme,
+			array(
+				'auto'  => __( 'Automatic — follow my theme (recommended)', 'australcode-points-rewards' ),
+				'light' => __( 'Always light cards', 'australcode-points-rewards' ),
+				'dark'  => __( 'Always dark cards', 'australcode-points-rewards' ),
+			),
+			__( 'Automatic works on light and dark themes alike. Forcing a scheme only paints the rewards cards (My Account, the redeem card); inline figures and the controls inside your cart keep your theme\'s colors.', 'australcode-points-rewards' )
 		);
+		$this->select_row(
+			'appearance_density',
+			__( 'Spacing', 'australcode-points-rewards' ),
+			$settings->appearance_density,
+			array(
+				'compact'     => __( 'Compact', 'australcode-points-rewards' ),
+				'normal'      => __( 'Normal', 'australcode-points-rewards' ),
+				'comfortable' => __( 'Comfortable', 'australcode-points-rewards' ),
+			)
+		);
+		$this->select_row(
+			'appearance_radius',
+			__( 'Corners', 'australcode-points-rewards' ),
+			$settings->appearance_radius,
+			array(
+				'square' => __( 'Square', 'australcode-points-rewards' ),
+				'soft'   => __( 'Soft', 'australcode-points-rewards' ),
+				'round'  => __( 'Rounded', 'australcode-points-rewards' ),
+			)
+		);
+		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'For developers', 'australcode-points-rewards' ) . '</div><div>';
+		echo '<p class="acds-help-text">' . esc_html__( 'Every setting above is a CSS variable on .acfk.acrwd-scope (--acrwd-accent, --acrwd-on-accent, --acrwd-gap, --acrwd-radius…), so your theme can override it. Templates can be copied to yourtheme/acrwd/. The Developers screen has the full list.', 'australcode-points-rewards' ) . '</p>';
+		echo '</div></div>';
+		echo '</div></div></div>';
+
+		// El color picker nativo de WordPress sobre el input del acento propio.
+		wp_enqueue_style( 'wp-color-picker' );
+		wp_enqueue_script( 'wp-color-picker' );
+		wp_add_inline_script( 'wp-color-picker', 'jQuery(function($){$("#accent_color").wpColorPicker();});' );
+
+		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
+			. esc_html__( 'Wording', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
+		echo '<p class="acds-muted">' . esc_html__( 'Customise the wording customers see — in your own language. Leave a field blank to use the built-in default (which is translated).', 'australcode-points-rewards' ) . '</p>';
+		echo '<div class="acrwd-fields">';
+		foreach ( TextRegistry::keys() as $key ) {
+			$this->wording_row( $key, $settings );
+		}
+		// La plantilla propia de Mi cuenta de 1.3.x: sigue mandando ahí si se escribió.
 		$this->message_row(
 			'msg_redeem',
-			__( 'Redeem form message', 'australcode-points-rewards' ),
+			__( 'My Account redeem card (legacy)', 'australcode-points-rewards' ),
 			$settings->msg_redeem,
 			__( 'Redeem up to <strong>{points}</strong> points on your current cart — worth {max_discount} off.', 'australcode-points-rewards' ),
-			array( '{points}', '{max_discount}' ),
-			__( 'Shown in the My Account Rewards redeem form.', 'australcode-points-rewards' )
+			array( '{points}', '{points_label}', '{max_discount}' ),
+			__( 'Only for the redeem card in My Account. Leave it blank to use the same sentence as the cart.', 'australcode-points-rewards' )
 		);
-		$this->message_row(
-			'msg_email',
-			__( 'Order email message', 'australcode-points-rewards' ),
-			$settings->msg_email,
-			__( 'You earned rewards with this order. Your points balance is now {balance} {points_label}.', 'australcode-points-rewards' ),
-			array( '{balance}', '{points_label}' ),
-			__( 'Appended to the customer order email (plain text).', 'australcode-points-rewards' )
-		);
-
 		echo '</div></div></div>';
+	}
+
+	/**
+	 * Una fila del wording, derivada del registro: el campo que la guarda (el de 1.3.x si existe),
+	 * su default traducido y sus marcadores.
+	 */
+	private function wording_row( string $key, Settings $settings ): void {
+		$meta  = $this->wording_meta( $key );
+		$field = TextRegistry::field( $key );
+		$name  = 'text_overrides' === $field ? 'acrwd_text[' . $key . ']' : $field;
+		$this->message_row( $name, $meta['label'], TextRegistry::stored( $settings, $key ), $meta['default'], $meta['tokens'], $meta['help'] );
+	}
+
+	/**
+	 * El label, el default (el MISMO literal del call site, así el .pot tiene una sola entrada) y
+	 * los marcadores de cada clave.
+	 *
+	 * @return array{label:string,default:string,tokens:string[],help:string}
+	 */
+	private function wording_meta( string $key ): array {
+		switch ( $key ) {
+			case 'earn_product':
+				return array(
+					'label'   => __( 'Product page message', 'australcode-points-rewards' ),
+					'default' => __( 'Earn <strong>{points} {points_label}</strong> with this purchase.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}', '{value}' ),
+					'help'    => __( 'Shown on single product pages and by the [acrwd_earn_message] shortcode and block.', 'australcode-points-rewards' ) . ' ' . __( '{value} is what the points are worth; without it, the worth is shown right after the points.', 'australcode-points-rewards' ),
+				);
+			case 'earn_guest':
+				return array(
+					'label'   => __( 'Product page message for guests', 'australcode-points-rewards' ),
+					'default' => __( 'Create an account to earn <strong>{points} {points_label}</strong> with this purchase.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}' ),
+					'help'    => __( 'Guests do not earn points until they buy with an account.', 'australcode-points-rewards' ),
+				);
+			case 'earn_line':
+				return array(
+					'label'   => __( 'Cart and checkout "you will earn" line', 'australcode-points-rewards' ),
+					'default' => __( "You'll earn <strong>{points} {points_label}</strong> with this order.", 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}' ),
+					'help'    => '',
+				);
+			case 'redeem_offer':
+				return array(
+					'label'   => __( 'Cart message', 'australcode-points-rewards' ),
+					'default' => __( 'You have <strong>{points} {points_label}</strong> — redeem up to {max_discount} off this order.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}', '{max_discount}' ),
+					'help'    => __( 'The redemption offer in the cart, the checkout and My Account.', 'australcode-points-rewards' ),
+				);
+			case 'redeem_applied':
+				return array(
+					'label'   => __( 'Points applied', 'australcode-points-rewards' ),
+					'default' => __( '{points} {points_label} applied to this order.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}' ),
+					'help'    => '',
+				);
+			case 'redeem_success':
+				return array(
+					'label'   => __( 'Redemption confirmation', 'australcode-points-rewards' ),
+					'default' => __( 'Done — you redeemed {points} {points_label} for {discount} off this order.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{points}', '{points_label}', '{discount}' ),
+					'help'    => '',
+				);
+			case 'redemption_fee_name':
+				/* translators: %s: the store's plural label for points, capitalised (e.g. "Points"). */
+				$fee = sprintf( __( '%s redemption', 'australcode-points-rewards' ), 'Points' );
+				return array(
+					'label'   => __( 'Discount line name', 'australcode-points-rewards' ),
+					'default' => $fee,
+					'tokens'  => array(),
+					'help'    => __( 'The name of the discount line in the cart, the order and the invoice. Plain text.', 'australcode-points-rewards' ),
+				);
+			case 'order_email':
+			default:
+				return array(
+					'label'   => __( 'Order email message', 'australcode-points-rewards' ),
+					'default' => __( 'You earned rewards with this order. Your points balance is now {balance} {points_label}.', 'australcode-points-rewards' ),
+					'tokens'  => array( '{balance}', '{points}', '{points_label}' ),
+					'help'    => __( 'Appended to the customer order email. Basic HTML (bold, links) shows in HTML emails; plain-text emails get the text only. Never shown in refund emails.', 'australcode-points-rewards' ),
+				);
+		}
+	}
+
+	/**
+	 * Avisa cuando el tema trae una copia de una plantilla de la tienda más vieja que la del plugin
+	 * (canon §3): la copia sigue mandando, pero puede estar mostrando datos que ya no llegan.
+	 */
+	private function render_template_drift_notice(): void {
+		$drift = ( new TemplateLoader() )->outdated_overrides();
+		if ( array() === $drift ) {
+			return;
+		}
+		$lista = array();
+		foreach ( $drift as $name => $info ) {
+			/* translators: 1: template file name, 2: version in the theme copy, 3: version in the plugin. */
+			$lista[] = sprintf( __( '%1$s (theme copy %2$s, plugin %3$s)', 'australcode-points-rewards' ), $name, $info['theme'], $info['plugin'] );
+		}
+		/* translators: %s: comma-separated list of outdated templates. */
+		$aviso = sprintf( __( 'Your theme overrides rewards templates that are out of date: %s. Compare them with plugin/templates/frontend/ and update your copies.', 'australcode-points-rewards' ), implode( ', ', $lista ) );
+		$this->render_notice( 'warning', $aviso );
 	}
 
 	/**
@@ -776,8 +1197,9 @@ final class SettingsPage {
 	 * @param string[] $placeholders Tokens the surface fills in (e.g. '{points}').
 	 */
 	private function message_row( string $name, string $label, string $value, string $default_text, array $placeholders, string $help ): void {
-		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
-		echo '<textarea id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" rows="2" class="acds-textarea acrwd-mono" placeholder="'
+		$id = sanitize_key( str_replace( array( '[', ']' ), '_', $name ) );
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" rows="2" class="acds-textarea acrwd-mono" placeholder="'
 			. esc_attr( $default_text ) . '">' . esc_textarea( $value ) . '</textarea>';
 		if ( '' !== $help ) {
 			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
@@ -786,15 +1208,33 @@ final class SettingsPage {
 		foreach ( $placeholders as $placeholder ) {
 			$chips[] = '<code>' . esc_html( $placeholder ) . '</code>';
 		}
-		echo '<p class="acds-help-text">' . esc_html__( 'Placeholders:', 'australcode-points-rewards' ) . ' '
-			. wp_kses_post( implode( ' ', $chips ) ) . '. '
-			. esc_html__( 'Leave blank to use the default.', 'australcode-points-rewards' ) . '</p>';
+		if ( array() !== $chips ) {
+			echo '<p class="acds-help-text">' . esc_html__( 'Placeholders:', 'australcode-points-rewards' ) . ' '
+				. wp_kses_post( implode( ' ', $chips ) ) . '. '
+				. esc_html__( 'Leave blank to use the default.', 'australcode-points-rewards' ) . '</p>';
+		}
 		echo '</div></div>';
 	}
 
+	/**
+	 * 🔴 EL TÍTULO ES UN `<label for>`, NO UN `<div>`. Emitido como div, el único nombre
+	 * accesible del control era la palabra «Enabled» del texto pegado al input — la misma
+	 * para 16 de los 18 checkboxes del formulario, incluido `delete_data_on_uninstall`,
+	 * que borra todos los datos al desinstalar y es la ÚNICA fila de su pestaña: quien
+	 * navega sin ver la pantalla escuchaba una pestaña entera cuyo contenido era «Enabled,
+	 * casilla de verificación».
+	 *
+	 * No era una carencia del componente: `message_row()` y `number_row()`, acá al lado,
+	 * ya recibían el mismo `$label` y ya lo emitían como `<label for>`. Era incoherencia
+	 * interna, y por eso el arreglo no toca ni un solo call site.
+	 *
+	 * El id se deriva del `name`, que es único por definición: es la clave que lee el
+	 * guardado.
+	 */
 	private function checkbox_row( string $name, string $label, bool $checked, string $help = '' ): void {
-		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html( $label ) . '</div><div>';
-		echo '<label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . ' /> ';
+		$id = 'acrwd-cb-' . $name;
+		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></div><div>';
+		echo '<label><input type="checkbox" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . ' /> ';
 		echo esc_html__( 'Enabled', 'australcode-points-rewards' ) . '</label>';
 		if ( '' !== $help ) {
 			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
@@ -825,7 +1265,9 @@ final class SettingsPage {
 
 	private function color_row( string $name, string $label, string $value ): void {
 		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
-		echo '<input type="color" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" /></div></div>';
+		// Texto + `wp-color-picker` (el control nativo de WordPress, canon §5), que también deja
+		// escribir el hex; sin JS queda un campo de texto que se valida al guardar.
+		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" class="acds-input acrwd-color" data-default-color="' . esc_attr( Settings::DEFAULT_ACCENT ) . '" /></div></div>';
 	}
 
 	/**

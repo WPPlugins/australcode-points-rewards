@@ -4,9 +4,9 @@
  *
  * Template parcial copiable: cada plugin de pago de la familia lo registra como
  * su ÚLTIMO submenú — label condicional: Free "Upgrade" / Pro "License" (es-CL
- * "Licencia"), `menu_slug` invariante (B-416). Presenta el pitch Pro + el CTA de licencia. Un
+ * "Licencia"), `menu_slug` invariante. Presenta el pitch Pro + el CTA de licencia. Un
  * solo ítem de menú de crecimiento por plugin — menos invasivo, sube el ticket.
- * (El cross-sell de la familia vive SOLO en las landings web — decisión 8.133,
+ * (El cross-sell de la familia vive SOLO en las landings web — el cross-sell solo en las landings,
  * retiro del catálogo in-plugin por compliance "storefront" de WP.org.)
  *
  * Estructura: pitch Pro + CTA a la pricing/account NATIVA del SDK de Freemius
@@ -16,7 +16,7 @@
  * cubre (reusa $acds_pro_features en clave "ya lo tienes", no "desbloquea").
  * La vitrina en estado Pro ORIENTA; NUNCA duplica datos de licencia del SDK
  * (plan, renovación, sitios activados) — eso vive en la Account nativa, que es
- * la única fuente de verdad de la licencia. Decisión B-417 sobre 8.117.
+ * la única fuente de verdad de la licencia. Decision sobre la licencia como fuente de verdad.
  *
  * Degradación por capability (patrón `UpgradeCta` de Rewards): las pantallas
  * nativas de Freemius (pricing/account) requieren `manage_options`; un shop
@@ -35,11 +35,11 @@
  *                                       copy genérico (Free) / se omite el bloque, sin inventar.
  *   $acds_account_url          string — $gate->account_url() (Account del SDK: licencia +
  *                                       descarga del build Pro). Default = $acds_upgrade_url.
- *   $acds_needs_premium_build  bool   — TERCER estado (FM-102/B-614): hay entitlement pero
+ *   $acds_needs_premium_build  bool   — TERCER estado (FM-102/el tercer estado (entitlement sin build premium)): hay entitlement pero
  *                                       corre el build free. Ni "Pro activo" (las features no
  *                                       están en disco) ni "Free" (ya pagó): se le muestra el
  *                                       paso que falta, no un CTA de compra. Default false.
- *   $acds_has_lapsed_license   bool   — CUARTO estado (B-1193): pagó y la licencia VENCIÓ con el
+ *   $acds_has_lapsed_license   bool   — CUARTO estado: pagó y la licencia VENCIÓ con el
  *                                       plan en `is_block_features: true`, así que las features
  *                                       están en pausa. Sin esto cae al pitch de adquisición y se
  *                                       le ofrece COMPRAR a quien solo tiene que RENOVAR. El host
@@ -53,7 +53,7 @@
  *
  * Cuerpo en function-scope (IIFE + get_defined_vars): los locales del parcial
  * viven en el closure, NO en el scope global del include → elimina
- * WordPress.NamingConventions.PrefixAllGlobals family-wide (B-117). El contrato
+ * WordPress.NamingConventions.PrefixAllGlobals family-wide. El contrato
  * NO cambia: el host setea $acds_* y hace require.
  *
  * @package Australcode\AdminKit
@@ -70,13 +70,13 @@ defined( 'ABSPATH' ) || exit;
 	// pagó se le ofrecía comprar de nuevo. Su destino es la Account del SDK. Fallback a la
 	// pricing para el consumidor que aún no pase la URL → retrocompatible.
 	$acds_account_url = isset( $acds_ctx['acds_account_url'] ) ? (string) $acds_ctx['acds_account_url'] : $acds_upgrade_url;
-	// FM-102/B-614 — TERCER estado: hay entitlement (licencia o trial válido) pero corre el
+	// FM-102/el tercer estado (entitlement sin build premium) — TERCER estado: hay entitlement (licencia o trial válido) pero corre el
 	// build free, así que el código Pro no está en disco. Separar las 2 patas del contrato
-	// B-608 es correcto para GATEAR e insuficiente para HABLAR: sin esto, las superficies
+	// el gating que no habla es correcto para GATEAR e insuficiente para HABLAR: sin esto, las superficies
 	// leen un booleano binario y le venden Pro a quien acaba de comprarlo. Default false →
 	// los consumidores que no lo pasen se comportan igual que antes.
 	$acds_needs_premium_build = isset( $acds_ctx['acds_needs_premium_build'] ) ? (bool) $acds_ctx['acds_needs_premium_build'] : false;
-	// B-1193 — CUARTO estado: pagó un año y la licencia VENCIÓ. El host lo alimenta con
+	// el cuarto estado (licencia vencida) — CUARTO estado: pagó un año y la licencia VENCIÓ. El host lo alimenta con
 	// `! $license->is_features_enabled()` sobre una licencia existente y NO cancelada — NO con
 	// `is_expired()`: si el plan tuviera `is_block_features: false`, una licencia vencida sigue
 	// dando las features y decir «renueva para recuperarlas» sería falso. Delegando en
@@ -84,25 +84,35 @@ defined( 'ABSPATH' ) || exit;
 	// Default false → los consumidores que no lo pasen se comportan igual que antes.
 	$acds_has_lapsed_license = isset( $acds_ctx['acds_has_lapsed_license'] ) ? (bool) $acds_ctx['acds_has_lapsed_license'] : false;
 
-	// B-1193 le dio al parcial 4 ESTADOS de licencia; el TIER es el eje ortogonal y seguía
+	// el cuarto estado (licencia vencida) le dio al parcial 4 ESTADOS de licencia; el TIER es el eje ortogonal y seguía
 	// hardcodeado en «Pro». Un consumidor con planes Pro/Agency le decía «Pro active» a quien
-	// compró Agency — medido en acprv 0.5.0 con `plan=agency` (FD-501). Es la lectura de
-	// B-416/B-417 una vuelta más adentro: no le ofrecemos comprar, pero le decimos que compró
+	// compró Agency — medido en acprv 0.5.0 con `plan=agency`. Es la lectura de
+	// la etiqueta condicional del CTA/la licencia como fuente de verdad una vuelta más adentro: no le ofrecemos comprar, pero le decimos que compró
 	// otra cosa. Default 'Pro' → el consumidor que no lo pase renderiza byte-idéntico a hoy.
 	$acds_plan_label = isset( $acds_ctx['acds_plan_label'] ) && '' !== (string) $acds_ctx['acds_plan_label']
 		? (string) $acds_ctx['acds_plan_label']
 		: __( 'Pro', 'australcode-points-rewards' );
+
+	// EL PRECIO, junto al CTA. Sin esta ranura la página de adquisición no decía nunca cuánto
+	// cuesta: el costo quedaba a un clic, del otro lado de un checkout externo, que es donde
+	// más gente abandona. Opcional a propósito — un consumidor sin precio fijo no lo setea y
+	// el bloque no se emite, así que los que no lo pasen renderizan byte-idéntico a hoy.
+	$acds_price = isset( $acds_ctx['acds_price'] ) ? (string) $acds_ctx['acds_price'] : '';
 	?>
 	<?php if ( $acds_is_pro ) : ?>
 		<div class="acds-license-box acds-license-box--active">
-			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span><?php
+			<span class="acds-badge acds-badge--success"><span class="acds-badge__dot"></span>
+			<?php
 				/* translators: %s: license plan name, e.g. Pro or Agency. */
 				printf( esc_html__( '%s active', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
-			?></span>
-			<div class="acds-license-box__detail"><?php
+			?>
+			</span>
+			<div class="acds-license-box__detail">
+			<?php
 				/* translators: %s: license plan name, e.g. Pro or Agency. */
 				printf( esc_html__( 'Thanks for going %s — every feature is unlocked.', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
-			?></div>
+			?>
+			</div>
 			<?php if ( '' !== $acds_account_url && $acds_can_manage_license ) : ?>
 				<div class="acds-license-box__actions">
 					<a class="acds-btn acds-btn--secondary acds-btn--sm" href="<?php echo esc_url( $acds_account_url ); ?>"><?php esc_html_e( 'Manage license', 'australcode-points-rewards' ); ?></a>
@@ -111,10 +121,12 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 		<?php if ( $acds_pro_features ) : ?>
 			<div class="acds-upgrade">
-				<div class="acds-upgrade__title"><?php
+				<div class="acds-upgrade__title">
+				<?php
 					/* translators: %s: license plan name, e.g. Pro or Agency. */
 					printf( esc_html__( 'Included in your %s license', 'australcode-points-rewards' ), esc_html( $acds_plan_label ) );
-				?></div>
+				?>
+				</div>
 				<div class="acds-upgrade__body">
 					<ul>
 						<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>
@@ -174,11 +186,13 @@ defined( 'ABSPATH' ) || exit;
 		<?php endif; ?>
 	<?php else : ?>
 		<div class="acds-upgrade">
-			<?php // B-686: the title must NOT repeat the CTA verb — with B-416's conditional label
+			<?php
+			// el titulo que no repite el verbo del CTA: the title must NOT repeat the CTA verb — with the CTA's conditional label
 			// adopted, "Upgrade to Pro" was rendering up to 4× in a single viewport (title, CTA,
 			// menu item, Freemius Account link). The other three branches already carry their own
 			// title ("Included in your Pro license" / "Waiting for you in the Pro version" /
-			// "Paused until you renew"). ?>
+			// "Paused until you renew").
+			?>
 			<div class="acds-upgrade__title"><?php esc_html_e( 'What you get with Pro', 'australcode-points-rewards' ); ?></div>
 			<div class="acds-upgrade__body">
 				<?php if ( $acds_pro_features ) : ?>
@@ -191,6 +205,9 @@ defined( 'ABSPATH' ) || exit;
 					<p><?php esc_html_e( 'Unlock every Pro feature — same clean code, honest pricing, support that answers.', 'australcode-points-rewards' ); ?></p>
 				<?php endif; ?>
 			</div>
+			<?php if ( '' !== $acds_price ) : ?>
+				<p class="acds-upgrade__price"><?php echo esc_html( $acds_price ); ?></p>
+			<?php endif; ?>
 			<?php if ( '' !== $acds_upgrade_url && $acds_can_manage_license ) : ?>
 				<a class="acds-btn acds-btn--primary" href="<?php echo esc_url( $acds_upgrade_url ); ?>"><?php esc_html_e( 'Upgrade to Pro', 'australcode-points-rewards' ); ?></a>
 			<?php else : ?>

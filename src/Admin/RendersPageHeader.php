@@ -8,15 +8,15 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Adapter over the Australcode Admin Kit's canonical header partials
- * (`assets/acds/page-header.php` + `section-header.php`, installed by
- * `acds-sync.sh`). Option 2 / app-bar (decision 8.121): the bar is the PLUGIN
+ * (`assets/acds/page-header.php` + `section-header.php`, a copy of the
+ * family kit). Option 2 / app-bar: the bar is the PLUGIN
  * identity — product icon-256 + constant EN name + monospace version badge +
- * `<hr class="wp-header-end">` (L-029: without the marker WP injects
+ * `<hr class="wp-header-end">` (without the marker WP injects
  * admin_notices INSIDE the flex header and breaks the layout). The VIEW name
  * (H2) + lede + actions drop into the content as the kit's section-header.
  * Centralising both in a trait keeps every Australcode Points and Rewards admin
  * page coherent and lets the Verde Austral re-skin reach this plugin through the
- * kit instead of a private fork (L-043).
+ * kit instead of a private fork.
  *
  * The plugin keeps its Dashboard-hub navigation model (a "← Dashboard" back
  * action on every page except the Dashboard) — rendered as a section-header
@@ -31,7 +31,7 @@ trait RendersPageHeader {
 	 * @param array<string,string> $actions Map of url => label rendered as buttons.
 	 */
 	protected function render_page_header( string $title, string $lede, array $actions = array() ): void {
-		// App-bar (Opción 2, decisión 8.121): la barra es la identidad del PLUGIN —
+		// App-bar (Opción 2, ): la barra es la identidad del PLUGIN —
 		// icon-256 del producto + nombre EN constante + versión, sin tabs (modelo
 		// Dashboard-hub). El nombre de la VISTA + lede + acciones (incl. "← Dashboard")
 		// bajan al section-header del kit.

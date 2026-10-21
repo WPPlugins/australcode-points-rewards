@@ -11,8 +11,9 @@ use Australcode\Rewards\Service\WalletService;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds a "Rewards" tab to WooCommerce My Account showing the customer's balance
- * and points history. The rewrite endpoint is registered on init; rewrite rules
+ * Adds a "Rewards" tab to WooCommerce My Account showing the customer's balance, how points are
+ * earned, the Pro tier and rewards (through `acrwd_myaccount_after_summary`), the cart discount and
+ * the points history — every section through SurfaceRenderer and its templates (D7). The rewrite endpoint is registered on init; rewrite rules
  * flush on the first init after activation (acrwd_flush_rewrite option set by
  * the Activator) and whenever the endpoint slug changes, so the URL works
  * without the admin re-saving permalinks.
@@ -24,15 +25,36 @@ final class MyAccountRewards {
 
 	public const ENDPOINT = 'rewards';
 
+	private readonly HistoryPresenter $history;
+
 	public function __construct(
 		private readonly WalletService $wallet,
 		private readonly SettingsRepository $settings,
 		private readonly RedeemFormRenderer $redeem_form,
 		private readonly RedemptionService $redemption,
+		private readonly SurfaceRenderer $surface = new SurfaceRenderer(),
 	) {
+		$this->history = new HistoryPresenter( $wallet, $settings );
+	}
+
+	/**
+	 * Whether the current request is this tab (the floating widget stays out of it: it would repeat
+	 * the balance the tab already shows, and at 375 px it covered the tab's own content — ui/U-01).
+	 */
+	public static function is_current(): bool {
+		global $wp;
+		$endpoint = (string) apply_filters( 'acrwd_account_endpoint', self::ENDPOINT );
+		$endpoint = '' !== $endpoint ? $endpoint : self::ENDPOINT;
+		// `is_wc_endpoint_url()` sólo conoce los endpoints de WooCommerce: el de este plugin es un
+		// rewrite endpoint propio, así que se mira la query var directamente.
+		return function_exists( 'is_account_page' ) && is_account_page() && $wp instanceof \WP && isset( $wp->query_vars[ $endpoint ] );
 	}
 
 	public function register(): void {
+		// El slug del ajuste «Endpoint de Mi cuenta» entra como el valor por defecto del filtro
+		// (prioridad 1): los cuatro lugares que leen el slug lo ven, y un tema que ya usa el filtro
+		// sigue mandando.
+		add_filter( 'acrwd_account_endpoint', array( $this, 'configured_endpoint' ), 1 );
 		add_action( 'init', array( $this, 'add_endpoint' ) );
 		add_filter( 'query_vars', array( $this, 'add_query_var' ) );
 		add_filter( 'woocommerce_account_menu_items', array( $this, 'add_menu_item' ) );
@@ -40,16 +62,50 @@ final class MyAccountRewards {
 
 	public function add_endpoint(): void {
 		$endpoint = $this->endpoint();
-		add_rewrite_endpoint( $endpoint, EP_ROOT | EP_PAGES );
+		// La misma máscara que WooCommerce usa para sus endpoints de Mi cuenta: EP_PAGES (y EP_ROOT sólo
+		// si la portada es Mi cuenta o el checkout). Con EP_ROOT siempre, una PÁGINA con el mismo slug en la
+		// raíz (p. ej. /tigo-puntos/) caía en la regla del endpoint y WordPress servía la portada.
+		$mascara = function_exists( 'WC' ) && WC()->query instanceof \WC_Query ? WC()->query->get_endpoints_mask() : EP_PAGES;
+		add_rewrite_endpoint( $endpoint, $mascara );
 		// Registered on init (not construction time) so themes can hook the
 		// acrwd_account_endpoint filter from functions.php before it resolves.
 		add_action( 'woocommerce_account_' . $endpoint . '_endpoint', array( $this, 'render_content' ) );
+		add_filter( 'woocommerce_endpoint_' . $endpoint . '_title', array( $this, 'endpoint_title' ) );
 
-		if ( '' !== (string) get_option( 'acrwd_flush_rewrite', '' ) || get_option( 'acrwd_registered_endpoint' ) !== $endpoint ) {
+		// El registro guarda slug y máscara: cambiar cualquiera de los dos regenera las reglas.
+		$registro = $endpoint . '@' . $mascara;
+		if ( '' !== (string) get_option( 'acrwd_flush_rewrite', '' ) || get_option( 'acrwd_registered_endpoint' ) !== $registro ) {
 			flush_rewrite_rules();
 			delete_option( 'acrwd_flush_rewrite' );
-			update_option( 'acrwd_registered_endpoint', $endpoint );
+			update_option( 'acrwd_registered_endpoint', $registro );
 		}
+	}
+
+	/** El nombre de la pestaña: el del ajuste, o «Rewards» traducido. */
+	public function tab_label(): string {
+		$label = $this->settings->get()->account_tab_label;
+		return '' !== $label ? $label : __( 'Rewards', 'australcode-points-rewards' );
+	}
+
+	/**
+	 * El título de la página del endpoint (el `<h1>` y el `<title>` de Mi cuenta) = el nombre de la pestaña.
+	 *
+	 * @param mixed $title El título que trae WooCommerce.
+	 * @return mixed
+	 */
+	public function endpoint_title( $title ) {
+		unset( $title );
+		return $this->tab_label();
+	}
+
+	/**
+	 * El slug guardado en los ajustes, en lugar del de fábrica.
+	 *
+	 * @param mixed $endpoint Lo que trae el filtro.
+	 * @return mixed
+	 */
+	public function configured_endpoint( $endpoint ) {
+		return self::ENDPOINT === $endpoint ? $this->settings->get()->account_endpoint : $endpoint;
 	}
 
 	/**
@@ -90,7 +146,7 @@ final class MyAccountRewards {
 			unset( $items['customer-logout'] );
 		}
 
-		$items[ $this->endpoint() ] = __( 'Rewards', 'australcode-points-rewards' );
+		$items[ $this->endpoint() ] = $this->tab_label();
 
 		if ( null !== $logout ) {
 			$items['customer-logout'] = $logout;
@@ -104,37 +160,59 @@ final class MyAccountRewards {
 			return;
 		}
 
-		$user_id  = get_current_user_id();
+		$user_id = get_current_user_id();
+
+		// `acfk acrwd-scope` is the Frontend Kit marker: it declares the tokens for this fragment and
+		// switches on the theme inheritance. The sections INSIDE the tab do not carry it again
+		// (tienda/T-28): an override on `.acrwd-rewards` has to reach every card. `acfk-stack` gives
+		// the tab its vertical rhythm (ui/U-02).
+		$html = $this->surface->render(
+			'rewards',
+			array(),
+			fn (): array => array( 'user_id' => $user_id ),
+			array( 'acfk', 'acrwd-scope', 'acfk-stack', 'acrwd-rewards' ),
+			function ( array $vars ) use ( $user_id ): void {
+				echo '<div class="' . esc_attr( $vars['classes'] ) . '">';
+				$this->render_sections( $user_id );
+				echo '</div>';
+			}
+		);
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- cada pieza escapa; SurfaceRenderer re-escapa lo filtrado.
+	}
+
+	/** Las secciones de la pestaña, en orden: resumen, tier y canjes (Pro), descuento, historial. */
+	private function render_sections( int $user_id ): void {
 		$balance  = $this->wallet->get_balance( $user_id );
 		$settings = $this->settings->get();
+		$label    = $settings->points_label_plural;
 
-		// `acfk acrwd-scope` is the Frontend Kit marker: it declares the tokens for
-		// this fragment and switches on the theme inheritance. Every root this
-		// plugin injects carries it — N markers per page is normal.
-		echo '<div class="acfk acrwd-scope acrwd-rewards">';
-		echo '<div class="acfk-grid acrwd-rewards-summary">';
-		echo '<div class="acfk-card acrwd-rewards-card"><div class="acfk-stat__value acrwd-stat">'
-			. esc_html( number_format_i18n( $balance->points_balance ) ) . '</div><div class="acfk-stat__label">'
-			. esc_html__( 'Available points', 'australcode-points-rewards' ) . '</div>';
-		// Show what the balance is worth in money (A4) — reuses the redemption rate
-		// so customers see the real value of their points, not just a count.
+		// ui/U-16: el saldo disponible es la cifra principal; lo acumulado, secundaria. ui/U-15: la
+		// regla de ganancia se ve siempre, no sólo con el historial vacío.
+		$value_html = '';
 		if ( $settings->show_points_value && $settings->redemption_enabled ) {
 			$value = $this->redemption->points_to_amount( $balance->points_balance );
 			if ( $value > 0 ) {
-				echo '<div class="acrwd-rewards-value">' . sprintf(
-					/* translators: %s: the money value of the points balance (e.g. $10.00). */
-					esc_html__( 'worth about %s', 'australcode-points-rewards' ),
-					wp_kses_post( wc_price( $value ) )
-				) . '</div>';
+				/* translators: %s: the money value of the points balance (e.g. $10.00). */
+				$value_html = sprintf( esc_html__( 'worth about %s', 'australcode-points-rewards' ), wp_kses_post( wc_price( $value ) ) );
 			}
 		}
-		echo '</div>';
-		printf(
-			'<div class="acfk-card acrwd-rewards-card"><div class="acfk-stat__value acrwd-stat">%s</div><div class="acfk-stat__label">%s</div></div>',
-			esc_html( number_format_i18n( $balance->lifetime_earned ) ),
-			esc_html__( 'Total earned', 'australcode-points-rewards' )
+		/* translators: %s: points label (plural), e.g. "points". */
+		$balance_label = sprintf( __( 'Available %s', 'australcode-points-rewards' ), $label );
+		$summary       = $this->surface->render(
+			'rewards-summary',
+			array(),
+			fn (): array => array(
+				'balance'        => number_format_i18n( $balance->points_balance ),
+				'balance_label'  => $balance_label,
+				'value_html'     => $value_html,
+				'lifetime'       => number_format_i18n( $balance->lifetime_earned ),
+				'lifetime_label' => __( 'Total earned', 'australcode-points-rewards' ),
+				'rule'           => $this->history->earning_sentence(),
+			),
+			array( 'acfk-stack', 'acrwd-rewards-overview' ),
+			'rewards-summary.php'
 		);
-		echo '</div>';
+		echo $summary; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plantilla escapada.
 
 		/**
 		 * Fires in the My Account Rewards tab after the balance summary. The Pro
@@ -149,131 +227,69 @@ final class MyAccountRewards {
 		 */
 		do_action( 'acrwd_myaccount_after_summary', $user_id, $balance );
 
-		$this->redeem_form->render( $user_id );
+		echo $this->redeem_form->html( $user_id, array(), true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plantilla escapada.
 		$this->render_history( $user_id );
-
-		echo '</div>';
-	}
-
-	/**
-	 * The earning rule in one sentence, built from the live setting via the same
-	 * ratio the admin form shows — so "1 point for every $1" here and in Settings
-	 * are the same number by construction, not by two people keeping them equal.
-	 */
-	private function earning_sentence(): string {
-		$settings = $this->settings->get();
-		$ratio    = $settings->earning_ratio();
-		$points   = (float) $ratio['points'];
-		$label    = 1.0 === $points ? $settings->points_label_singular : $settings->points_label_plural;
-
-		if ( $points <= 0.0 ) {
-			return __( 'Points from your orders will show up here.', 'australcode-points-rewards' );
-		}
-
-		return sprintf(
-			/* translators: 1: points amount, 2: points label, 3: formatted currency amount. */
-			__( 'You earn %1$s %2$s for every %3$s you spend here.', 'australcode-points-rewards' ),
-			number_format_i18n( $points ),
-			$label,
-			wp_strip_all_tags( wc_price( (float) $ratio['per'] ) )
-		);
 	}
 
 	private function render_history( int $user_id ): void {
 		// The ledger is the customer's trust surface: this is where someone who asks
 		// "where did my points go?" comes to look. Cutting the list at 20 without
-		// saying so left them reading a list that does not know it is incomplete —
-		// worse here than anywhere else, because the append-only ledger is the thing
-		// this plugin says it does better than storing state in usermeta (FU-303).
-		$total   = $this->wallet->count_transactions( $user_id );
-		$pages   = (int) ceil( $total / self::HISTORY_PER_PAGE );
-		$paged   = max( 1, min( $this->history_page(), max( 1, $pages ) ) );
-		$entries = $this->wallet->get_transactions(
-			$user_id,
-			self::HISTORY_PER_PAGE,
-			( $paged - 1 ) * self::HISTORY_PER_PAGE
+		// saying so left them reading a list that does not know it is incomplete (FU-303).
+		$total = $this->wallet->count_transactions( $user_id );
+		$pages = (int) ceil( $total / self::HISTORY_PER_PAGE );
+		$paged = max( 1, min( $this->history_page(), max( 1, $pages ) ) );
+
+		$history = $this->surface->render(
+			'history',
+			array( 'limit' => self::HISTORY_PER_PAGE ),
+			function () use ( $user_id, $paged, $pages ): array {
+				$rows = $this->history->rows( $user_id, self::HISTORY_PER_PAGE, ( $paged - 1 ) * self::HISTORY_PER_PAGE );
+				/* translators: %s: points label (plural), capitalized, e.g. "Points". */
+				$title = sprintf( __( '%s history', 'australcode-points-rewards' ), HistoryPresenter::capitalize( $this->settings->get()->points_label_plural ) );
+				return array(
+					'title'      => $title,
+					'headers'    => $this->history->headers(),
+					'rows'       => $rows,
+					'empty'      => array() === $rows ? $this->history->empty_state() : null,
+					'pagination' => $this->pagination( $paged, $pages ),
+				);
+			},
+			array( 'acfk-stack', 'acrwd-history-section' ),
+			'history.php'
 		);
-		if ( array() === $entries ) {
-			// A customer with zero points is the single most common first contact
-			// with the loyalty programme, and "No points activity yet." told them
-			// nothing about how to get some — on a bare centred line that shared no
-			// finish with the cards right above it. The earning sentence is derived
-			// from the merchant's live setting, so it cannot promise a rate the
-			// store does not pay.
-			echo '<div class="acfk-card acfk-empty acrwd-history-empty">';
-			echo '<p class="acfk-card__title">' . esc_html__( 'No points yet', 'australcode-points-rewards' ) . '</p>';
-			echo '<p>' . esc_html( $this->earning_sentence() ) . '</p>';
-			if ( function_exists( 'wc_get_page_permalink' ) ) {
-				echo '<a class="acfk-btn acfk-btn--solid" href="' . esc_url( wc_get_page_permalink( 'shop' ) ) . '">'
-					. esc_html__( 'Start shopping', 'australcode-points-rewards' ) . '</a>';
-			}
-			echo '</div>';
-			return;
-		}
-
-		// `acfk-table--cards` collapses each row into a card under 600px using the
-		// data-label on every cell — a 3-column ledger is unreadable at 375.
-		echo '<table class="acfk-table acfk-table--cards acrwd-history"><thead><tr>';
-		printf(
-			'<th>%s</th><th>%s</th><th>%s</th>',
-			esc_html__( 'Date', 'australcode-points-rewards' ),
-			esc_html__( 'Activity', 'australcode-points-rewards' ),
-			esc_html__( 'Points', 'australcode-points-rewards' )
-		);
-		echo '</tr></thead><tbody>';
-
-		foreach ( $entries as $entry ) {
-			// U+2212 minus matches the admin ledger glyph (CustomersPage::signed()).
-			$delta = ( $entry->points_delta < 0 ? '−' : '+' ) . number_format_i18n( abs( $entry->points_delta ) );
-			// created_at is stored in UTC (current_time('mysql', true)); render in
-			// the store timezone with the site date format, without seconds.
-			$when = null !== $entry->created_at
-				? wp_date( (string) get_option( 'date_format', 'Y-m-d' ), (int) strtotime( $entry->created_at . ' UTC' ) )
-				: '—';
-			printf(
-				'<tr><td data-label="%1$s">%4$s</td><td data-label="%2$s">%5$s</td><td class="acrwd-delta" data-label="%3$s">%6$s</td></tr>',
-				esc_attr__( 'Date', 'australcode-points-rewards' ),
-				esc_attr__( 'Activity', 'australcode-points-rewards' ),
-				esc_attr__( 'Points', 'australcode-points-rewards' ),
-				esc_html( (string) $when ),
-				esc_html( $entry->reason ),
-				esc_html( $delta )
-			);
-		}
-
-		echo '</tbody></table>';
-
-		$this->render_history_pagination( $paged, $pages );
+		echo $history; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plantilla escapada.
 	}
 
 	/**
-	 * Page links for the history table. Renders nothing on a single page, which is
-	 * the shape of most young stores — an empty pager there would be worse than the
-	 * truncation it replaces.
+	 * Page links for the history table, or null on a single page (the shape of most young stores —
+	 * an empty pager there would be worse than the truncation it replaces). The arrows are
+	 * decorative and outside the translatable text, mirrored in RTL (tienda/T-34).
+	 *
+	 * @return array{label:string,status:string,prev:array{url:string,text:string,arrow:string}|null,next:array{url:string,text:string,arrow:string}|null}|null
 	 */
-	private function render_history_pagination( int $paged, int $pages ): void {
+	private function pagination( int $paged, int $pages ): ?array {
 		if ( $pages <= 1 ) {
-			return;
+			return null;
 		}
-
-		echo '<nav class="acfk-pagination acrwd-history-nav" aria-label="'
-			. esc_attr__( 'Points history pages', 'australcode-points-rewards' ) . '">';
-		echo '<span class="acfk-pagination__pages">' . sprintf(
-			/* translators: 1: current page number, 2: total pages. */
-			esc_html__( 'Page %1$s of %2$s', 'australcode-points-rewards' ),
-			esc_html( number_format_i18n( $paged ) ),
-			esc_html( number_format_i18n( $pages ) )
-		) . '</span>';
-		echo '<span class="acfk-button-row">';
-		if ( $paged > 1 ) {
-			echo '<a class="acfk-btn acfk-btn--ghost" href="' . esc_url( $this->history_page_url( $paged - 1 ) ) . '">'
-				. esc_html__( '← Previous', 'australcode-points-rewards' ) . '</a>';
-		}
-		if ( $paged < $pages ) {
-			echo '<a class="acfk-btn acfk-btn--ghost" href="' . esc_url( $this->history_page_url( $paged + 1 ) ) . '">'
-				. esc_html__( 'Next →', 'australcode-points-rewards' ) . '</a>';
-		}
-		echo '</span></nav>';
+		$rtl = function_exists( 'is_rtl' ) && is_rtl();
+		/* translators: 1: current page number, 2: total pages. */
+		$status = sprintf( __( 'Page %1$s of %2$s', 'australcode-points-rewards' ), number_format_i18n( $paged ), number_format_i18n( $pages ) );
+		$prev   = $paged > 1 ? array(
+			'url'   => $this->history_page_url( $paged - 1 ),
+			'text'  => __( 'Previous', 'australcode-points-rewards' ),
+			'arrow' => $rtl ? '→' : '←',
+		) : null;
+		$next   = $paged < $pages ? array(
+			'url'   => $this->history_page_url( $paged + 1 ),
+			'text'  => __( 'Next', 'australcode-points-rewards' ),
+			'arrow' => $rtl ? '←' : '→',
+		) : null;
+		return array(
+			'label'  => __( 'Points history pages', 'australcode-points-rewards' ),
+			'status' => $status,
+			'prev'   => $prev,
+			'next'   => $next,
+		);
 	}
 
 	/**

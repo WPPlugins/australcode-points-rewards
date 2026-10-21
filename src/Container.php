@@ -17,11 +17,15 @@ use Australcode\Rewards\Domain\Settings\SettingsRepository;
 use Australcode\Rewards\Domain\Tier\TierRepository;
 use Australcode\Rewards\Domain\Wallet\BalanceDirectory;
 use Australcode\Rewards\Domain\Wallet\BalanceRepository;
+use Australcode\Rewards\Domain\Wallet\ConditionalDebit;
 use Australcode\Rewards\Domain\Wallet\CustomerBlock;
 use Australcode\Rewards\Domain\Wallet\ExpiryGateway;
+use Australcode\Rewards\Domain\Wallet\ExpirySweep;
 use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
+use Australcode\Rewards\Domain\Wallet\LifetimeNetLedger;
 use Australcode\Rewards\Service\BalanceRecalculator;
 use Australcode\Rewards\Domain\Wallet\TransactionRepository;
+use Australcode\Rewards\Hooks\OrderEarningHook;
 use Australcode\Rewards\Hooks\RedemptionCartHook;
 use Australcode\Rewards\Infrastructure\Campaign\CustomTableCampaignRepository;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0001CreateCoreTables;
@@ -34,6 +38,11 @@ use Australcode\Rewards\Infrastructure\Database\Migrations\M0007AddBalanceBlocke
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0008CreateEarningRulesTable;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0009CreateRedemptionRulesTable;
 use Australcode\Rewards\Infrastructure\Database\Migrations\M0010AddRedemptionRuleProduct;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0011AddPointsRemaining;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0012AddLedgerReasonCode;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0013AddLotReminderSent;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0014AddBalanceLifetimeNet;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0015ConvertWindowsToUtc;
 use Australcode\Rewards\Infrastructure\Database\Migrator;
 use Australcode\Rewards\Infrastructure\Earning\MetaEarningOverrideResolver;
 use Australcode\Rewards\Infrastructure\EarningRule\CustomTableEarningRuleRepository;
@@ -42,24 +51,34 @@ use Australcode\Rewards\Infrastructure\RedemptionRule\CustomTableRedemptionRuleR
 use Australcode\Rewards\Infrastructure\Logging\FileLogger;
 use Australcode\Rewards\Infrastructure\Referral\CustomTableReferralRepository;
 use Australcode\Rewards\Infrastructure\Settings\OptionsSettingsRepository;
+use Australcode\Rewards\Infrastructure\Settings\ProSettingsRepository;
 use Australcode\Rewards\Infrastructure\Tier\CustomTableTierRepository;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableBalanceDirectory;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableBalanceRepository;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableCustomerBlock;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableExpiryGateway;
+use Australcode\Rewards\Infrastructure\Wallet\CustomTableExpirySweep;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableLedgerAnalytics;
 use Australcode\Rewards\Infrastructure\Wallet\CustomTableTransactionRepository;
+use Australcode\Rewards\Cli\AwardOrderCommand;
 use Australcode\Rewards\Cli\ImportCommand;
 use Australcode\Rewards\Cli\RecalcCommand;
 use Australcode\Rewards\Service\CampaignService;
 use Australcode\Rewards\Service\EarningCalculator;
 use Australcode\Rewards\Service\EarningRuleEngine;
 use Australcode\Rewards\Service\Import\YithImporter;
+use Australcode\Rewards\Service\Import\YithSettingsImporter;
+use Australcode\Rewards\Domain\Wallet\LedgerImport;
+use Australcode\Rewards\Infrastructure\Wallet\CustomTableLedgerImport;
+use Australcode\Rewards\Infrastructure\Orders\BulkOrderMeta;
 use Australcode\Rewards\Service\RedemptionRuleService;
 use Australcode\Rewards\Service\Licensing\FeatureMap;
 use Australcode\Rewards\Service\Licensing\FreemiusGateway;
 use Australcode\Rewards\Service\Licensing\LicenseGate;
+use Australcode\Rewards\Service\RedemptionCoupon;
 use Australcode\Rewards\Service\RedemptionService;
+use Australcode\Rewards\Service\RefundMeasure;
+use Australcode\Rewards\Service\RoleGate;
 use Australcode\Rewards\Service\ReferralService;
 use Australcode\Rewards\Service\TierService;
 use Australcode\Rewards\Service\WalletService;
@@ -95,12 +114,28 @@ final class Container implements ContainerInterface {
 			static fn (): LoggerInterface => new FileLogger()
 		)->setShared( true );
 
+		// El repositorio core se autocablea (delegado de reflexión); desde A-26 no recibe nada: el
+		// núcleo no fuerza claves Pro porque ya no consume ninguna (DS-12, ADR-025).
+		//
+		// `ProSettingsRepository` (Pro, @fs_premium_only; lo escribe W5 — DS-12) decora el core con
+		// el FeatureMap: es el único que fuerza las claves Pro sin licencia. Contrato fijado por W1
+		// para esa clase: `__construct( SettingsRepository $inner, FeatureMap $features,
+		// LicenseGate $gate )`. En el free no existe y queda el core a secas.
 		$this->container->add(
 			SettingsRepository::class,
-			fn (): SettingsRepository => new OptionsSettingsRepository(
-				$this->container->get( FeatureMap::class ),
-				$this->container->get( LicenseGate::class )
-			)
+			function (): SettingsRepository {
+				$core = $this->container->get( OptionsSettingsRepository::class );
+				if ( class_exists( ProSettingsRepository::class ) && class_exists( FeatureMap::class ) ) {
+					// Con la clase ya escrita (W5), PHPStan sabe que implementa la interfaz: el
+					// `instanceof` que dejó W1 para cuando no existía salía siempre verdadero.
+					return new ProSettingsRepository(
+						$core,
+						$this->container->get( FeatureMap::class ),
+						$this->container->get( LicenseGate::class )
+					);
+				}
+				return $core;
+			}
 		)->setShared( true );
 
 		$this->container->add(
@@ -140,6 +175,30 @@ final class Container implements ContainerInterface {
 				if ( class_exists( M0010AddRedemptionRuleProduct::class ) ) {
 					$migrations[] = new M0010AddRedemptionRuleProduct();
 				}
+				// M0011 (points_remaining en transactions) es CORE, no Pro: la expiración
+				// es Pro, pero la columna vive en la tabla de transacciones —que existe en
+				// todos los builds— y quien la mantiene es `WalletService::credit()`, del
+				// núcleo. Gatearla dejaría al free escribiendo contra un esquema sin ella.
+				$migrations[] = new M0011AddPointsRemaining();
+				// M0012 (reason_code/reason_args del ledger, D-17) es CORE por la misma razón que
+				// M0011: la tabla de transacciones existe en todos los builds.
+				$migrations[] = new M0012AddLedgerReasonCode();
+				// M0013 (aviso de vencimiento por lote, P-10) es Pro: la escribe W2.
+				//
+				// W1 dejó un `instanceof Migration` alrededor de M0013 y M0015 porque, sin las clases
+				// escritas, PHPStan L8 no sabía que implementaban `Migration`. Con las clases ya
+				// escritas por W2, PHPStan reporta ese `instanceof` como siempre verdadero (medido:
+				// `instanceof.alwaysTrue`), así que se registran a secas dentro de `class_exists()`.
+				if ( class_exists( M0013AddLotReminderSent::class ) ) {
+					$migrations[] = new M0013AddLotReminderSent();
+				}
+				// M0014 (lifetime_net en balances, D-10/DS-03) es CORE: la columna vive en la
+				// tabla de saldos y la mantiene `WalletService::credit()`.
+				$migrations[] = new M0014AddBalanceLifetimeNet();
+				// M0015 (ventanas de campañas y reglas a UTC, P-03/DS-16) es Pro: la escribe W2.
+				if ( class_exists( M0015ConvertWindowsToUtc::class ) ) {
+					$migrations[] = new M0015ConvertWindowsToUtc();
+				}
 				return new Migrator( $migrations );
 			}
 		)->setShared( true );
@@ -176,17 +235,47 @@ final class Container implements ContainerInterface {
 			static fn (): ExpiryGateway => new CustomTableExpiryGateway()
 		)->setShared( true );
 
+		// La puerta del importador fiel al ledger (ADR-028).
+		$this->container->add(
+			LedgerImport::class,
+			static fn (): LedgerImport => new CustomTableLedgerImport()
+		)->setShared( true );
+
+		// El barrido de vencimiento es Pro (pro/P-25, DS-12, ADR-025): sólo lo consumen
+		// PointsExpiryService y ExpiringSoonPanel, los dos @fs_premium_only.
+		if ( class_exists( CustomTableExpirySweep::class ) && interface_exists( ExpirySweep::class ) ) {
+			$this->container->add(
+				ExpirySweep::class,
+				static fn (): ExpirySweep => new CustomTableExpirySweep()
+			)->setShared( true );
+		}
+
 		$this->container->add(
 			LedgerAnalytics::class,
 			static fn (): LedgerAnalytics => new CustomTableLedgerAnalytics()
 		)->setShared( true );
 
+		// El bloqueo (D-08: `credit_reward()`/`is_blocked()`) y el neto (D-10: una reversa lo
+		// baja) entran acá, en el único punto de estrangulamiento del dinero.
 		$this->container->add(
 			WalletService::class,
-			fn (): WalletService => new WalletService(
-				$this->container->get( BalanceRepository::class ),
-				$this->container->get( TransactionRepository::class )
-			)
+			function (): WalletService {
+				$balances = $this->container->get( BalanceRepository::class );
+				return new WalletService(
+					$balances,
+					$this->container->get( TransactionRepository::class ),
+					$this->container->get( CustomerBlock::class ),
+					$balances instanceof LifetimeNetLedger ? $balances : null,
+					$balances instanceof ConditionalDebit ? $balances : null,
+					$this->container->get( ExpiryGateway::class ),
+					$this->container->get( RoleGate::class )
+				);
+			}
+		)->setShared( true );
+
+		$this->container->add(
+			RoleGate::class,
+			fn (): RoleGate => new RoleGate( $this->container->get( SettingsRepository::class ) )
 		)->setShared( true );
 
 		$this->container->add(
@@ -194,14 +283,25 @@ final class Container implements ContainerInterface {
 			fn (): RedemptionService => new RedemptionService(
 				$this->container->get( WalletService::class ),
 				$this->container->get( SettingsRepository::class ),
-				$this->container->get( CustomerBlock::class )
+				$this->container->get( CustomerBlock::class ),
+				$this->container->get( RoleGate::class )
+			)
+		)->setShared( true );
+
+		$this->container->add(
+			RedemptionCoupon::class,
+			fn (): RedemptionCoupon => new RedemptionCoupon(
+				$this->container->get( SettingsRepository::class ),
+				$this->container->get( RedemptionService::class ),
+				$this->container->get( RedemptionCartHook::class )
 			)
 		)->setShared( true );
 
 		$this->container->add(
 			RedemptionCartHook::class,
 			fn (): RedemptionCartHook => new RedemptionCartHook(
-				$this->container->get( RedemptionService::class )
+				$this->container->get( RedemptionService::class ),
+				$this->container->get( RefundMeasure::class )
 			)
 		)->setShared( true );
 
@@ -209,15 +309,25 @@ final class Container implements ContainerInterface {
 		$this->container->add(
 			YithImporter::class,
 			fn (): YithImporter => new YithImporter(
+				$this->container->get( WalletService::class ),
+				$this->container->get( LedgerImport::class ),
 				$this->container->get( BalanceRepository::class ),
-				$this->container->get( TransactionRepository::class )
+				$this->container->get( BalanceRecalculator::class ),
+				$this->container->get( CustomerBlock::class ),
+				new BulkOrderMeta()
 			)
+		)->setShared( true );
+
+		$this->container->add(
+			YithSettingsImporter::class,
+			static fn (): YithSettingsImporter => new YithSettingsImporter()
 		)->setShared( true );
 
 		$this->container->add(
 			ImportCommand::class,
 			fn (): ImportCommand => new ImportCommand(
-				$this->container->get( YithImporter::class )
+				$this->container->get( YithImporter::class ),
+				$this->container->get( YithSettingsImporter::class )
 			)
 		)->setShared( true );
 
@@ -226,7 +336,8 @@ final class Container implements ContainerInterface {
 			fn (): BalanceRecalculator => new BalanceRecalculator(
 				$this->container->get( LedgerAnalytics::class ),
 				$this->container->get( BalanceRepository::class ),
-				$this->container->get( BalanceDirectory::class )
+				$this->container->get( BalanceDirectory::class ),
+				$this->container->get( ExpiryGateway::class )
 			)
 		)->setShared( true );
 
@@ -237,36 +348,46 @@ final class Container implements ContainerInterface {
 			)
 		)->setShared( true );
 
-		// Licensing — Freemius SDK behind the FreemiusGateway port (hub canon
-		// licensing.md). The SDK owns activation/validation/crypto/grace-period;
+		$this->container->add(
+			AwardOrderCommand::class,
+			fn (): AwardOrderCommand => new AwardOrderCommand(
+				$this->container->get( OrderEarningHook::class )
+			)
+		)->setShared( true );
+
+		// Licensing — Freemius SDK behind the FreemiusGateway port.
+		// The SDK owns activation/validation/crypto/grace-period;
 		// the plugin keeps only the provider-agnostic gating layer.
 		$this->container->add(
 			FreemiusGateway::class,
 			static fn (): FreemiusGateway => new FreemiusSdkGateway()
 		)->setShared( true );
 
-		$this->container->add(
-			FeatureMap::class,
-			static fn (): FeatureMap => new FeatureMap(
-				array(
-					'signup_points'            => 0,
-					'daily_login_points'       => 0,
-					'daily_login_streak_bonus' => 0,
-					'first_order_points'       => 0,
-					'review_points'            => 0,
-					'points_expiration_months' => 0,
-					'birthday_points'          => 0,
-					'referrer_points'          => 0,
-					'referee_points'           => 0,
-					'profile_points'           => 0,
-					'orders_milestone_points'  => 0,
-					'cart_threshold_points'    => 0,
-					'lifetime_spend_points'    => 0,
-					'expiry_reminder_days'     => 0,
-					'notify_points_updated'    => false,
+		// FeatureMap es @fs_premium_only (A-26, DS-12): en el free no existe, y nadie lo pide.
+		if ( class_exists( FeatureMap::class ) ) {
+			$this->container->add(
+				FeatureMap::class,
+				static fn (): FeatureMap => new FeatureMap(
+					array(
+						'signup_points'            => 0,
+						'daily_login_points'       => 0,
+						'daily_login_streak_bonus' => 0,
+						'first_order_points'       => 0,
+						'review_points'            => 0,
+						'points_expiration_months' => 0,
+						'birthday_points'          => 0,
+						'referrer_points'          => 0,
+						'referee_points'           => 0,
+						'profile_points'           => 0,
+						'orders_milestone_points'  => 0,
+						'cart_threshold_points'    => 0,
+						'lifetime_spend_points'    => 0,
+						'expiry_reminder_days'     => 0,
+						'notify_points_updated'    => false,
+					)
 				)
-			)
-		)->setShared( true );
+			)->setShared( true );
+		}
 
 		$this->container->add(
 			LicenseGate::class,

@@ -4,9 +4,9 @@
  * Plugin Name:       Australcode Loyalty Program, Points and Rewards for WooCommerce
  * Plugin URI:        https://points-rewards.australcode.io
  * Description:       Loyalty points and rewards for WooCommerce: earn on purchases with per-product, per-category and per-role rules, redeem points for cart discounts, a My Account rewards area, a floating widget, shortcodes/blocks and dark mode. Pro adds VIP tiers, time-boxed campaigns, signup/daily-login/first-order/review/birthday bonuses, two-sided referrals and points expiration.
- * Version:           1.3.0
+ * Version:           1.5.5
  * Requires at least: 6.5
- * Requires PHP:      8.2
+ * Requires PHP:      8.1
  * Author:            Australcode
  * Author URI:        https://australcode.io
  * License:           GPL-2.0-or-later
@@ -15,7 +15,7 @@
  * Domain Path:       /languages
  * Requires Plugins:  woocommerce
  * WC requires at least: 9.0
- * WC tested up to: 11.0
+ * WC tested up to: 11.2
  *
  * Freemius premium-only: archivos/carpetas de features Pro que el deploy de Freemius
  * remueve del ZIP free de WordPress.org (WP.org no permite features bloqueadas por
@@ -23,7 +23,7 @@
  * clases va detrás de class_exists() (Container/Plugin), y el earning core las consume
  * vía el filtro `acrwd_earning_multiplier` en vez de tiparlas, así el ZIP free no fatala
  * al faltar el archivo. Verificar SIEMPRE el strip sobre el free build generado por
- * Freemius (canon freemius-api-skill/references/dual-zip-build.md).
+ * Freemius: lo Pro se strippea, no se gatea (ver docs/adr/001).
  *
  *
  * @package Australcode\Rewards
@@ -31,9 +31,33 @@
 declare (strict_types = 1);
 use Australcode\Rewards\Activator;
 use Australcode\Rewards\Deactivator;
+use Australcode\Rewards\I18n\CatalogoPropio;
 use Australcode\Rewards\Plugin;
 use Australcode\Rewards\Uninstaller;
 defined( 'ABSPATH' ) || exit;
+/*
+ * --------------------------------------------------------------------------
+ * La SEGUNDA copia de este archivo (ciclo/C-01, ciclo/C-02 ≡ pro/P-15)
+ * --------------------------------------------------------------------------
+ * El free y el premium son este mismo archivo en dos carpetas, y WordPress incluye la segunda con
+ * la primera ya cargada en tres flujos: comprar Pro («Install & activate» del SDK activa el
+ * premium con el free activo), borrar el free sobrante con el premium activo, y volver del premium
+ * al free. Si la segunda copia siguiera de largo, heredaría las constantes de la primera (los
+ * `defined() ||` de abajo) y registraría su activación contra el archivo del OTRO build: el
+ * `Activator` del premium no corría nunca y sus migraciones Pro tampoco.
+ *
+ * Es el patrón de Freemius: la segunda copia sólo le avisa al SDK cuál es su archivo
+ * (`set_basename()`), y el SDK desactiva la otra versión al activar ésta. No registra nada más.
+ * `true` porque este archivo es el premium; el free que genera Freemius lo trae en `false`
+ * (build-free-equiv.sh reproduce ese cambio).
+ */
+if ( function_exists( 'acrwd_fs' ) ) {
+    $acrwd_fs_primera = acrwd_fs();
+    if ( is_object( $acrwd_fs_primera ) && method_exists( $acrwd_fs_primera, 'set_basename' ) ) {
+        $acrwd_fs_primera->set_basename( true, __FILE__ );
+    }
+    return;
+}
 /*
  * This bootstrap file lives in the GLOBAL namespace (not Australcode\Rewards) so
  * the Freemius helper acrwd_fs() is a GLOBAL function — the SDK and the
@@ -53,16 +77,14 @@ defined( 'ABSPATH' ) || exit;
  *
  * Guards `defined() ||`: during the free→premium switch (or vice versa) WordPress
  * can load both main files for an instant; without the guard the second define()
- * emits "already defined" warnings (gotcha #16 of the Australcode family).
+ * emits "already defined" warnings.
  */
-defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.3.0' );
+defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.5.5' );
 defined( 'ACRWD_FILE' ) || define( 'ACRWD_FILE', __FILE__ );
 defined( 'ACRWD_PATH' ) || define( 'ACRWD_PATH', plugin_dir_path( __FILE__ ) );
 defined( 'ACRWD_URL' ) || define( 'ACRWD_URL', plugin_dir_url( __FILE__ ) );
-defined( 'ACRWD_BASENAME' ) || define( 'ACRWD_BASENAME', plugin_basename( __FILE__ ) );
-defined( 'ACRWD_MIN_PHP' ) || define( 'ACRWD_MIN_PHP', '8.2' );
-defined( 'ACRWD_MIN_WP' ) || define( 'ACRWD_MIN_WP', '6.5' );
-defined( 'ACRWD_MIN_WC' ) || define( 'ACRWD_MIN_WC', '9.0' );
+// Sin ACRWD_BASENAME ni ACRWD_MIN_{PHP,WP,WC} (ciclo/C-15): nadie las leía. El piso lo hacen cumplir
+// las cabeceras de arriba (Requires PHP, Requires at least, Requires Plugins), no una constante.
 /*
  * --------------------------------------------------------------------------
  * Composer autoloader
@@ -90,7 +112,7 @@ require $acrwd_autoload;
  * the same store ships an older copy of the kit and loads first, this plugin
  * would render without the primitives its own version added — no error, no log.
  *
- * Canon: wp-plugin-design/references/frontend-kit.md
+ * Canon: references/frontend.md de la skill plugin-wp (australcode-kit).
  */
 require_once ACRWD_PATH . 'assets/acfk/frontkit-loader.php';
 /*
@@ -182,8 +204,9 @@ if ( !function_exists( 'acrwd_fs' ) ) {
  * Internationalization
  * --------------------------------------------------------------------------
  * WordPress.org auto-loads translations for hosted plugins from WP 4.6, but the
- * bundled `.mo` files (es_ES, es_CL) only load when requested explicitly. Priority
- * -1 so the text domain is ready before anything on `init` emits a string.
+ * bundled `.mo` file (es_ES, which every `es_*` locale falls back to — see the filter
+ * below) only loads when requested explicitly. Priority -1 so the text domain is ready
+ * before anything on `init` emits a string.
  */
 add_action( 'init', static function () : void {
     load_plugin_textdomain( 'australcode-points-rewards', false, dirname( plugin_basename( ACRWD_FILE ) ) . '/languages' );
@@ -216,18 +239,12 @@ add_action( 'init', static function () : void {
  * The real fix is upstream: finish importing the catalogue into GlotPress so the
  * pack stops being a downgrade. This only holds the line until then.
  */
-add_filter(
-    'load_textdomain_mofile',
-    static function ( string $mofile, string $domain ) : string {
-        if ( 'australcode-points-rewards' !== $domain ) {
-            return $mofile;
-        }
-        $own = ACRWD_PATH . 'languages/' . $domain . '-' . determine_locale() . '.mo';
-        return ( is_readable( $own ) ? $own : $mofile );
-    },
-    10,
-    2
-);
+/*
+ * El resolvedor de catálogo (toda locale `es_*` cae en el es_ES que viaja en el ZIP, para el .mo
+ * y para los JSON de JS) vive en una clase autoloadeada y NO en una función de este archivo:
+ * ciclo/C-01, ver el docblock de CatalogoPropio.
+ */
+CatalogoPropio::register();
 /*
  * --------------------------------------------------------------------------
  * WooCommerce feature compatibility (declared before WC initializes)
@@ -245,8 +262,10 @@ add_action( 'before_woocommerce_init', static function () : void {
  * Lifecycle hooks
  * --------------------------------------------------------------------------
  */
-register_activation_hook( ACRWD_FILE, array(Activator::class, 'activate') );
-register_deactivation_hook( ACRWD_FILE, array(Deactivator::class, 'deactivate') );
+// `__FILE__` y no `ACRWD_FILE`: la constante tiene guarda `defined() ||`, así que en el request en
+// que conviven dos copias apunta a la PRIMERA (ciclo/C-02).
+register_activation_hook( __FILE__, array(Activator::class, 'activate') );
+register_deactivation_hook( __FILE__, array(Deactivator::class, 'deactivate') );
 /*
  * --------------------------------------------------------------------------
  * Boot

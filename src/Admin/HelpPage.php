@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Australcode\Rewards\Admin;
 
-use Australcode\Rewards\Service\Licensing\LicenseGate;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -30,8 +28,6 @@ final class HelpPage {
 
 	private const CAPABILITY = 'manage_woocommerce';
 
-	public function __construct( private readonly LicenseGate $gate ) {}
-
 	/**
 	 * Customer-facing shortcodes and their Gutenberg block duals. Public + static so
 	 * the anti-drift test can assert it matches the shortcodes actually registered by
@@ -44,7 +40,7 @@ final class HelpPage {
 			array(
 				'tag'   => 'acrwd_balance',
 				'desc'  => __( 'The logged-in customer’s current points balance.', 'australcode-points-rewards' ),
-				'atts'  => 'label, class',
+				'atts'  => 'label, value, class',
 				'block' => __( 'Points Balance', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
@@ -65,21 +61,28 @@ final class HelpPage {
 			array(
 				'tag'   => 'acrwd_redeem',
 				'desc'  => __( 'The “use your points” redeem form for the current cart.', 'australcode-points-rewards' ),
-				'atts'  => '—',
+				'atts'  => 'heading_level, class',
 				'block' => __( 'Redeem Points', 'australcode-points-rewards' ),
+				'pro'   => false,
+			),
+			array(
+				'tag'   => 'acrwd_if_can_redeem',
+				'desc'  => __( 'Wraps content that only customers who can redeem right now see (logged in, a role that redeems, a balance at or above the minimum) — for a “redeem your points in the cart” note in a header or a side cart.', 'australcode-points-rewards' ),
+				'atts'  => '—',
+				'block' => '—',
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_tier',
 				'desc'  => __( 'The customer’s current VIP tier and earning multiplier.', 'australcode-points-rewards' ),
-				'atts'  => '—',
+				'atts'  => 'class',
 				'block' => __( 'VIP Tier', 'australcode-points-rewards' ),
 				'pro'   => true,
 			),
 			array(
 				'tag'   => 'acrwd_referral',
 				'desc'  => __( 'The customer’s referral link and successful-referral count.', 'australcode-points-rewards' ),
-				'atts'  => '—',
+				'atts'  => 'heading_level, class',
 				'block' => __( 'Referral Link', 'australcode-points-rewards' ),
 				'pro'   => true,
 			),
@@ -87,7 +90,12 @@ final class HelpPage {
 	}
 
 	/**
-	 * REST endpoints under the acrwd/v1 namespace.
+	 * REST endpoints under the acrwd/v1 namespace — one row per method+route actually registered
+	 * (api/R-12; W5HelpCatalogoTest derives the registered side from src/Rest).
+	 *
+	 * Las tres de canje FUNCIONAN desde 1.4.0 (api/R-04 ≡ wp-auditor/A-9, ADR-016): el handler carga la
+	 * sesión y el carrito de WooCommerce como la Store API, por `wp-json/` y por `?rest_route=`, con la
+	 * cookie del cliente y el nonce `wp_rest`. Hasta 1.3.x esta ficha decía, con razón, que no.
 	 *
 	 * @return array<int,array{method:string,route:string,access:string,desc:string,pro:bool}>
 	 */
@@ -107,35 +115,35 @@ final class HelpPage {
 				'method' => 'GET',
 				'route'  => '/wallet/transactions',
 				'access' => $logged_in,
-				'desc'   => __( 'The current customer’s ledger (params: limit, offset).', 'australcode-points-rewards' ),
+				'desc'   => __( 'The current customer’s ledger (params: limit 1–100, offset).', 'australcode-points-rewards' ),
 				'pro'    => false,
 			),
 			array(
 				'method' => 'POST',
 				'route'  => '/wallet/adjust',
 				'access' => $admin,
-				'desc'   => __( 'Manually credit or debit a customer (params: user_id, points, reason).', 'australcode-points-rewards' ),
+				'desc'   => __( 'Manually credit or debit a customer (params: user_id, points, reason; notify=false skips the “points adjusted” email).', 'australcode-points-rewards' ),
 				'pro'    => false,
 			),
 			array(
 				'method' => 'GET',
 				'route'  => '/redemption/quote',
 				'access' => $logged_in,
-				'desc'   => __( 'Preview the discount for a points amount — no side effects (param: points).', 'australcode-points-rewards' ),
+				'desc'   => __( 'Preview the discount for a points amount against the customer’s current cart — no side effects (param: points).', 'australcode-points-rewards' ),
 				'pro'    => false,
 			),
 			array(
 				'method' => 'POST',
 				'route'  => '/redemption/apply',
 				'access' => $logged_in,
-				'desc'   => __( 'Store the chosen points on the current cart session (param: points).', 'australcode-points-rewards' ),
+				'desc'   => __( 'Apply points to the customer’s current cart (param: points). The discount shows up in the cart and checkout like any other.', 'australcode-points-rewards' ),
 				'pro'    => false,
 			),
 			array(
 				'method' => 'POST',
 				'route'  => '/redemption/clear',
 				'access' => $logged_in,
-				'desc'   => __( 'Remove the redemption from the cart session.', 'australcode-points-rewards' ),
+				'desc'   => __( 'Remove the points applied to the customer’s current cart.', 'australcode-points-rewards' ),
 				'pro'    => false,
 			),
 			array(
@@ -149,7 +157,14 @@ final class HelpPage {
 				'method' => 'POST',
 				'route'  => '/tiers',
 				'access' => $admin,
-				'desc'   => __( 'Create a VIP tier (params: name, threshold_points, multiplier, sort_order).', 'australcode-points-rewards' ),
+				'desc'   => __( 'Create a VIP tier (params: name, threshold_points, multiplier, sort_order, badge_color, badge_icon).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'PUT/PATCH',
+				'route'  => '/tiers/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Update a VIP tier (the same params; send only the ones that change).', 'australcode-points-rewards' ),
 				'pro'    => true,
 			),
 			array(
@@ -181,10 +196,73 @@ final class HelpPage {
 				'pro'    => true,
 			),
 			array(
+				'method' => 'PUT/PATCH',
+				'route'  => '/campaigns/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Update a campaign (the same params; send only the ones that change).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
 				'method' => 'DELETE',
 				'route'  => '/campaigns/{id}',
 				'access' => $admin,
 				'desc'   => __( 'Delete a campaign.', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'GET',
+				'route'  => '/earning-rules',
+				'access' => $admin,
+				'desc'   => __( 'List earning rules.', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'POST',
+				'route'  => '/earning-rules',
+				'access' => $admin,
+				'desc'   => __( 'Create an earning rule (params: name, priority, effect_type, effect_value, conditions, starts_at, ends_at, active).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'PUT/PATCH',
+				'route'  => '/earning-rules/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Update an earning rule (the same params; send only the ones that change).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'DELETE',
+				'route'  => '/earning-rules/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Delete an earning rule.', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'GET',
+				'route'  => '/redemption-rules',
+				'access' => $admin,
+				'desc'   => __( 'List redemption rules (points-for-coupon rewards).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'POST',
+				'route'  => '/redemption-rules',
+				'access' => $admin,
+				'desc'   => __( 'Create a redemption rule (params: name, type, points_cost, value, restrictions, product_id, active).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'PUT/PATCH',
+				'route'  => '/redemption-rules/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Update a redemption rule (the same params; send only the ones that change).', 'australcode-points-rewards' ),
+				'pro'    => true,
+			),
+			array(
+				'method' => 'DELETE',
+				'route'  => '/redemption-rules/{id}',
+				'access' => $admin,
+				'desc'   => __( 'Delete a redemption rule.', 'australcode-points-rewards' ),
 				'pro'    => true,
 			),
 		);
@@ -211,6 +289,24 @@ final class HelpPage {
 				'desc'      => __( 'Customise the per-role earning multiplier for a customer.', 'australcode-points-rewards' ),
 			),
 			array(
+				'hook'      => 'acrwd_user_can_earn',
+				'type'      => 'filter',
+				'signature' => '( bool $allowed, int $user_id )',
+				'desc'      => __( 'Decide whether a customer earns points, after the "Roles that earn" setting.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_user_can_redeem',
+				'type'      => 'filter',
+				'signature' => '( bool $allowed, int $user_id )',
+				'desc'      => __( 'Decide whether a customer can redeem points, after the "Roles that redeem" setting.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_redemption_coupon_code',
+				'type'      => 'filter',
+				'signature' => '( string $code )',
+				'desc'      => __( 'Change the code of the virtual coupon used when points are redeemed as a coupon.', 'australcode-points-rewards' ),
+			),
+			array(
 				'hook'      => 'acrwd_earning_bonus_points',
 				'type'      => 'filter',
 				'signature' => '( int $bonus, int $user_id, WC_Order $order )',
@@ -219,8 +315,68 @@ final class HelpPage {
 			array(
 				'hook'      => 'acrwd_order_earned_points',
 				'type'      => 'filter',
-				'signature' => '( int $fallback, WC_Order $order )',
-				'desc'      => __( 'Read the points an order earned (ledger amount once awarded, otherwise a preview) — e.g. to show the figure on the thank-you page.', 'australcode-points-rewards' ),
+				'signature' => '( int $fallback, WC_Order|int $order )',
+				'desc'      => __( 'Read the points an order earned — the ledger amount once awarded (0 once reverted or for a guest order), otherwise a preview — e.g. to show the figure on the thank-you page. Accepts the order or its id.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_estimate_multiplier',
+				'type'      => 'filter',
+				'signature' => '( int $points, int $user_id )',
+				'desc'      => __( 'Apply multipliers to an ESTIMATE shown before there is an order (“Earn X points” on the product page, “You’ll earn X” in the cart). Pro applies the tier (10) and the running campaign (20) here.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_earn_expires_at',
+				'type'      => 'filter',
+				'signature' => '( ?string $expires_at, ?WC_Order $order, ?string $earned_at )',
+				'desc'      => __( 'The expiry date (UTC, Y-m-d H:i:s) of a new lot of points, or null for never. $earned_at is the date the lot counts from (null means now; the YITH history import passes the original date). Pro answers with the store’s expiration policy; without a listener points never expire.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_text',
+				'type'      => 'filter',
+				'signature' => '( string $text, string $key, array $ctx )',
+				'desc'      => __( 'Change a storefront text by key (earn_product, earn_guest, earn_line, redeem_offer, redeem_applied, redeem_success, redemption_fee_name, order_email). The Appearance tab edits the same keys, and acrwd_text_{key} filters a single one; placeholders like {points} stay available.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_widget_atts',
+				'type'      => 'filter',
+				'signature' => '( array $atts, string $surface )',
+				'desc'      => __( 'Change the resolved attributes of a storefront surface (balance, history, earn-message, redeem, rewards, widget, tier, referral) before its data is loaded.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_widget_data',
+				'type'      => 'filter',
+				'signature' => '( array $data, string $surface, array $atts )',
+				'desc'      => __( 'Change the data a storefront surface is about to render.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_wrapper_classes',
+				'type'      => 'filter',
+				'signature' => '( string[] $classes, string $surface, array $atts )',
+				'desc'      => __( 'Add or remove CSS classes on the root element of a storefront surface.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_widget_html',
+				'type'      => 'filter',
+				'signature' => '( string $html, string $surface, array $atts, array $data )',
+				'desc'      => __( 'Post-process the final HTML of a storefront surface. The result is escaped again.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_before_render',
+				'type'      => 'action',
+				'signature' => '( string $surface, array $atts, array $data )',
+				'desc'      => __( 'Print markup right before a storefront surface.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_after_render',
+				'type'      => 'action',
+				'signature' => '( string $surface, array $atts, array $data )',
+				'desc'      => __( 'Print markup right after a storefront surface.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_locate_template',
+				'type'      => 'filter',
+				'signature' => '( string $path, string $name )',
+				'desc'      => __( 'The path of a storefront template. By default a copy in your (child) theme’s acrwd/ folder wins over the plugin’s templates/frontend/.', 'australcode-points-rewards' ),
 			),
 			array(
 				'hook'      => 'acrwd_account_endpoint',
@@ -233,6 +389,12 @@ final class HelpPage {
 				'type'      => 'filter',
 				'signature' => '( bool $should )',
 				'desc'      => __( 'Force-load the storefront CSS where the plugin cannot detect it automatically (some page builders).', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_points_credited',
+				'type'      => 'action',
+				'signature' => '( int $user_id, int $points, TransactionType $type, ?int $order_id, string $reason_code )',
+				'desc'      => __( 'Fires after ANY movement of a customer’s balance — orders, bonuses, adjustments, imports, reversals. $points is signed. The one to listen to if you mirror balances somewhere else.', 'australcode-points-rewards' ),
 			),
 			array(
 				'hook'      => 'acrwd_points_earned',
@@ -256,7 +418,7 @@ final class HelpPage {
 				'hook'      => 'acrwd_points_adjusted',
 				'type'      => 'action',
 				'signature' => '( int $user_id, int $points )',
-				'desc'      => __( 'Fires after you adjust a customer’s balance by hand on the Customers screen. The points are signed: positive added, negative removed.', 'australcode-points-rewards' ),
+				'desc'      => __( 'Fires after a single manual adjustment — on the Customers screen, or via POST /wallet/adjust unless it is sent with notify=false. Bulk actions and CSV imports do not fire it. The points are signed: positive added, negative removed.', 'australcode-points-rewards' ),
 			),
 			array(
 				'hook'      => 'acrwd_email_points_expiring',
@@ -270,6 +432,18 @@ final class HelpPage {
 				'signature' => '( string $label, string $tier_id )',
 				'desc'      => __( 'Supply the display label for a VIP tier id (Pro answers this) — useful if you render tiers in your own template.', 'australcode-points-rewards' ),
 			),
+			array(
+				'hook'      => 'acrwd_customers_csv_columns',
+				'type'      => 'filter',
+				'signature' => '( array $columns )',
+				'desc'      => __( 'Add columns to the Customers CSV export: each entry is a header plus a callable that receives the Balance and returns the cell. Cells are formula-neutralised. Pro adds “Tier” here.', 'australcode-points-rewards' ),
+			),
+			array(
+				'hook'      => 'acrwd_admin_dashboard_panels',
+				'type'      => 'action',
+				'signature' => '( int $now_ts )',
+				'desc'      => __( 'Print your own card in the Dashboard panel row, after “Top movers”. Pro renders “Expiring soon” here.', 'australcode-points-rewards' ),
+			),
 		);
 	}
 
@@ -280,7 +454,12 @@ final class HelpPage {
 
 		echo '<div class="wrap acds-root acrwd-page"><div class="acds-wrap">';
 		$this->render_page_header(
-			__( 'Help', 'australcode-points-rewards' ),
+			// El ítem del menú y el <title> ya decían «Developers» desde el rename que
+			// argumenta AdminMenu::menu_labels() — «Help» manda a un comerciante a
+			// documentación de integración y le hace concluir que el plugin no lo ayuda,
+			// y el nombre es una promesa. El H2 se había quedado atrás, que es el único
+			// lugar donde el usuario mira después de hacer clic.
+			__( 'Developers', 'australcode-points-rewards' ),
 			__( 'Shortcodes, blocks, the REST API and developer hooks — everything to place and extend your rewards program.', 'australcode-points-rewards' ),
 			$this->dashboard_back_action()
 		);
@@ -316,9 +495,9 @@ final class HelpPage {
 		}
 
 		echo '</tbody></table>';
-		if ( ! $this->gate->is_pro_active() ) {
-			echo '<p class="acds-muted">' . esc_html__( 'Shortcodes marked Pro render only with an active Pro license.', 'australcode-points-rewards' ) . '</p>';
-		}
+		// Sin la nota «Shortcodes marked Pro render only with an active Pro license» (wp-auditor/A-26,
+		// DS-12): era un check de licencia en un archivo free, y el badge «Pro» de cada fila ya dice
+		// que es Pro.
 		echo '</div></div>';
 	}
 

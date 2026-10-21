@@ -7,6 +7,7 @@ namespace Australcode\Rewards\Service;
 use Australcode\Rewards\Domain\Wallet\Balance;
 use Australcode\Rewards\Domain\Wallet\BalanceDirectory;
 use Australcode\Rewards\Domain\Wallet\BalanceRepository;
+use Australcode\Rewards\Domain\Wallet\ExpiryGateway;
 use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
 use Australcode\Rewards\Domain\Wallet\LedgerTotals;
 
@@ -36,6 +37,7 @@ final class BalanceRecalculator {
 		private readonly LedgerAnalytics $analytics,
 		private readonly BalanceRepository $balances,
 		private readonly BalanceDirectory $directory,
+		private readonly ExpiryGateway $lotes,
 	) {
 	}
 
@@ -43,7 +45,7 @@ final class BalanceRecalculator {
 	 * @param int|null $user_id One user, or null for every wallet.
 	 * @param bool     $dry_run Report only; write nothing.
 	 *
-	 * @return array{checked:int,drifted:int,repaired:int,details:array<int,array{user_id:int,from:string,to:string}>}
+	 * @return array{checked:int,drifted:int,repaired:int,lots:int,details:array<int,array{user_id:int,from:string,to:string}>}
 	 */
 	public function run( ?int $user_id = null, bool $dry_run = false ): array {
 		$ledger = array();
@@ -98,15 +100,26 @@ final class BalanceRecalculator {
 					// the ledger. Recomputing it here would silently demote customers
 					// on a free build, where nothing would ever put it back.
 					tier_id: $stored->tier_id,
+					lifetime_net: $totals->lifetime_net,
 				)
 			);
 			++$repaired;
 		}
 
+		// Y los LOTES, que son la otra mitad de «reparado». El saldo sale de sumar deltas,
+		// así que un ledger sano lo deja correcto — pero `points_remaining` se mantiene por
+		// escritura, y una fila insertada fuera de `insert()` (un importador, una
+		// restauración de base) no lo actualiza. Sin esta pasada, `recalc` devolvía una
+		// tienda que se cree reparada y vuelve a expirar puntos ya gastados.
+		// dinero/D-23 ≡ api/R-16: el dry-run CUENTA los lotes que la corrida real reescribiría, sin
+		// escribirlos. Antes fijaba 0 y podía decir «every balance agrees» con lotes mal.
+		$lotes_reescritos = $this->lotes->rebuild_lots( $user_id, $dry_run );
+
 		return array(
 			'checked'  => $checked,
 			'drifted'  => $drifted,
 			'repaired' => $repaired,
+			'lots'     => $lotes_reescritos,
 			'details'  => $details,
 		);
 	}
@@ -130,19 +143,21 @@ final class BalanceRecalculator {
 
 	private function describe_balance( Balance $balance ): string {
 		return sprintf(
-			'%d (earned %d, redeemed %d)',
+			'%d (earned %d, redeemed %d, net %d)',
 			$balance->points_balance,
 			$balance->lifetime_earned,
-			$balance->lifetime_redeemed
+			$balance->lifetime_redeemed,
+			$balance->lifetime_net
 		);
 	}
 
 	private function describe_totals( LedgerTotals $totals ): string {
 		return sprintf(
-			'%d (earned %d, redeemed %d)',
+			'%d (earned %d, redeemed %d, net %d)',
 			$totals->points_balance,
 			$totals->lifetime_earned,
-			$totals->lifetime_redeemed
+			$totals->lifetime_redeemed,
+			$totals->lifetime_net
 		);
 	}
 }

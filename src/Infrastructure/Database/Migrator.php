@@ -13,11 +13,20 @@ defined( 'ABSPATH' ) || exit;
  * (wp_acrwd_migrations) before running anything, then applies pending
  * migrations in ascending version order. Idempotent: already-applied versions
  * are skipped, so it is safe to call on every boot.
+ *
+ * 🔴 UNA MIGRACIÓN QUE FALLÓ NO SE REGISTRA (ciclo/C-04). `up()` no devuelve nada y `dbDelta` /
+ * `ALTER` fallan en SILENCIO —dejan `$wpdb->last_error` y siguen—, y esto registraba la versión
+ * igual: una migración rota quedaba «aplicada» para siempre y nadie la reintentaba. Ahora la
+ * post-condición es la del propio wpdb: si `up()` tira o deja un error de base, la versión NO se
+ * registra, las siguientes no corren sobre un esquema a medias, y `migrate()` devuelve false para
+ * que el boot no selle el build (el request siguiente reintenta).
  */
 final class Migrator {
 
 	/** @var Migration[] */
 	private array $migrations;
+
+	private string $last_failure = '';
 
 	/**
 	 * @param Migration[] $migrations
@@ -30,7 +39,26 @@ final class Migrator {
 		$this->migrations = $migrations;
 	}
 
-	public function migrate(): void {
+	/**
+	 * Las versiones REGISTRADAS en este build, en orden: `1,2,3,…`.
+	 *
+	 * Es el sello que pide e2e-ciclo/N-02: dos builds de la misma versión pueden registrar
+	 * migraciones distintas (el free no trae las Pro; un build de la tanda suma M0013 sin tocar la
+	 * versión), y la guarda del boot tiene que ver esa diferencia. Legible a propósito: en un
+	 * `wp option get` se ve qué registró el build que selló.
+	 */
+	public function fingerprint(): string {
+		return implode( ',', array_map( static fn ( Migration $m ): string => (string) $m->version(), $this->migrations ) );
+	}
+
+	/**
+	 * Aplica las pendientes. true si quedaron todas aplicadas; false si una falló (y ésa y las
+	 * siguientes quedan pendientes).
+	 */
+	public function migrate(): bool {
+		global $wpdb;
+
+		$this->last_failure = '';
 		$this->ensure_control_table();
 		$applied = $this->applied_versions();
 
@@ -38,9 +66,44 @@ final class Migrator {
 			if ( in_array( $migration->version(), $applied, true ) ) {
 				continue;
 			}
-			$migration->up();
+
+			$wpdb->last_error = '';
+			try {
+				$migration->up();
+			} catch ( \Throwable $e ) {
+				$this->last_failure = sprintf( 'M%04d: %s', $migration->version(), $e->getMessage() );
+				return false;
+			}
+			if ( '' !== self::db_error() ) {
+				$this->last_failure = sprintf( 'M%04d: %s', $migration->version(), self::db_error() );
+				return false;
+			}
+
 			$this->record_applied( $migration );
+			if ( '' !== self::db_error() ) {
+				$this->last_failure = sprintf( 'M%04d (registro): %s', $migration->version(), self::db_error() );
+				return false;
+			}
 		}
+
+		return true;
+	}
+
+	/**
+	 * El último error de la base. Una función aparte y no la propiedad leída en línea: después de
+	 * `$wpdb->last_error = ''` el análisis estático da por hecho que sigue vacía, y la llamada a
+	 * `up()` es justo lo que la cambia.
+	 */
+	private static function db_error(): string {
+		global $wpdb;
+		return (string) $wpdb->last_error;
+	}
+
+	/**
+	 * Qué falló en la última corrida (`M0013: <error de la base>`), o '' si nada.
+	 */
+	public function last_failure(): string {
+		return $this->last_failure;
 	}
 
 	private function ensure_control_table(): void {

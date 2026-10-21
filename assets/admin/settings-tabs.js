@@ -29,7 +29,15 @@
 
 	container.classList.add( 'acrwd-tabs-js' );
 
+	// El campo que le dice al servidor desde qué pestaña se guardó. Un `#hash` no viaja
+	// en una petición HTTP, así que sin esto el redirect de vuelta aterriza siempre en
+	// la primera pestaña — que es lo que hacía perder de vista lo recién guardado.
+	var activeField = document.getElementById( 'acrwd-active-tab' );
+
 	function activate( id, fromClick ) {
+		if ( activeField ) {
+			activeField.value = id;
+		}
 		tabs.forEach( function ( tab ) {
 			// El Admin Kit estiliza el tab activo por `[aria-selected="true"]`, no por una
 			// clase — así que el atributo ARIA dejó de ser decoración y es el estado.

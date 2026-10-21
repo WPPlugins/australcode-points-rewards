@@ -8,9 +8,7 @@ use Australcode\Rewards\Domain\Settings\Settings;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
 use Australcode\Rewards\Domain\Wallet\Balance;
 use Australcode\Rewards\Domain\Wallet\BalanceDirectory;
-use Australcode\Rewards\Domain\Wallet\ExpiryGateway;
 use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
-use Australcode\Rewards\Service\Licensing\LicenseGate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,7 +21,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * The Dashboard leads with a hero metric (points in circulation) + 30-day trend
  * delta + an inline server-rendered sparkline, then demoted secondary KPIs and
- * an actionable band (top earners, top movers, expiring soon). It absorbed the
+ * an actionable band (top earners, top movers, and the panels other code adds through
+ * `acrwd_admin_dashboard_panels` — the Pro «Expiring soon»). It absorbed the
  * former standalone "Reports" page, which only mirrored a subset of these.
  */
 final class AdminMenu {
@@ -43,9 +42,8 @@ final class AdminMenu {
 		private readonly ImportPage $import_page,
 		private readonly HelpPage $help_page,
 		private readonly BalanceDirectory $balances,
-		private readonly LicenseGate $gate,
+		private readonly UpgradePage $upgrade,
 		private readonly LedgerAnalytics $analytics,
-		private readonly ExpiryGateway $expiry,
 	) {
 	}
 
@@ -83,7 +81,11 @@ final class AdminMenu {
 			'acrwd-customers' => __( 'Customers', 'australcode-points-rewards' ),
 			'acrwd-settings'  => __( 'Settings', 'australcode-points-rewards' ),
 			'acrwd-import'    => __( 'Import', 'australcode-points-rewards' ),
-			'acrwd-help'      => __( 'Help', 'australcode-points-rewards' ),
+			// «Developers» y no «Help»: sus tres secciones son Shortcodes & blocks, REST API y
+			// developer hooks, con decenas de bloques de código. Un comerciante que hace clic
+			// en «Help» buscando ayuda con SU problema aterriza en documentación de
+			// integración y concluye que el plugin no lo ayuda. El nombre es una promesa.
+			'acrwd-help'      => __( 'Developers', 'australcode-points-rewards' ),
 		);
 
 		$callbacks = array(
@@ -122,7 +124,7 @@ final class AdminMenu {
 	 * vía `mask` + `background-color:currentColor`. Así el icono **recolorea** como los
 	 * dashicons nativos (gris inactivo → blanco en hover/activo, adapta a esquemas), a
 	 * diferencia del data-URI como background-image que WP NO recolorea. Fallback al
-	 * dashicon si el asset falta. Espejo del back-in-stock (canon de familia 8.121).
+	 * dashicon si el asset falta. Espejo del back-in-stock: es canon de familia.
 	 */
 	private function menu_icon(): string {
 		$svg = ACRWD_PATH . 'assets/img/glyph-menu.svg';
@@ -131,7 +133,7 @@ final class AdminMenu {
 
 	/**
 	 * CSS del icono del menú (estrella): delega al parcial canónico del Admin Kit
-	 * (`assets/acds/menu-icon.php`, B-136 / kit ≥v1.1.19) que pinta el glyph con
+	 * (`assets/acds/menu-icon.php`, kit ≥v1.1.19) que pinta el glyph con
 	 * `mask` + `currentColor` → recolorea en todos los estados. Antes vivía inline
 	 * acá; centralizado en el kit para no reinventarlo.
 	 */
@@ -143,30 +145,15 @@ final class AdminMenu {
 	}
 
 	public function render_dashboard(): void {
+		$this->quizas_descartar_quickstart();
+
 		$totals   = $this->balances->totals();
 		$settings = $this->settings->get();
 		$plural   = $settings->points_label_plural;
-		$is_pro   = $this->gate->is_pro_active();
-		$tier     = $this->gate->tier();
-		if ( $is_pro && null !== $tier ) {
-			$license = $tier->label();
-		} elseif ( $this->gate->needs_premium_build() ) {
-			// Bought, premium build not installed yet. Neither "Pro" (the code is
-			// not on disk) nor "Free" (they paid) — name the step that is missing,
-			// instead of contradicting the SDK's own notice on the same screen.
-			$license = __( 'Pro — install pending', 'australcode-points-rewards' );
-		} elseif ( $this->gate->has_lapsed_license() ) {
-			// Cuarto estado: pagó, la licencia venció, y el plan 52006 tiene
-			// is_block_features:true, o sea las features Pro se apagan al vencer.
-			// Llamarle «Free» es EL MISMO defecto que motivó el tercer estado — le
-			// dice a alguien que compró que nunca compró, y lo manda al pitch de
-			// adquisición en vez de a renovar. UpgradePage::header_sub() ya cubre
-			// los cuatro estados, así que sin esto las dos superficies admin se
-			// contradicen. Solo copy: el gating sigue siendo is_pro_active().
-			$license = __( 'Pro — expired', 'australcode-points-rewards' );
-		} else {
-			$license = __( 'Free', 'australcode-points-rewards' );
-		}
+		// El estado de la licencia lo dice la superficie de upgrade (wp-auditor/A-26): este archivo
+		// es core y no consulta la licencia.
+		$license     = $this->upgrade->license_label();
+		$is_pro      = 'pro' === $this->upgrade->license_state();
 		$outstanding = (int) $totals['outstanding'];
 
 		$now_ts = time();
@@ -195,21 +182,66 @@ final class AdminMenu {
 
 		echo '<div class="acrwd-dash-cols">';
 		$this->render_top_movers( $now_ts );
-		if ( $is_pro && $settings->points_expiration_months > 0 ) {
-			$this->render_expiring( $now_ts );
-		}
+		/**
+		 * Fires inside the dashboard's panel row, after «Top movers» — print your own
+		 * `.acds-surface.acrwd-dash-panel` card. The Pro «Expiring soon» panel renders here; the free
+		 * build has no listener. Added in 1.4.0.
+		 *
+		 * @hook acrwd_admin_dashboard_panels action ( int $now_ts )
+		 *
+		 * @param int $now_ts The timestamp the other dashboard panels were measured at.
+		 */
+		do_action( 'acrwd_admin_dashboard_panels', $now_ts );
 		echo '</div>';
 
 		echo '</div></div>';
 	}
 
 	/**
-	 * Quick-start checklist (A-102). Guides a new store through the few steps to
-	 * get the program running, and disappears once the essentials are in place
-	 * (earning rate set + customers collecting points) so established stores see
-	 * a clean dashboard.
+	 * Atiende el descarte del panel de arranque.
+	 *
+	 * Vive en el render de la pantalla y no en `admin_post`, por la misma razón que
+	 * `handle_apply()` del carrito vive en `wp_loaded`: es una preferencia de vista de UN
+	 * usuario, no una mutación de datos de la tienda, y redirigirla a otro endpoint para
+	 * volver acá cuesta más de lo que aporta. El nonce igual se verifica: sin él, un enlace
+	 * ajeno podría esconderle el panel a un administrador.
+	 */
+	private function quizas_descartar_quickstart(): void {
+		if ( ! isset( $_GET['acrwd_quickstart'] ) || 'dismiss' !== $_GET['acrwd_quickstart'] ) {
+			return;
+		}
+		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), self::QUICKSTART_DISMISSED ) ) {
+			return;
+		}
+		update_user_meta( get_current_user_id(), self::QUICKSTART_DISMISSED, 1 );
+	}
+
+	/** Meta por usuario: el panel de arranque se descartó a mano. */
+	public const QUICKSTART_DISMISSED = '_acrwd_quickstart_dismissed';
+
+	/**
+	 * Panel de arranque (A-102): dónde empezar, no una lista de tareas obligatorias.
+	 *
+	 * 🔴 QUÉ DEFECTO CIERRA. El copy prometía «This panel hides itself once the essentials
+	 * are set», pero la condición de cierre era `$rate_set && $has_members`, y `has_members`
+	 * NO ES UN AJUSTE: es conducta del cliente. Encima `points_per_currency_unit` nace en
+	 * 1.0, así que el primer ítem venía TILDADO por el default, el segundo no tenía acción, y
+	 * el tercero decía «(optional)». O sea: cero pasos accionables obligatorios y ninguna
+	 * forma de descartar el panel. En una tienda de bajo tráfico quedaba arriba del dashboard
+	 * durante semanas, y desapareció en el instante en que la primera orden acreditó puntos.
+	 *
+	 * Que el plugin funcione con defaults sensatos está BIEN y es lo que pide el canon. El
+	 * problema era el checklist encima, que no dirigía nada y no se podía cerrar.
+	 *
+	 * Dos cambios: el panel se puede DESCARTAR —la salida que le faltaba—, y el paso que
+	 * dependía de la conducta del cliente pasa a ser una acción del comerciante: mirar dónde
+	 * aparece el programa en su tienda.
 	 */
 	private function render_quickstart( Settings $settings, int $members, bool $is_pro ): void {
+		if ( get_user_meta( get_current_user_id(), self::QUICKSTART_DISMISSED, true ) ) {
+			return;
+		}
+
 		$rate_set    = $settings->points_per_currency_unit > 0;
 		$has_members = $members > 0;
 
@@ -217,9 +249,17 @@ final class AdminMenu {
 			return;
 		}
 
+		$descartar = wp_nonce_url(
+			add_query_arg( 'acrwd_quickstart', 'dismiss', admin_url( 'admin.php?page=acrwd' ) ),
+			self::QUICKSTART_DISMISSED
+		);
+
 		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Quick start', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<p class="acds-muted">' . esc_html__( 'A few steps to get your rewards program running. This panel hides itself once the essentials are set.', 'australcode-points-rewards' ) . '</p>';
+			. esc_html__( 'Quick start', 'australcode-points-rewards' ) . '</h2>'
+			. '<a class="acds-btn acds-btn--secondary acds-btn--sm" href="' . esc_url( $descartar ) . '">'
+			. esc_html__( 'Dismiss', 'australcode-points-rewards' ) . '</a>'
+			. '</div><div class="acds-surface__body">';
+		echo '<p class="acds-muted">' . esc_html__( 'Where to start with your rewards program. The plugin already works with sensible defaults — these are the choices worth reviewing. Dismiss this panel whenever you are done.', 'australcode-points-rewards' ) . '</p>';
 
 		$this->checklist_item(
 			$rate_set,
@@ -227,16 +267,21 @@ final class AdminMenu {
 			admin_url( 'admin.php?page=acrwd-settings' ),
 			__( 'Configure earning', 'australcode-points-rewards' )
 		);
+		// Este ítem NUNCA se marca solo, y es a propósito: no existe —ni debería— un flag de
+		// «ya revisé dónde aparece». Es una decisión que vale la pena mirar, no una tarea con
+		// estado, así que ofrece su acción siempre. Antes colgaba de `$has_members`, que es
+		// conducta del CLIENTE y no algo que el comerciante pueda hacer: un ítem que sólo se
+		// tilda cuando alguien compra no dirige nada. La salida del panel es Dismiss.
 		$this->checklist_item(
-			$has_members,
-			__( 'Customers are collecting points', 'australcode-points-rewards' ),
-			'',
-			''
+			false,
+			__( 'Choose where the program appears on your storefront', 'australcode-points-rewards' ),
+			admin_url( 'admin.php?page=acrwd-settings#acrwd-tab-display' ),
+			__( 'Review display', 'australcode-points-rewards' )
 		);
 		$this->checklist_item(
 			$is_pro,
 			__( 'Activate Pro to unlock bonuses, tiers, referrals and campaigns (optional)', 'australcode-points-rewards' ),
-			UpgradeCta::can_manage_license() ? $this->gate->upgrade_url() : '',
+			UpgradeCta::can_manage_license() ? $this->upgrade->upgrade_url() : '',
 			UpgradeCta::can_manage_license() ? __( 'Manage license', 'australcode-points-rewards' ) : ''
 		);
 
@@ -257,7 +302,7 @@ final class AdminMenu {
 	/**
 	 * Hero band: the dominant "points in circulation" metric with its 30-day trend
 	 * delta, and an inline sparkline of the outstanding-balance trajectory. One
-	 * headline answers "is the program growing?" — not five flat counters (L-026).
+	 * headline answers "is the program growing?" — not five flat counters.
 	 *
 	 * @param array<string,int> $series Net points per 'Y-m-d', gaps allowed.
 	 */
@@ -272,7 +317,15 @@ final class AdminMenu {
 		echo '<div class="acrwd-hero__row"><span class="acrwd-hero__value">' . esc_html( number_format_i18n( $outstanding ) ) . '</span>';
 		echo $this->delta_badge( (int) $net, (int) $base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- returns pre-escaped markup.
 		echo '</div>';
-		echo '<div class="acrwd-hero__sub">' . esc_html__( 'vs. the previous 30 days', 'australcode-points-rewards' ) . '</div>';
+		// El pie va con la MISMA condición que el badge. `delta_badge()` devuelve '' cuando
+		// no hubo movimiento, pero el pie se imprimía siempre: con la tienda vacía quedaba
+		// «Outstanding points / 0 / vs. the previous 30 days», un pie comparativo sin nada
+		// con qué comparar. Y aparece SÓLO cuando no hubo movimiento en 30 días — o sea,
+		// exactamente en el primer arranque— y desaparece apenas hay datos. Por eso
+		// sobrevivió: quien prueba con datos nunca lo ve.
+		if ( 0 !== (int) $net ) {
+			echo '<div class="acrwd-hero__sub">' . esc_html__( 'vs. the previous 30 days', 'australcode-points-rewards' ) . '</div>';
+		}
 		echo '</div>';
 		echo '<div class="acrwd-hero__spark">';
 		echo '<div class="acrwd-hero__spark-label">' . esc_html__( 'Trend · last 30 days', 'australcode-points-rewards' ) . '</div>';
@@ -416,36 +469,6 @@ final class AdminMenu {
 				$cls  = $net >= 0 ? 'acrwd-feed__num--up' : 'acrwd-feed__num--down';
 				echo '<li class="acrwd-feed__row"><span>' . esc_html( $this->display_name( (int) $mover['user_id'] ) ) . '</span>';
 				echo '<span class="acrwd-feed__num ' . esc_attr( $cls ) . '">' . esc_html( $sign . number_format_i18n( abs( $net ) ) ) . '</span></li>';
-			}
-			echo '</ul>';
-		}
-		echo '</div></div>';
-	}
-
-	/**
-	 * Expiring soon (Pro) — Earn batches due to expire in the next 30 days, so the
-	 * merchant can nudge customers before they lose points.
-	 */
-	private function render_expiring( int $now_ts ): void {
-		$upcoming = $this->expiry->upcoming(
-			gmdate( 'Y-m-d H:i:s', $now_ts ),
-			gmdate( 'Y-m-d H:i:s', $now_ts + 30 * DAY_IN_SECONDS ),
-			self::DASH_TOP
-		);
-		$fmt      = (string) get_option( 'date_format' );
-
-		echo '<div class="acds-surface acrwd-dash-panel"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Expiring soon', 'australcode-points-rewards' ) . ' <span class="acds-badge acds-badge--pro">' . esc_html__( 'Pro', 'australcode-points-rewards' ) . '</span></h2>'
-			. '<span class="acrwd-surface-meta">' . esc_html__( 'next 30 days', 'australcode-points-rewards' ) . '</span></div><div class="acds-surface__body">';
-
-		if ( array() === $upcoming ) {
-			echo '<p class="acds-muted">' . esc_html__( 'No points expiring in the next 30 days.', 'australcode-points-rewards' ) . '</p>';
-		} else {
-			echo '<ul class="acrwd-feed">';
-			foreach ( $upcoming as $tx ) {
-				$when = null !== $tx->expires_at ? (string) mysql2date( $fmt, $tx->expires_at ) : '';
-				echo '<li class="acrwd-feed__row"><span>' . esc_html( $this->display_name( $tx->user_id ) ) . '</span>';
-				echo '<span class="acrwd-feed__meta">' . esc_html( number_format_i18n( $tx->points_delta ) . ' · ' . $when ) . '</span></li>';
 			}
 			echo '</ul>';
 		}

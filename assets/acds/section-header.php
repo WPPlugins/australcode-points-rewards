@@ -1,6 +1,6 @@
 <?php
 /**
- * Australcode Admin Kit — section header (Opción 2 / app-bar, decisión 8.121).
+ * Australcode Admin Kit — section header (Opción 2 / app-bar, la app-bar (Opción 2)).
  *
  * Hermano de page-header.php. El page-header es la barra de identidad del
  * PLUGIN (icon-256 del producto + nombre EN constante + versión + tabs); este
@@ -20,7 +20,7 @@
  *
  * Cuerpo en function-scope (IIFE + get_defined_vars): los locales del parcial
  * viven en el closure, NO en el scope global del include → 0
- * WordPress.NamingConventions.PrefixAllGlobals en el plugin consumidor (B-117),
+ * WordPress.NamingConventions.PrefixAllGlobals en el plugin consumidor,
  * igual que page-header.php. El host setea $acds_section_* y hace require;
  * get_defined_vars() se los pasa al closure como $acds_ctx.
  *
@@ -47,7 +47,8 @@ defined( 'ABSPATH' ) || exit;
 				<p class="acds-section-lede"><?php echo esc_html( $acds_section_lede ); ?></p>
 			<?php endif; ?>
 		</div>
-		<?php if ( '' !== $acds_section_actions ) :
+		<?php
+		if ( '' !== $acds_section_actions ) :
 			// WP.org §EscapeOutput: el caller arma el HTML de acciones (botones/links/
 			// iconos SVG, con sus partes dinámicas ya escapadas), pero "confiar en el
 			// caller" no es aceptable para el scanner — se filtra por wp_kses() con una
@@ -55,15 +56,93 @@ defined( 'ABSPATH' ) || exit;
 			$acds_actions_allowed = array_merge(
 				wp_kses_allowed_html( 'post' ),
 				array(
-					'button'   => array( 'type' => true, 'class' => true, 'id' => true, 'title' => true, 'name' => true, 'value' => true, 'disabled' => true, 'tabindex' => true, 'style' => true, 'role' => true, 'data-target' => true, 'data-order-id' => true, 'data-id' => true, 'data-action' => true, 'data-count' => true, 'aria-hidden' => true, 'aria-label' => true, 'aria-expanded' => true ),
-					'svg'      => array( 'class' => true, 'width' => true, 'height' => true, 'viewbox' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true, 'aria-hidden' => true, 'focusable' => true, 'role' => true, 'xmlns' => true ),
-					'path'     => array( 'd' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
-					'rect'     => array( 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true, 'ry' => true, 'fill' => true ),
-					'circle'   => array( 'cx' => true, 'cy' => true, 'r' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true ),
-					'line'     => array( 'x1' => true, 'y1' => true, 'x2' => true, 'y2' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true ),
-					'polyline' => array( 'points' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
-					'polygon'  => array( 'points' => true, 'fill' => true, 'stroke' => true ),
-					'g'        => array( 'fill' => true, 'stroke' => true, 'class' => true ),
+					'button'   => array(
+						'type'          => true,
+						'class'         => true,
+						'id'            => true,
+						'title'         => true,
+						'name'          => true,
+						'value'         => true,
+						'disabled'      => true,
+						'tabindex'      => true,
+						'style'         => true,
+						'role'          => true,
+						'data-target'   => true,
+						'data-order-id' => true,
+						'data-id'       => true,
+						'data-action'   => true,
+						'data-count'    => true,
+						'aria-hidden'   => true,
+						'aria-label'    => true,
+						'aria-expanded' => true,
+					),
+					'svg'      => array(
+						'class'           => true,
+						'width'           => true,
+						'height'          => true,
+						'viewbox'         => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+						'aria-hidden'     => true,
+						'focusable'       => true,
+						'role'            => true,
+						'xmlns'           => true,
+					),
+					'path'     => array(
+						'd'               => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+					),
+					'rect'     => array(
+						'x'      => true,
+						'y'      => true,
+						'width'  => true,
+						'height' => true,
+						'rx'     => true,
+						'ry'     => true,
+						'fill'   => true,
+					),
+					'circle'   => array(
+						'cx'           => true,
+						'cy'           => true,
+						'r'            => true,
+						'fill'         => true,
+						'stroke'       => true,
+						'stroke-width' => true,
+					),
+					'line'     => array(
+						'x1'             => true,
+						'y1'             => true,
+						'x2'             => true,
+						'y2'             => true,
+						'stroke'         => true,
+						'stroke-width'   => true,
+						'stroke-linecap' => true,
+					),
+					'polyline' => array(
+						'points'          => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+					),
+					'polygon'  => array(
+						'points' => true,
+						'fill'   => true,
+						'stroke' => true,
+					),
+					'g'        => array(
+						'fill'   => true,
+						'stroke' => true,
+						'class'  => true,
+					),
 				)
 			);
 			?>

@@ -6,19 +6,18 @@ namespace Australcode\Rewards\Infrastructure\Settings;
 
 use Australcode\Rewards\Domain\Settings\Settings;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
-use Australcode\Rewards\Service\Licensing\FeatureMap;
-use Australcode\Rewards\Service\Licensing\LicenseGate;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * wp_options-backed settings repository with the FeatureMap overlay.
+ * wp_options-backed settings repository — el del núcleo, SIN overlay de licencia.
  *
- * get() routes the stored values through FeatureMap::apply_all() so Pro-only
- * settings collapse to their free values when the license isn't Pro — even if
- * someone edited wp_options directly. save() does NOT apply the overlay: the
- * admin's real config (including Pro values) is persisted, so activating the
- * license "turns on" the saved Pro settings without reconfiguring.
+ * 🔴 QUÉ CAMBIÓ (wp-auditor/A-26 ≡ ciclo/C-09 · pro/P-25, DS-12, ADR-025). Este archivo viaja en el
+ * free y hacía `FeatureMap::apply_all( $raw, $gate->is_pro_active() )`: forzar valores Pro según la
+ * licencia dentro del ZIP de WordPress.org, el mismo patrón (`gateProFields`) que WP.org citó al
+ * rechazar a aceml por Guideline 5. El núcleo ya no fuerza nada porque ya no consume ninguna clave
+ * Pro: las leen sólo clases `@fs_premium_only`. En el premium, `ProSettingsRepository` (Pro) decora
+ * este repositorio con el FeatureMap, y es el único que mira la licencia.
  *
  * autoload=no; per-request cache avoids re-hydrating within a request.
  */
@@ -27,12 +26,6 @@ final class OptionsSettingsRepository implements SettingsRepository {
 	public const OPTION_NAME = 'acrwd_settings';
 
 	private ?Settings $cached = null;
-
-	public function __construct(
-		private readonly FeatureMap $feature_map,
-		private readonly LicenseGate $gate,
-	) {
-	}
 
 	public function get(): Settings {
 		if ( null !== $this->cached ) {
@@ -44,7 +37,6 @@ final class OptionsSettingsRepository implements SettingsRepository {
 			$raw = array();
 		}
 
-		$raw          = $this->feature_map->apply_all( $raw, $this->gate->is_pro_active() );
 		$this->cached = Settings::from_array( $raw );
 		return $this->cached;
 	}

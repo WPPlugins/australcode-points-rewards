@@ -2,21 +2,45 @@
  * Australcode Points and Rewards — plugin-domain admin CSS.
  *
  * Layered ON TOP of the Australcode Admin Kit (assets/acds/admin-kit.css —
- * Verde Austral tokens + acds-* primitives, installed by acds-sync.sh). Only
+ * Verde Austral tokens + acds-* primitives, a copy of the family kit). Only
  * what is specific to this plugin lives here: the KPI grid, the create-form
  * grid, the checklist, the customers search box, and a restyle of the native
  * WP_List_Table / form-table that the kit does not own. Everything consumes
  * --acds-* tokens (zero own hex) and is scoped to .acrwd-page. Never edit
- * admin-kit.css — re-running acds-sync.sh would overwrite it.
+ * admin-kit.css — updating the kit would overwrite it.
  */
 
 /* ---- Layout ---- */
 .acrwd-page .acds-wrap { max-width: 1080px; }
 
-/* Native checkboxes/radios follow the brand accent (L-030: not covered by the
+/* Native checkboxes/radios follow the brand accent (not covered by the
    kit; without accent-color they fall back to the browser/WP blue). */
 .acrwd-page input[type="checkbox"],
 .acrwd-page input[type="radio"] { accent-color: var(--acds-accent-bg); }
+
+/* ── El estado DESHABILITADO de los nativos ───────────────────────────────────
+   El kit no publica primitivo de checkbox, así que su `:disabled` tampoco — y los
+   checkboxes Pro de la pestaña Earning caían al default del navegador: medido 2.66:1,
+   `opacity: 0.7` (que el canon prohíbe explícitamente) y `cursor: default`, o sea que ni
+   siquiera comunicaban que no se pueden tocar. En la MISMA pantalla, los 17 number inputs
+   deshabilitados rinden 6.55:1, `opacity: 1` y `cursor: not-allowed`. Dos tratamientos del
+   mismo estado en un mismo render es lo que hace que una interfaz se lea barata.
+
+   `opacity` NUNCA: apaga el contraste de todo lo que hay debajo y por eso el canon la
+   prohíbe para estados. El estado se comunica con color y cursor, que son verificables. */
+.acrwd-page input[type="checkbox"]:disabled,
+.acrwd-page input[type="radio"]:disabled {
+	opacity: 1;
+	cursor: not-allowed;
+	accent-color: var(--acds-fg-muted);
+	border-color: var(--acds-border-strong);
+	background: var(--acds-bg-sunken);
+}
+.acrwd-page input[type="checkbox"]:disabled + span,
+.acrwd-page input[type="checkbox"]:disabled ~ label,
+.acrwd-page label:has(input[type="checkbox"]:disabled) {
+	cursor: not-allowed;
+}
 
 /* ---- KPI grid (the kit ships the tile, the plugin owns the grid) ---- */
 .acrwd-page .acrwd-kpi-grid {
@@ -199,6 +223,11 @@
 /* Customers list — export button row (right-aligned) and the Pro bulk toolbar
    above the table. The per-row block/unblock action links sit on one line. */
 .acrwd-page .acrwd-list-actions { display: flex; justify-content: flex-end; margin: 0 0 var(--acds-sp-4); }
+
+/* Dentro de `.acds-surface__head` el margen inferior sobra y descentra: el head ya es
+   `display:flex; align-items:center` y aporta su propio padding. Sin esto el botón
+   queda `--acds-sp-4` más alto que el conteo con el que comparte la fila. */
+.acrwd-page .acds-surface__head .acrwd-list-actions--in-head { margin: 0; }
 .acrwd-page .acrwd-customers-bulk-toolbar {
 	display: flex;
 	align-items: center;
@@ -281,7 +310,7 @@
    hover y borde) SE BORRÓ (T-101 tanda 4): las 15 tablas usan `.acds-tbl`, que ya trae
    todo eso y además la fila de 40px del kit. Lo mismo con el card-collapse mobile, que
    era una copia del `.acds-table-cards` del kit con el MISMO contrato (data-label +
-   celda clave) bajo otro prefijo — B-149/L-058 lo publica desde el hub justamente para
+   celda clave) bajo otro prefijo — el kit lo publica justamente para
    que cada plugin no lo reinvente.
    FD-111 desaparece con el restyle: era el `.wp-list-table td a` local (0,2,2) pisando
    a `.acds-btn` (0,1,0), y ya no hay regla local que pisar. */
@@ -296,7 +325,7 @@
    `documentElement.scrollWidth == clientWidth`, barrido de `overflowing` vacío) —
    medido en Customers a 1440px: 9 de 9 filas con el email pintado sobre el balance,
    31-59px de solape, y las tres métricas en verde. El defecto solo existe en píxeles.
-   Canonizado como wp:L-103.
+   Canonizado en el kit.
 
    El corte va sobre TODA celda de una tabla `fixed`, no solo sobre las que hoy
    solapan: con `fixed` no hay ensanche al que caer, así que es la red que convierte
@@ -417,11 +446,12 @@
    El `::before` que inyecta el data-label en modo card es `flex: 0 0 auto`, o sea
    no encoge nunca. Medido en el sandbox a 375px: la etiqueta «MULTIPLICADOR DE
    ACUMULACIÓN» ocupa 212px de una card de 260 y empuja el valor fuera; el surface
-   scrollea en X (B-212 lo contiene, la página no se rompe) pero hay que arrastrar
+   scrollea en X (el contenedor lo atrapa, la página no se rompe) pero hay que arrastrar
    de lado para leer un multiplicador. No se ve en inglés, donde las etiquetas son
    cortas — aparece en es_CL/es_ES, que este plugin sí distribuye.
    Es defecto del kit y afecta a toda la familia, así que el fix va al kit; esto
-   es el puente. Propuesta en docs/hub-outbox/. */
+   es el puente. Si el kit tiene que cambiar, el cambio va en su fuente y baja al
+   plugin como copia nueva. */
 @media screen and (max-width: 600px) {
 	.acrwd-page table.acds-table-cards td[data-label]::before {
 		flex: 0 1 auto;
@@ -435,7 +465,7 @@
 }
 
 /* El card-collapse mobile completo se borró: lo publica el kit como .acds-table-cards
-   con el mismo contrato (ver B-149/L-058). Los `!important` que peleaban contra la regla
+   con el mismo contrato. Los `!important` que peleaban contra la regla
    responsive de WP core (.wp-list-table td::before) se van con él — ya no hay
    .wp-list-table en el markup, así que no hay contra quién pelear. */
 @media screen and (max-width: 600px) {
@@ -455,9 +485,12 @@
 	padding: 2px 6px;
 }
 
-/* Reference tables (Help): top-aligned cells and wrapping code so long signatures
-   and descriptions read cleanly. */
-.acrwd-page .acrwd-ref-table td { vertical-align: top; }
+/* Las celdas NO se realinean acá. El DS ya declara `vertical-align: middle` en
+   `.acds-tbl tbody td` junto con `height: var(--layout-row)`, y esta regla lo pisaba
+   con `top` sobre una afirmación —«así leen mejor las firmas largas»— que nadie midió.
+   Medido el 2026-08-24 sobre las tres tablas de Help: con el DS gobernando, la celda
+   de una línea deja de colgar del borde superior y ninguna de las de varias líneas
+   pierde legibilidad. Un override local del canon necesita una medición al lado. */
 /* `word-break: break-word` ANULA el min-content de la celda: el algoritmo de tabla
    automática encoge la columna por debajo del identificador más largo y lo parte a
    mitad de token (FD-204). `overflow-wrap` hace el wrap de emergencia SIN tocar el
@@ -475,89 +508,13 @@
 	.acrwd-page .acrwd-ref-table td:first-child { min-width: 0; }
 }
 
-/* ── Guard: la caja de los controles del kit vs WP core ───────────────────────
-   `.acds-input`/`.acds-select` son (0,1,0) en el kit y pierden contra
-   `input[type="number"]` / `.wp-core-ui select` de `forms.css`, que son (0,1,1).
-   B-473 ya calificó por `[type]` el `:focus` y con eso el anillo del DS llegó; la
-   regla BASE quedó sin calificar. Medido 2026-08-07 (sandboxpro, WP 7.0.3, kit
-   v1.1.72): computed 40px/0 12px/radio 2px/borde #949494/sin sombra, contra
-   32px/0 10px/radio 4px/#d6dae1/shadow-xs que declara el kit.
+/* ── El guard de la caja de los controles se RETIRÓ ───────────────────────────
+   Vivían acá dos bloques: el que calificaba por `[type]` la caja de los controles para
+   ganarle a `forms.css`, y otro que existía SÓLO porque el primero, al quedar en (0,3,1),
+   empataba con el `:focus` del kit y lo apagaba — 23 de 37 controles sin un píxel de cambio
+   al recibir el foco (WCAG 2.4.7).
 
-   `min-height` va aparte y NO es redundante: core declara `min-height: 40px`, que
-   CLAMPEA el `height` ya resuelto — calificar el selector no lo mueve. Verificado:
-   con `height` calificado y sin `min-height`, el computed sigue en 40px.
-
-   RETIRO: borrar este bloque completo cuando el Admin Kit publique la regla base
-   calificada (propuesto en `outbox:australcode-points-rewards#6d654dce`, enmendado
-   por el audit design 2026-08-07 → hub-updates HU-1). Verificar el retiro midiendo
-   `getComputedStyle(document.querySelector('input.acds-input')).height === '32px'`
-   con el guard borrado. */
-.acrwd-page input[type="text"].acds-input,
-.acrwd-page input[type="number"].acds-input,
-.acrwd-page input[type="email"].acds-input,
-.acrwd-page input[type="url"].acds-input,
-.acrwd-page input[type="search"].acds-input,
-.acrwd-page input[type="date"].acds-input,
-.acrwd-page select.acds-select {
-	height: 32px;
-	min-height: 32px;
-	padding: 0 10px;
-	border: 1px solid var(--acds-border-default);
-	border-radius: var(--acds-radius-sm);
-	box-shadow: var(--acds-shadow-xs);
-}
-
-/* El `24px` derecho del select es el hueco de la flecha nativa: aplicarle el
-   `0 10px` del input mete el valor debajo de la flecha (medido). */
-.acrwd-page select.acds-select { padding: 0 24px 0 10px; }
-
-/* `.wp-core-ui select` (0,1,1) también gana tipografía: sin este desempate,
-   en el mismo field-row conviven <input> a 13px y <select> a 14px. */
-.wp-core-ui .acrwd-page select.acds-select {
-	font-size: var(--acds-fs-13);
-	line-height: 1.4;
-	min-height: 32px;
-	border-color: var(--acds-border-default);
-	border-radius: var(--acds-radius-sm);
-	box-shadow: var(--acds-shadow-xs);
-	padding: 0 24px 0 10px;
-}
-
-/* ── Estados del guard: el par de :hover/:focus del bloque de arriba ──────────
-   El guard de la caja está calificado por `[type]` para ganarle a `forms.css`
-   (B-473) y con eso quedó en (0,3,1) — EMPATADO con `input[type].acds-input:focus`
-   del kit (0,3,1), que carga ANTES. El empate lo resuelve el orden, así que el
-   guard apagaba el anillo de foco y el hover de TODOS los controles que sí
-   adoptaron el primitivo: medido 23 de 37 controles sin un solo píxel de cambio
-   al recibir el foco (WCAG 2.4.7). Calificar estos selectores los deja en (0,4,1)
-   y el estado del DS vuelve a llegar, sin `!important` y sin tocar el guard.
-
-   RETIRO: junto con el guard de arriba, cuando el Admin Kit publique la regla
-   base calificada. Verificar el retiro midiendo, con CDP y `:focus` forzado,
-   `getComputedStyle(document.querySelector('.acds-input')).boxShadow` != el de
-   reposo. */
-.acrwd-page input[type="text"].acds-input:hover:not(:disabled),
-.acrwd-page input[type="number"].acds-input:hover:not(:disabled),
-.acrwd-page input[type="email"].acds-input:hover:not(:disabled),
-.acrwd-page input[type="url"].acds-input:hover:not(:disabled),
-.acrwd-page input[type="search"].acds-input:hover:not(:disabled),
-.acrwd-page input[type="date"].acds-input:hover:not(:disabled),
-.acrwd-page textarea.acds-textarea:hover:not(:disabled),
-.acrwd-page select.acds-select:hover:not(:disabled),
-.wp-core-ui .acrwd-page select.acds-select:hover:not(:disabled) {
-	border-color: var(--acds-border-strong);
-}
-
-.acrwd-page input[type="text"].acds-input:focus,
-.acrwd-page input[type="number"].acds-input:focus,
-.acrwd-page input[type="email"].acds-input:focus,
-.acrwd-page input[type="url"].acds-input:focus,
-.acrwd-page input[type="search"].acds-input:focus,
-.acrwd-page input[type="date"].acds-input:focus,
-.acrwd-page textarea.acds-textarea:focus,
-.acrwd-page select.acds-select:focus,
-.wp-core-ui .acrwd-page select.acds-select:focus {
-	outline: 2px solid transparent; /* forced-colors: Windows alto contraste */
-	border-color: var(--acds-border-focus);
-	box-shadow: var(--acds-shadow-focus);
-}
+   Los dos declaraban su condición de retiro: «cuando el Admin Kit publique la regla base
+   calificada». La publicó en v1.1.86, y con ella la misma corrección le llega a los 7
+   consumidores en vez de a este. Verificado como pedía la nota: `getComputedStyle(...).height`
+   sigue en 32px con el guard borrado, y el anillo de foco vuelve a llegar. */

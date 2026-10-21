@@ -41,7 +41,10 @@ final class RecalcCommand {
 	 * old figure and nothing notices. This command compares every wallet against
 	 * its ledger and, unless asked only to report, writes the ledger's answer back.
 	 *
-	 * The ledger is never modified. VIP tier assignments are left untouched.
+	 * Ledger entries are never added, removed or changed in amount. The unspent
+	 * remainder of each earned lot (what expiry will take) IS rebuilt from the
+	 * ledger when it disagrees, and reported as lots. VIP tier assignments are left
+	 * untouched.
 	 *
 	 * ## OPTIONS
 	 *
@@ -71,10 +74,12 @@ final class RecalcCommand {
 		unset( $args );
 
 		$dry_run = isset( $assoc_args['dry-run'] );
-		$user_id = isset( $assoc_args['customer'] ) ? absint( $assoc_args['customer'] ) : null;
-
-		if ( null !== $user_id && $user_id <= 0 ) {
-			\WP_CLI::error( 'The --customer option needs a positive customer id.' );
+		$user_id = null;
+		if ( isset( $assoc_args['customer'] ) ) {
+			$user_id = self::parse_customer( (string) $assoc_args['customer'] );
+			if ( null === $user_id ) {
+				\WP_CLI::error( 'The --customer option needs a positive customer id.' );
+			}
 		}
 
 		$report = $this->recalculator->run( $user_id, $dry_run );
@@ -90,15 +95,21 @@ final class RecalcCommand {
 			);
 		}
 
-		if ( 0 === $report['drifted'] ) {
+		// 🔴 dinero/D-23 ≡ api/R-16. El comando decía «The ledger is never modified» y reescribía
+		// los remanentes de lote sin informarlo; el dry-run ni los medía. Ahora los lotes se cuentan
+		// en las dos corridas y se imprimen siempre.
+		$lots = sprintf( $dry_run ? '%d lot(s) disagree with the ledger.' : '%d lot(s) rebuilt from the ledger.', $report['lots'] );
+
+		if ( 0 === $report['drifted'] && 0 === $report['lots'] ) {
 			\WP_CLI::success(
 				sprintf(
 					// No gettext here on purpose: WP-CLI output is not translated in this
 					// plugin (`ImportCommand`, already published, does the same). A stray
 					// `translators:` comment above a plain string tells the i18n tooling a
 					// call it will never find is missing.
-					'%d wallet(s) checked, every balance agrees with the ledger.',
-					$report['checked']
+					'%d wallet(s) checked, every balance agrees with the ledger. %s',
+					$report['checked'],
+					$lots
 				)
 			);
 			return;
@@ -107,9 +118,10 @@ final class RecalcCommand {
 		if ( $dry_run ) {
 			\WP_CLI::warning(
 				sprintf(
-					'%d of %d wallet(s) disagree with the ledger. Nothing was written (--dry-run).',
+					'%d of %d wallet(s) disagree with the ledger. %s Nothing was written (--dry-run).',
 					$report['drifted'],
-					$report['checked']
+					$report['checked'],
+					$lots
 				)
 			);
 			return;
@@ -117,10 +129,25 @@ final class RecalcCommand {
 
 		\WP_CLI::success(
 			sprintf(
-				'%d of %d wallet(s) rebuilt from the ledger.',
+				'%d of %d wallet(s) rebuilt from the ledger. %s',
 				$report['repaired'],
-				$report['checked']
+				$report['checked'],
+				$lots
 			)
 		);
+	}
+
+	/**
+	 * El id de `--customer`, o null si no es un entero positivo escrito tal cual.
+	 *
+	 * 🔴 api/R-16. `absint( '-5' )` es 5 y `absint( '4abc' )` es 4: la bandera actuaba sobre OTRO
+	 * cliente en silencio — lo mismo que el docblock de la clase dice que es peor que no tenerla.
+	 */
+	public static function parse_customer( string $raw ): ?int {
+		$raw = trim( $raw );
+		if ( 1 !== preg_match( '/^[1-9][0-9]*$/', $raw ) ) {
+			return null;
+		}
+		return (int) $raw;
 	}
 }

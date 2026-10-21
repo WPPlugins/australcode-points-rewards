@@ -9,7 +9,7 @@ use Australcode\Rewards\Service\Licensing\LicenseGate;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * "Upgrade" page — the unified growth surface (decision 8.117).
+ * "Upgrade" page — the unified growth surface.
  *
  * Registered with priority 12, late in the submenu order: one growth menu item
  * per plugin — less invasive, lifts the ticket. NOTE: priority 12 does not make
@@ -18,13 +18,13 @@ defined( 'ABSPATH' ) || exit;
  * Account/Contact after us. The docblock used to claim "LAST … after Freemius's
  * native sub-pages"; it described an intention, not the behaviour.
  *
- * NO family cross-sell (decision 8.133): the "More by Australcode" catalog was
+ * NO family cross-sell: the "More by Australcode" catalog was
  * retired from the kit after it got this very plugin rejected by WP.org as a
  * "storefront plugin" (review P0TDX330887HGN). Cross-sell lives only on the web
  * landings. The kit partial no longer embeds anything.
  *
  * The surface stays registered on Pro too, with a licence-conditional label
- * (B-416) and a page that CONFIRMS what the licence covers (B-417).
+ * and a page that CONFIRMS what the licence covers.
  *
  * Capability degradation (UpgradeCta pattern): the native Freemius
  * pricing/account screens require `manage_options`; a shop manager
@@ -41,14 +41,64 @@ final class UpgradePage {
 
 	public function __construct( private LicenseGate $gate ) {}
 
+	/**
+	 * El estado de la licencia, en UNA de cinco palabras: `pro`, `install_pending` (pagó y falta el
+	 * build premium), `expired`, `key_not_activated` (build premium sin clave) o `free`.
+	 *
+	 * Vive acá y no en el dashboard (wp-auditor/A-26, DS-12): el dashboard es core, y el estado de la
+	 * licencia es cosa de la superficie de upgrade, la única pantalla del free que legítimamente
+	 * habla de la licencia. Así el dashboard no consulta la licencia, y las dos superficies no
+	 * pueden volver a contradecirse (lo que motivó los estados tres a cinco).
+	 */
+	public function license_state(): string {
+		if ( $this->gate->is_pro_active() && null !== $this->gate->tier() ) {
+			return 'pro';
+		}
+		if ( $this->gate->needs_premium_build() ) {
+			return 'install_pending';
+		}
+		if ( $this->gate->has_lapsed_license() ) {
+			return 'expired';
+		}
+		if ( $this->gate->needs_license_activation() ) {
+			return 'key_not_activated';
+		}
+		return 'free';
+	}
+
+	/**
+	 * La etiqueta de la tarjeta «License» del dashboard, para cada estado de `license_state()`.
+	 *
+	 *  - install_pending: ni «Pro» (el código no está en disco) ni «Free» (pagó): se nombra el paso
+	 *    que falta, sin contradecir el aviso del SDK en la misma pantalla.
+	 *  - expired: el plan 52006 tiene is_block_features:true, así que las features Pro se apagan al
+	 *    vencer; llamarle «Free» le dice a quien compró que nunca compró.
+	 *  - key_not_activated: el ZIP Pro instalado sin clave; esta pantalla ya lo nombra («Bought Pro
+	 *    already? Activate the key…»).
+	 */
+	public function license_label(): string {
+		$tier = $this->gate->tier();
+		return match ( $this->license_state() ) {
+			'pro'               => null !== $tier ? $tier->label() : __( 'Pro', 'australcode-points-rewards' ),
+			'install_pending'   => __( 'Pro — install pending', 'australcode-points-rewards' ),
+			'expired'           => __( 'Pro — expired', 'australcode-points-rewards' ),
+			'key_not_activated' => __( 'Pro — key not activated', 'australcode-points-rewards' ),
+			default             => __( 'Free', 'australcode-points-rewards' ),
+		};
+	}
+
+	public function upgrade_url(): string {
+		return $this->gate->upgrade_url();
+	}
+
 	public function register(): void {
 		// The surface stays registered on Pro too. This class used to hide it
 		// (`return` before add_action, visual-pass 2026-06-23: "an Upgrade menu makes
 		// no sense to a Pro customer") — the premise was right, the remedy was not.
 		// Hiding it leaves the plugin's own capability catalogue homeless: the SDK's
 		// Account screen knows about LICENCES, not about what YOUR Pro tier includes.
-		// The fix is the licence-conditional label (B-416) + a page that confirms
-		// what the licence covers (B-417). See admin-ui-surfaces.md §"Por qué el
+		// The fix is the licence-conditional label + a page that confirms
+		// what the licence covers. Ver `docs/feature-tier-matrix.md`,
 		// submenú NO se oculta con Pro".
 		// Priority 12 = late in the order, NOT last: the SDK registers Account/Contact
 		// after us (measured: 6th of 8). See the class docblock.
@@ -59,7 +109,7 @@ final class UpgradePage {
 		// Not is_pro_active(): a customer who has paid but is still on the free
 		// build was being offered "Upgrade" for something they already own. The
 		// GATE stays the composite question; the LABEL follows the entitlement.
-		// A lapsed license counts too (B-1193): they own one, it just needs
+		// A lapsed license counts too: they own one, it just needs
 		// renewing, and "Upgrade" would send them to buy a second.
 		$has_license = $this->gate->is_pro_active()
 			|| $this->gate->needs_premium_build()
@@ -73,7 +123,7 @@ final class UpgradePage {
 				? __( 'License', 'australcode-points-rewards' )
 				: __( 'Upgrade', 'australcode-points-rewards' ),
 			self::CAPABILITY,
-			self::PAGE_SLUG,   // INVARIANT (B-416): renaming it breaks bookmarks and the auditor grep
+			self::PAGE_SLUG,   // INVARIANT: renaming it breaks bookmarks and the auditor grep
 			array( $this, 'render' )
 		);
 	}
@@ -94,11 +144,15 @@ final class UpgradePage {
 		// dead code.
 		$acds_account_url         = $this->gate->account_url();
 		$acds_needs_premium_build = $this->gate->needs_premium_build();
-		// Fourth state (B-1193). Plan 52006 runs is_block_features:true, so an
+		// Fourth state. Plan 52006 runs is_block_features:true, so an
 		// expired license switches Pro off — and without this the page pitches a
 		// PURCHASE to someone who only has to renew.
 		$acds_has_lapsed_license = $this->gate->has_lapsed_license();
-		$acds_pro_features       = array(
+		// EL PRECIO. La página de adquisición no lo decía nunca: quedaba a un clic, del otro
+		// lado de un checkout externo. El número sale de `docs/feature-tier-matrix.md`, que es
+		// la fuente de verdad del split, y se actualiza en el mismo commit que ella.
+		$acds_price        = __( '$49/year for 1 site — or $149 once, lifetime.', 'australcode-points-rewards' );
+		$acds_pro_features = array(
 			__( 'Earning rules engine with conditions, priority and a dry-run preview', 'australcode-points-rewards' ),
 			__( 'Advanced redemption: points become single-use coupons (fixed / percent / free shipping / a free product)', 'australcode-points-rewards' ),
 			__( 'VIP tiers with earning multipliers, badges and a progress bar', 'australcode-points-rewards' ),
@@ -118,7 +172,40 @@ final class UpgradePage {
 			$this->dashboard_back_action()
 		);
 		require ACRWD_PATH . 'assets/acds/upgrade-page.php';
+		$this->render_license_activation();
 		echo '</div></div>';
+	}
+
+	/**
+	 * El quinto estado: el build premium instalado SIN licencia de ninguna clase.
+	 *
+	 * Hasta acá esta pantalla no tenía forma de activar una clave, y el SDK
+	 * tampoco: pone «Activate License» como *row action* de la lista de Plugins
+	 * y en ningún lugar del plugin (class-freemius.php:13245). Quien compró,
+	 * bajó el ZIP Pro y lo instaló se quedaba mirando un pitch de compra con su
+	 * clave en la mano.
+	 *
+	 * El diálogo se imprime acá porque el SDK lo engancha a `admin_footer` sólo
+	 * en la lista de Plugins: sin esto el disparador no abriría nada.
+	 */
+	private function render_license_activation(): void {
+		if ( ! $this->gate->needs_license_activation() ) {
+			return;
+		}
+
+		$button = UpgradeCta::license_activation_button( $this->gate );
+		if ( '' === $button ) {
+			return;
+		}
+
+		echo '<div class="acds-savebar">';
+		echo '<span class="acds-savebar__hint">'
+			. esc_html__( 'Bought Pro already? Activate the key from your purchase email.', 'australcode-points-rewards' )
+			. '</span>';
+		echo '<div class="acds-savebar__actions">' . wp_kses_post( $button ) . '</div>';
+		echo '</div>';
+
+		add_action( 'admin_footer', array( $this->gate, 'print_license_activation_dialog' ) );
 	}
 
 	/**

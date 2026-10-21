@@ -8,6 +8,7 @@ use Australcode\Rewards\Domain\Wallet\LedgerAnalytics;
 use Australcode\Rewards\Domain\Wallet\LedgerTotals;
 use Australcode\Rewards\Domain\Wallet\TransactionStatus;
 use Australcode\Rewards\Domain\Wallet\TransactionType;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0014AddBalanceLifetimeNet;
 use Australcode\Rewards\Infrastructure\Database\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -96,6 +97,10 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 		global $wpdb;
 		$table = Schema::table_name( Schema::TABLE_TRANSACTIONS );
 
+		// El neto (DS-03) descuenta las reversas desde el corte de M0014, no desde siempre: el
+		// neto no es retroactivo, y recalc no puede bajar de tier a nadie por la puerta de atrás.
+		$since = M0014AddBalanceLifetimeNet::since();
+
 		// No status filter and no window, on purpose — see the interface docblock.
 		// A reversal is a compensating entry, so a reverted row still belongs in the
 		// sum; skipping it would take the same points away a second time.
@@ -112,12 +117,15 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 					"SELECT user_id,
 						COALESCE( SUM( points_delta ), 0 ) AS points_balance,
 						COALESCE( SUM( CASE WHEN type = %s AND points_delta > 0 THEN points_delta ELSE 0 END ), 0 ) AS lifetime_earned,
-						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed,
+						COALESCE( SUM( CASE WHEN type = %s AND created_at >= %s THEN -points_delta ELSE 0 END ), 0 ) AS reversed_since
 					 FROM `{$table}`
 					 GROUP BY user_id
 					 ORDER BY user_id ASC",
 					TransactionType::Earn->value,
-					TransactionType::Redeem->value
+					TransactionType::Redeem->value,
+					TransactionType::Refund->value,
+					$since
 				),
 				ARRAY_A
 			);
@@ -129,12 +137,15 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 					"SELECT user_id,
 						COALESCE( SUM( points_delta ), 0 ) AS points_balance,
 						COALESCE( SUM( CASE WHEN type = %s AND points_delta > 0 THEN points_delta ELSE 0 END ), 0 ) AS lifetime_earned,
-						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed
+						COALESCE( SUM( CASE WHEN type = %s AND points_delta < 0 THEN -points_delta ELSE 0 END ), 0 ) AS lifetime_redeemed,
+						COALESCE( SUM( CASE WHEN type = %s AND created_at >= %s THEN -points_delta ELSE 0 END ), 0 ) AS reversed_since
 					 FROM `{$table}`
 					 WHERE user_id = %d
 					 GROUP BY user_id",
 					TransactionType::Earn->value,
 					TransactionType::Redeem->value,
+					TransactionType::Refund->value,
+					$since,
 					$user_id
 				),
 				ARRAY_A
@@ -153,6 +164,7 @@ final class CustomTableLedgerAnalytics implements LedgerAnalytics {
 					points_balance: (int) $row['points_balance'],
 					lifetime_earned: (int) $row['lifetime_earned'],
 					lifetime_redeemed: (int) $row['lifetime_redeemed'],
+					lifetime_net: (int) $row['lifetime_earned'] - (int) $row['reversed_since'],
 				);
 			}
 		}

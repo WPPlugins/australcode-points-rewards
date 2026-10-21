@@ -46,6 +46,41 @@ interface FreemiusGateway {
 	public function has_entitlement(): bool;
 
 	/**
+	 * True when the PREMIUM build is the one running, regardless of licensing.
+	 *
+	 * La tercera pregunta del trío, y la única que mira el disco y no la cuenta.
+	 * `can_use_premium_code()` compone las dos y `has_entitlement()` aísla la
+	 * cuenta; ésta aísla el BUILD. Hace falta para la superficie de activación:
+	 * el SDK sólo ofrece activar una licencia en el build premium — en el free
+	 * hace `return` temprano (class-freemius.php:13228), porque un plugin de
+	 * WP.org no puede abrir código pago con una clave. Sin esta pierna, la única
+	 * forma de preguntarlo era `! has_entitlement() && ...`, que es verdadera
+	 * también en el free y pondría un botón que no puede funcionar.
+	 */
+	public function is_premium_build(): bool;
+
+	/**
+	 * La clase que dispara el diálogo de activación de licencia del SDK.
+	 *
+	 * El SDK delega el click en `body` sobre
+	 * `.activate-license-trigger.<unique_affix>`
+	 * (templates/forms/license-activation.php:488), así que el disparador puede
+	 * vivir en cualquier pantalla — pero el afijo es del SDK y no se teclea:
+	 * sale de `get_unique_affix()`. Que lo derive el adaptador es lo que mantiene
+	 * al resto del plugin sin saber que Freemius existe.
+	 */
+	public function license_activation_trigger_class(): string;
+
+	/**
+	 * Imprime el markup del diálogo de activación.
+	 *
+	 * El SDK lo engancha a `admin_footer` SÓLO en la lista de Plugins
+	 * (class-freemius.php:13245), o sea que en nuestras pantallas el disparador
+	 * no tendría a qué abrir. Esto lo imprime donde haga falta.
+	 */
+	public function print_license_activation_dialog(): void;
+
+	/**
 	 * True when the customer HAS a license that is no longer granting features:
 	 * they paid, it expired, and the plan blocks features on expiry.
 	 *

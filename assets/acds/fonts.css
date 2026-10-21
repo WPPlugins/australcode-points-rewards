@@ -1,10 +1,10 @@
 /* ============================================================
-   Australcode Admin Kit — fonts.css (AC-1, decisión 8.109)
+   Australcode Admin Kit — fonts.css (AC-1, la identidad Verde Austral)
    Self-hosted woff2 (OFL — licencias en fonts/OFL-*.txt).
    NUNCA Google Fonts CDN en producto (GDPR + WP.org guideline 8).
    Subsets latin + latin-ext. Inter 400/500/600/700 · JetBrains
    Mono 400/500/600. Paths relativos: este archivo vive junto a
-   fonts/ dentro de assets/acds/ del plugin (acds-sync.sh).
+   fonts/ dentro de assets/acds/ del plugin (npm run kit).
    ============================================================ */
 
 @font-face {

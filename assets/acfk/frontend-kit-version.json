@@ -1,11 +1,11 @@
 {
-  "version": "1.0.12",
-  "content_sha256": "336963ef19e753f18570f9d30ffe1b46a4157175af322725dd543a4b14092b13",
+  "version": "1.0.14",
+  "content_sha256": "4fe42e6c3cfc9a62471f19c15e76e738205c991d30599f3359e947c3f1ca101a",
   "files": {
-    "frontend-kit.css": "6c6ec0e15aa52ffdc9324e6c1c7063cfbd6253b57efd1f46c233236dde0754ad"
+    "frontend-kit.css": "84f32557d327b959e5618a4245739ad19845618e0a374053f06b8e68b9e91339"
   },
   "bytes": {
-    "raw": 8518,
-    "gzip": 2264
+    "raw": 8517,
+    "gzip": 2258
   }
 }

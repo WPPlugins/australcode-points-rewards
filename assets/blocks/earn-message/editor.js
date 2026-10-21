@@ -8,6 +8,11 @@
 	'use strict';
 
 	var el = wp.element.createElement;
+	// apiVersion 3: sin useBlockProps el editor no envuelve el bloque y no se puede seleccionar
+	// (tienda/T-15). WordPress 6.5+ (el piso del plugin) siempre lo trae.
+	var useBlockProps = ( wp.blockEditor && wp.blockEditor.useBlockProps ) || function ( p ) {
+		return p;
+	};
 	var Fragment = wp.element.Fragment;
 	var i18n = wp.i18n;
 	var blockEditor = wp.blockEditor || {};
@@ -27,7 +32,7 @@
 		edit: function ( props ) {
 			var placeholder = el(
 				'div',
-				{ className: 'acrwd-block-placeholder', style: placeholderStyle },
+				useBlockProps( { className: 'acrwd-block-placeholder', style: placeholderStyle } ),
 				i18n.__( 'Earn points message — shows the points a product earns here.', 'australcode-points-rewards' )
 			);
 

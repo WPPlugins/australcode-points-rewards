@@ -49,6 +49,30 @@ final class FreemiusSdkGateway implements FreemiusGateway {
 		return null !== $fs && (bool) $fs->can_use_premium_code();
 	}
 
+	public function is_premium_build(): bool {
+		$fs = $this->fs();
+
+		// Sólo la pierna del BUILD. Freemius pone is_premium en false cuando genera
+		// el ZIP free, así que esto distingue los dos artefactos sin mirar fs_accounts
+		// — que es justo el error que documenta can_use_premium_code() más arriba.
+		return null !== $fs && (bool) $fs->is_premium();
+	}
+
+	public function license_activation_trigger_class(): string {
+		$fs = $this->fs();
+
+		return null === $fs ? '' : 'activate-license-trigger ' . $fs->get_unique_affix();
+	}
+
+	public function print_license_activation_dialog(): void {
+		$fs = $this->fs();
+		if ( null === $fs || ! $fs->is_premium() ) {
+			return;
+		}
+
+		$fs->_add_license_activation_dialog_box();
+	}
+
 	public function has_lapsed_license(): bool {
 		$fs = $this->fs();
 		if ( null === $fs ) {

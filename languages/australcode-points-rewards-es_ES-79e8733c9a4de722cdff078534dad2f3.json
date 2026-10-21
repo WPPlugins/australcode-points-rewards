@@ -13,23 +13,26 @@
             "Remove": [
                 "Eliminar"
             ],
+            "points": [
+                "puntos"
+            ],
             "This redemption no longer meets the store minimum of %s. Remove it to continue.": [
                 "Este canje ya no alcanza el m\u00ednimo de %s de la tienda. Qu\u00edtalo para continuar."
             ],
-            "Points to redeem": [
-                "Puntos a canjear"
+            "%s to use": [
+                "%s para usar"
+            ],
+            "Apply %s": [
+                "Aplicar %s"
             ],
             "Update": [
                 "Actualizar"
             ],
-            "Apply points": [
-                "Aplicar puntos"
+            "We could not apply your points to this order. Please try again.": [
+                "No pudimos aplicar tus puntos a este pedido. Int\u00e9ntalo de nuevo."
             ],
-            "%1$s %2$s applied to this order.": [
-                "%1$s %2$s aplicados a este pedido."
-            ],
-            "You have %1$s %2$s \u2014 worth up to %3$s off this order.": [
-                "Tienes %1$s %2$s: hasta %3$s de descuento en este pedido."
+            "Redeem points": [
+                "Canjear puntos"
             ]
         }
     }

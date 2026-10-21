@@ -99,7 +99,14 @@ final class M0005RenameLegacyData implements Migration {
 	}
 
 	/**
-	 * Rename _pointly_* meta keys to _acrwd_* across user, post and term meta.
+	 * Rename _pointly_* meta keys to _acrwd_* across user, post and term meta — and the order meta
+	 * of HPOS stores.
+	 *
+	 * 🔴 dinero/D-25: con las tablas propias de pedidos (HPOS) la meta del pedido NO vive en
+	 * postmeta sino en `wc_orders_meta`, y esta migración no la miraba: en una tienda legacy con HPOS
+	 * cada pedido perdía su `_pointly_points_awarded` y un cambio de estado volvía a premiar. La tabla
+	 * se prueba directo (como en el Uninstaller): existe aunque HPOS esté apagado si alguna vez se
+	 * sincronizó, y renombrar ahí no le hace daño a nadie.
 	 */
 	private function rename_meta(): void {
 		global $wpdb;
@@ -108,7 +115,13 @@ final class M0005RenameLegacyData implements Migration {
 		$new    = '_' . self::NEW_PREFIX;    // _acrwd_
 		$like   = $wpdb->esc_like( $legacy ) . '%';
 
-		foreach ( array( $wpdb->usermeta, $wpdb->postmeta, $wpdb->termmeta ) as $table ) {
+		$tables      = array( $wpdb->usermeta, $wpdb->postmeta, $wpdb->termmeta );
+		$orders_meta = $wpdb->prefix . 'wc_orders_meta';
+		if ( $this->table_exists( $orders_meta ) ) {
+			$tables[] = $orders_meta;
+		}
+
+		foreach ( $tables as $table ) {
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core meta tables; one-off rename migration.
 			$wpdb->query(
 				$wpdb->prepare(

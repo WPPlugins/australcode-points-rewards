@@ -2,6 +2,7 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "acrwd/redeem",
+	"version": "1.4.0",
 	"title": "Redeem points",
 	"category": "woocommerce",
 	"icon": "tickets-alt",

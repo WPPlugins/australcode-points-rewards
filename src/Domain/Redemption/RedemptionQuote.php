@@ -26,7 +26,7 @@ final class RedemptionQuote {
 	}
 
 	/**
-	 * @param string $reason Machine code: redemption_disabled | user_blocked |
+	 * @param string $reason Machine code: redemption_disabled | user_blocked | role_not_allowed |
 	 *                       below_minimum | nothing_to_redeem | zero_amount.
 	 */
 	public static function invalid( string $reason ): self {

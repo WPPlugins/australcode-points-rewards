@@ -4,31 +4,74 @@ declare(strict_types=1);
 
 namespace Australcode\Rewards\Frontend;
 
+use Australcode\Rewards\Domain\Settings\Settings;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Enqueues the frontend stylesheet and injects the configured accent color as a
- * CSS variable. When dark mode is enabled it also overrides the surface/ink
- * variables so the Australcode Rewards surfaces (widget, messages, rewards) render dark.
+ * El CSS de la tienda: dónde se encola y qué variables lleva.
  *
- * Both declarations are scoped to `.acfk.acrwd-scope` — the Frontend Kit marker
- * this plugin puts on every fragment it injects. They used to target `:root`,
- * which is the storefront equivalent of shouting: a guest plugin declaring at
- * document root cannot be scoped per fragment, and the dark-mode override in
- * particular applied to the whole page instead of to our own surfaces.
- * Canon: wp-plugin-design/references/frontend-kit.md
+ * DOS caminos, y los dos terminan en el mismo handle:
+ *
+ * 1. En `wp_enqueue_scripts` (el `<head>`), sólo donde una superficie VA a pintarse y se puede
+ *    saber de antemano: el widget, la ficha con su mensaje, el carrito y el checkout de un cliente
+ *    logueado, Mi cuenta, o una página cuyo contenido trae un shortcode o bloque del plugin
+ *    (tienda/T-32: antes se servían 21 KB en el checkout de un invitado y en toda ficha).
+ * 2. Cuando la superficie SE PINTA (SurfaceRenderer, y los renderers que no pasan por él):
+ *    `FrontendAssets::ensure()`. Es lo que cubre a un builder o a una plantilla FSE que embebe el
+ *    shortcode donde la detección no mira (tienda/T-03: `[acrwd_tier]` suelto no cargaba nada).
+ *    Si la superficie se pinta ANTES de `wp_enqueue_scripts` —un tema de bloques arma la plantilla
+ *    antes del `<head>`— no se registra nada todavía: se anota, y el encolado del `<head>` lo hace
+ *    después del arbitraje del kit (tienda/T-19: registrar temprano le ganaba a un hermano con un
+ *    kit más nuevo).
+ *
+ * Las variables del panel «Apariencia» y del esquema de color cuelgan de este handle
+ * (Appearance::inline_css()), scopeadas a `.acrwd-scope`. Canon: references/frontend.md.
  */
 final class FrontendAssets {
 
+	public const HANDLE = 'acrwd-frontend';
+
 	/**
-	 * Accent shipped by the Settings VO when the merchant never picked one.
-	 *
-	 * Kept in sync with Settings::$accent_color; lowercase because the VO allows
-	 * either case and this is compared, not rendered.
+	 * Las reglas de las superficies Pro (tier, lista de canjes, referidos) viven en su propio archivo,
+	 * que la cabecera `@fs_premium_only` saca del free (pro/P-30: vivían en frontend.css sin marca de
+	 * strip). Se encola junto al CSS propio si el archivo existe: separación por AUSENCIA, sin mirar
+	 * la licencia.
 	 */
-	private const DEFAULT_ACCENT = '#0e7a5f';
+	public const HANDLE_PRO = 'acrwd-frontend-pro';
+
+	/**
+	 * Handle sin archivo para las reglas por superficie (SURFACE_CSS). Van en su PROPIO bloque inline y
+	 * no en el de las variables: el inline de `acrwd-frontend` es el contrato de ADR-018/019 (sólo
+	 * variables en `.acrwd-scope`, sin paleta fija) y MYA-05 lo afirma; mezclar reglas ahí lo rompía
+	 * (medido en Después, tras W6).
+	 */
+	public const HANDLE_SURFACE = 'acrwd-surface';
+
+	private const PRO_CSS = 'assets/frontend-pro.css';
+
+	/**
+	 * Reglas de UNA superficie o de un estado, colgadas del handle sólo donde aplican (W6): `frontend.css`
+	 * tiene tope de 4 KB y no tiene por qué servirlas en el resto de la tienda. Mismo criterio que
+	 * `blocks-redeem.css`, que viaja con su script; acá son tan pocas que no justifican un archivo.
+	 *
+	 * - `checkout`: el canje plegado del checkout clásico respira antes de «Billing details» y después del
+	 *   aviso del cupón (Bricks lo deja con margen 0: quedaban pegados), y el disparador se lee como
+	 *   enlace aunque el tema pinte los enlaces del color del texto (Bricks, TT5) (U-21).
+	 * - `product`: a ≤ 600 px la ficha no muestra el widget (U-26, decisión de copy de W6).
+	 * - `scheme`: con un esquema forzado la tarjeta la pinta el plugin y el botón es del tema, que no
+	 *   sabe de esa tarjeta: un anillo del color de texto del esquema le da un límite ≥ 3:1 por
+	 *   construcción (U-27: el negro de TT5 sobre la tarjeta oscura daba 1,06:1).
+	 */
+	private const SURFACE_CSS = array(
+		'checkout' => '.acrwd-checkout-redeem{margin:1em 0 2em}.acrwd-redeem-toggle{text-decoration:underline}',
+		'product'  => '@media (max-width:600px){.acrwd-widget--pdp{display:none}}',
+		'scheme'   => '.acrwd-scope .acfk-card .acrwd-btn{box-shadow:0 0 0 1px var(--acrwd-_scheme-fg,#0000)}',
+	);
+
+	/** Una superficie se pintó (o se va a pintar) en esta request antes del `<head>`. */
+	private static bool $needed = false;
 
 	public function __construct( private readonly SettingsRepository $settings ) {
 	}
@@ -38,6 +81,32 @@ final class FrontendAssets {
 		// our own enqueue (10), which declares the dependency on the handle.
 		add_action( 'wp_enqueue_scripts', array( $this, 'offer_kit' ), 5 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
+		// La capa de textos (§6) vive con la de presentación: el wording del comerciante y el
+		// escape por clave de `acrwd_text`. No necesita cableado propio en el contenedor.
+		( new TextRegistry( $this->settings ) )->register();
+	}
+
+	/**
+	 * Asegura el CSS de la tienda para una superficie que se está pintando.
+	 *
+	 * Antes de `wp_enqueue_scripts` sólo lo anota (el arbitraje del kit todavía no corrió); después,
+	 * encola el kit (acfk_ensure) y el handle propio, que WordPress imprime en el footer.
+	 */
+	public static function ensure(): void {
+		if ( ! did_action( 'wp_enqueue_scripts' ) ) {
+			self::$needed = true;
+			return;
+		}
+		Kit::ensure();
+		if ( wp_style_is( self::HANDLE, 'registered' ) ) {
+			wp_enqueue_style( self::HANDLE );
+			if ( wp_style_is( self::HANDLE_PRO, 'registered' ) ) {
+				wp_enqueue_style( self::HANDLE_PRO );
+			}
+			if ( wp_style_is( self::HANDLE_SURFACE, 'registered' ) ) {
+				wp_enqueue_style( self::HANDLE_SURFACE );
+			}
+		}
 	}
 
 	/**
@@ -48,75 +117,102 @@ final class FrontendAssets {
 	 * additive within a major.
 	 */
 	public function offer_kit(): void {
-		if ( ! $this->should_enqueue() ) {
-			return;
+		if ( self::$needed || $this->should_enqueue() ) {
+			Kit::offer();
 		}
-		Kit::offer();
-	}
-
-	public function enqueue(): void {
-		if ( ! $this->should_enqueue() ) {
-			return;
-		}
-
-		wp_register_style( 'acrwd-frontend', ACRWD_URL . 'assets/frontend.css', array( ACFK_HANDLE ), ACRWD_VERSION );
-
-		$settings = $this->settings->get();
-		$css      = '';
-
-		// Only emit the accent when the merchant actually picked one. Emitting
-		// the default unconditionally would pin the accent to our own premium
-		// green and the kit would never reach its theme.json chain — the store's
-		// brand would lose to ours on every install that never opened Settings.
-		// accent_color is validated as a 6-digit hex in the Settings VO.
-		if ( self::DEFAULT_ACCENT !== strtolower( $settings->accent_color ) ) {
-			$css .= sprintf( '.acfk.acrwd-scope{--acrwd-accent:%s;}', $settings->accent_color );
-		}
-
-		// Dark mode maps the public vars AND the kit tokens they stand for. The
-		// kit already derives its neutrals from currentColor, so this is mostly
-		// redundant on a dark theme — it stays because it is a published
-		// contract and because it also covers a dark surface on a light theme.
-		if ( $settings->dark_mode_default ) {
-			$css .= '.acfk.acrwd-scope{'
-				. '--acrwd-fg:#e2e8f0;--acrwd-muted:#94a3b8;--acrwd-border:#334155;--acrwd-surface:#0f172a;'
-				. '--acfk-muted:#94a3b8;--acfk-hairline:#334155;--acfk-field-line:#475569;'
-				. '--acfk-wash:#0f172a;--acfk-wash-2:#1e293b;'
-				. '}';
-		}
-
-		if ( '' !== $css ) {
-			wp_add_inline_style( 'acrwd-frontend', $css );
-		}
-
-		wp_enqueue_style( 'acrwd-frontend' );
 	}
 
 	/**
-	 * Only ship CSS where a rewards surface can render: the floating widget
-	 * (any page, logged-in), WC surfaces (account/cart/checkout/product) or a
-	 * page embedding one of the shortcodes. Builders rendering the shortcode
-	 * outside post_content can force it via the acrwd_enqueue_frontend filter.
+	 * Registra SIEMPRE el handle (con sus variables) y lo encola sólo donde hay superficie: así un
+	 * render tardío (ensure()) encuentra el handle listo y no tiene que adivinar la URL.
+	 */
+	public function enqueue(): void {
+		if ( ! wp_style_is( self::HANDLE, 'registered' ) ) {
+			wp_register_style( self::HANDLE, ACRWD_URL . 'assets/frontend.css', array( ACFK_HANDLE ), ACRWD_VERSION );
+
+			// El panel «Apariencia» y el esquema de color (D6/D7, ADR-018/019): variables inline
+			// scopeadas y colgadas de este handle, sanitizadas al guardar y otra vez al emitir
+			// (Appearance). Con todo por defecto no se emite nada.
+			$settings = $this->settings->get();
+			$css      = Appearance::inline_css( $settings, 'theme' === $settings->appearance_accent ? Appearance::theme_accent() : null );
+			if ( '' !== $css ) {
+				wp_add_inline_style( self::HANDLE, $css );
+			}
+			$deps = array( self::HANDLE );
+			if ( is_readable( ACRWD_PATH . self::PRO_CSS ) ) {
+				wp_register_style( self::HANDLE_PRO, ACRWD_URL . self::PRO_CSS, array( self::HANDLE ), ACRWD_VERSION );
+				$deps[] = self::HANDLE_PRO;
+			}
+			$surface = self::surface_css( $settings );
+			if ( '' !== $surface ) {
+				wp_register_style( self::HANDLE_SURFACE, false, $deps, ACRWD_VERSION ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+				wp_add_inline_style( self::HANDLE_SURFACE, $surface );
+			}
+		}
+
+		$needed       = self::$needed;
+		self::$needed = false; // lo anotado antes del <head> se consume acá: una vez por página.
+		if ( $needed || $this->should_enqueue() ) {
+			if ( ! wp_style_is( ACFK_HANDLE, 'registered' ) ) {
+				// Nadie ofreció el kit a tiempo (la superficie se anotó después de la prioridad 5):
+				// se asegura la copia propia, que es la única que hay.
+				Kit::ensure();
+			}
+			wp_enqueue_style( self::HANDLE );
+			if ( wp_style_is( self::HANDLE_PRO, 'registered' ) ) {
+				wp_enqueue_style( self::HANDLE_PRO );
+			}
+			if ( wp_style_is( self::HANDLE_SURFACE, 'registered' ) ) {
+				wp_enqueue_style( self::HANDLE_SURFACE );
+			}
+		}
+	}
+
+	/** Las reglas de SURFACE_CSS que corresponden a esta request (se deciden en `wp_enqueue_scripts`). */
+	public static function surface_css( Settings $settings ): string {
+		$css = '';
+		if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+			$css .= self::SURFACE_CSS['checkout'];
+		}
+		if ( function_exists( 'is_product' ) && is_product() ) {
+			$css .= self::SURFACE_CSS['product'];
+		}
+		if ( '' !== Appearance::scheme_css( $settings->scheme() ) ) {
+			$css .= self::SURFACE_CSS['scheme'];
+		}
+		return $css;
+	}
+
+	/**
+	 * Only ship CSS where a rewards surface WILL render and that can be known before the page is
+	 * printed. Builders rendering the shortcode outside post_content get it from ensure() at render
+	 * time, or can force it via the acrwd_enqueue_frontend filter.
 	 */
 	private function should_enqueue(): bool {
-		$should = false;
+		$settings = $this->settings->get();
+		$logged   = is_user_logged_in();
+		$should   = false;
 
-		if ( $this->settings->get()->show_floating_widget && is_user_logged_in() ) {
+		if ( FloatingWidget::visible_here( $settings ) ) {
 			$should = true;
-		} elseif ( function_exists( 'is_account_page' ) && ( is_account_page() || is_cart() || is_checkout() || is_product() ) ) {
-			$should = true;
+		} elseif ( function_exists( 'is_product' ) && is_product() ) {
+			$should = $settings->earning_enabled && $settings->show_product_message;
+		} elseif ( function_exists( 'is_account_page' ) && is_account_page() ) {
+			$should = $logged;
+		} elseif ( function_exists( 'is_cart' ) && ( is_cart() || is_checkout() ) ) {
+			// El control de canje y la línea «ganarás X» son sólo para el cliente logueado.
+			$should = $logged && ( $settings->redemption_enabled || $settings->earning_enabled );
 		} else {
-			$post   = get_post();
-			$should = $post instanceof \WP_Post && (
-				has_shortcode( (string) $post->post_content, 'acrwd_balance' )
-				|| has_shortcode( (string) $post->post_content, 'acrwd_history' )
-				|| has_shortcode( (string) $post->post_content, 'acrwd_earn_message' )
-				|| has_shortcode( (string) $post->post_content, 'acrwd_redeem' )
-				|| has_block( 'acrwd/balance', $post )
-				|| has_block( 'acrwd/history', $post )
-				|| has_block( 'acrwd/earn-message', $post )
-				|| has_block( 'acrwd/redeem', $post )
-			);
+			$post = get_post();
+			if ( $post instanceof \WP_Post ) {
+				$content = (string) $post->post_content;
+				foreach ( array( 'balance', 'history', 'earn_message', 'redeem', 'tier', 'referral' ) as $sc ) {
+					if ( has_shortcode( $content, 'acrwd_' . $sc ) || has_block( 'acrwd/' . str_replace( '_', '-', $sc ), $post ) ) {
+						$should = true;
+						break;
+					}
+				}
+			}
 		}
 
 		/**

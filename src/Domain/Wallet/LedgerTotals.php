@@ -21,15 +21,24 @@ defined( 'ABSPATH' ) || exit;
  * - `lifetime_earned`  — positive `Earn` deltas, never decremented by a later
  *   refund, because `credit()` never decrements it either.
  * - `lifetime_redeemed` — negative `Redeem` deltas, as a positive figure.
+ * - `lifetime_net`     — `lifetime_earned` menos las `Refund` (reversas) escritas desde que
+ *   existe la columna (`M0014AddBalanceLifetimeNet::since()`). El corte por fecha es lo que
+ *   hace que `recalc` respete lo decidido en DS-03: el neto no es retroactivo, así que una
+ *   reversa anterior a la migración no puede bajar de tier a nadie por la puerta de atrás.
  */
 final class LedgerTotals {
+
+	/** Lo ganado neto de reversas (DS-03). Sin dato, el bruto. */
+	public readonly int $lifetime_net;
 
 	public function __construct(
 		public readonly int $user_id,
 		public readonly int $points_balance = 0,
 		public readonly int $lifetime_earned = 0,
 		public readonly int $lifetime_redeemed = 0,
+		?int $lifetime_net = null,
 	) {
+		$this->lifetime_net = $lifetime_net ?? $lifetime_earned;
 	}
 
 	/**
@@ -39,6 +48,7 @@ final class LedgerTotals {
 	public function matches( Balance $balance ): bool {
 		return $balance->points_balance === $this->points_balance
 			&& $balance->lifetime_earned === $this->lifetime_earned
-			&& $balance->lifetime_redeemed === $this->lifetime_redeemed;
+			&& $balance->lifetime_redeemed === $this->lifetime_redeemed
+			&& $balance->lifetime_net === $this->lifetime_net;
 	}
 }

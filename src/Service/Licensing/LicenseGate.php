@@ -65,6 +65,41 @@ final class LicenseGate {
 	}
 
 	/**
+	 * True when el build premium corre y NO hay licencia de ninguna clase: ni
+	 * activa, ni comprada-sin-instalar, ni caducada.
+	 *
+	 * El quinto estado, y el que no tenía superficie. El SDK SÍ ofrece activar
+	 * una licencia acá, pero sólo como *row action* en la lista de Plugins
+	 * (`self::is_plugins_page()`, class-freemius.php:13245): nunca dentro del
+	 * plugin. Quien instaló el Pro y busca dónde pegar su clave no la encuentra
+	 * en ninguna de nuestras pantallas.
+	 *
+	 * Los otros cuatro estados se excluyen a propósito: con entitlement el
+	 * camino es Account, y con licencia caducada es RENOVAR, no activar.
+	 *
+	 * For COPY and NAVIGATION only — never to gate features.
+	 */
+	public function needs_license_activation(): bool {
+		return $this->freemius->is_premium_build()
+			&& ! $this->freemius->has_entitlement()
+			&& ! $this->freemius->has_lapsed_license();
+	}
+
+	/**
+	 * La clase del disparador del diálogo de activación, ya derivada del SDK.
+	 */
+	public function license_activation_trigger_class(): string {
+		return $this->freemius->license_activation_trigger_class();
+	}
+
+	/**
+	 * Imprime el diálogo de activación en la pantalla actual.
+	 */
+	public function print_license_activation_dialog(): void {
+		$this->freemius->print_license_activation_dialog();
+	}
+
+	/**
 	 * URL of the SDK Account page. Where a customer who already paid manages the
 	 * license or downloads the Pro build — not the pricing page.
 	 */

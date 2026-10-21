@@ -9,15 +9,15 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Enqueues the admin CSS only on this plugin's pages.
  *
- * Loads the Australcode Admin Kit (acds — hub `wp-plugin-design/starter/`,
- * installed by `acds-sync.sh`; Verde Austral identity, decision 8.109) plus the
+ * Loads the Australcode Admin Kit (acds — a copy of the family kit;
+ * Verde Austral identity) plus the
  * plugin's own domain CSS (layered on top of the kit — never editing
  * `admin-kit.css`). Matching by `str_contains` of the slug is robust to
  * menu_title changes (which change the hook prefix).
  *
  * Cache-busted by `filemtime` so a CDN/page cache picks up CSS edits without a
- * version bump; the kit files carry the manifest version (bumped only by
- * `acds-sync.sh`).
+ * version bump; the kit files carry the manifest version (bumped only when
+ * the kit is updated).
  */
 final class AssetLoader {
 
@@ -83,7 +83,7 @@ final class AssetLoader {
 
 		// The reward form is Pro: both the page and its script live in paths the free
 		// build strips, so the guard is class_exists, not the hook alone (canon
-		// dual-zip-build.md — a bare hook check would enqueue a file that is not
+		// Dual-ZIP: a bare hook check would enqueue a file that is not
 		// there). The product picker borrows WooCommerce's own AJAX selectWoo rather
 		// than rendering every product into a <select> a large store would choke on.
 		if ( str_contains( $hook, 'acrwd-redemptions' ) && class_exists( RedemptionRulesPage::class ) ) {

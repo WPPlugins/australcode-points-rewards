@@ -17,6 +17,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class FileLogger extends AbstractLogger {
 
+	/** Carpeta bajo `uploads/`. La borra el Uninstaller (ciclo/C-07). */
+	public const DIR = 'acrwd-logs';
+
 	private ?string $log_dir = null;
 
 	/**
@@ -51,9 +54,14 @@ final class FileLogger extends AbstractLogger {
 			return null;
 		}
 		$uploads = wp_upload_dir();
-		$dir     = trailingslashit( $uploads['basedir'] ) . 'acrwd-logs';
-		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
-			return null;
+		$dir     = trailingslashit( $uploads['basedir'] ) . self::DIR;
+		if ( ! is_dir( $dir ) ) {
+			if ( ! wp_mkdir_p( $dir ) ) {
+				return null;
+			}
+			// `uploads/` se sirve: sin un índice, un servidor con listado de directorios muestra los
+			// logs a cualquiera (ciclo/C-07). Traen sólo conteos, pero no tienen por qué listarse.
+			file_put_contents( $dir . '/index.php', '<?php // Silence is golden.' . PHP_EOL ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- archivo propio recién creado en uploads.
 		}
 		$this->log_dir = $dir;
 		return $this->log_dir;

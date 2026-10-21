@@ -7,12 +7,17 @@
 	'use strict';
 
 	var el = element.createElement;
+	// apiVersion 3: sin useBlockProps el editor no envuelve el bloque y no se puede seleccionar
+	// (tienda/T-15). WordPress 6.5+ (el piso del plugin) siempre lo trae.
+	var useBlockProps = ( window.wp.blockEditor && window.wp.blockEditor.useBlockProps ) || function ( p ) {
+		return p;
+	};
 
 	blocks.registerBlockType( 'acrwd/redeem', {
 		edit: function () {
 			return el(
 				'div',
-				{ className: 'acrwd-block-placeholder', style: { padding: '8px 12px', background: '#f6f7f8', border: '1px dashed #c3c4c7', borderRadius: '4px' } },
+				useBlockProps( { className: 'acrwd-block-placeholder', style: { padding: '8px 12px', background: '#f6f7f8', border: '1px dashed #c3c4c7', borderRadius: '4px' } } ),
 				i18n.__( 'Redeem points — shows the “use your points” cart form here.', 'australcode-points-rewards' )
 			);
 		},

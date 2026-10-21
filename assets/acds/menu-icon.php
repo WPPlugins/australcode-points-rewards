@@ -1,16 +1,16 @@
 <?php
 /**
- * Australcode Admin Kit — icono del menú admin canónico (decisión 8.121).
+ * Australcode Admin Kit — icono del menú admin canónico (app-bar, Opción 2).
  *
  * Pinta el glyph del producto (`assets/img/glyph-menu.svg`) en el item top-level
  * del menú admin vía CSS `mask` + `background-color:currentColor` → el icono
  * RECOLOREA como los dashicons nativos (gris inactivo → blanco en hover/activo,
  * adapta a esquemas como *midnight*), a diferencia de un `data:`-URI como
- * `background-image`, que WP NO recolorea (era el drift de la era 8.116). Patrón:
+ * `background-image`, que WP NO recolorea (era el drift de la era el icono de menu). Patrón:
  * el plugin registra `add_menu_page( …, 'none' )` (slot vacío) y engancha este
  * parcial a `admin_enqueue_scripts` para encolarlo (vía wp_add_inline_style — NO
  * un `<style>` crudo; WP.org guideline). Centraliza el `printMenuIconStyle()` que
- * cada plugin reinventaba a mano (B-136).
+ * cada plugin reinventaba a mano.
  *
  * Espera (con defaults seguros):
  *   $acds_menu_slug  string  — slug del menú top-level (self::SLUG del plugin)
@@ -25,10 +25,10 @@
  *   $acds_glyph_path = MI_PLUGIN_PATH . 'assets/img/glyph-menu.svg';
  *   require MI_PLUGIN_PATH . 'assets/acds/menu-icon.php';
  *
- * Cuerpo en function-scope (IIFE + get_defined_vars(), B-117): los locales del
+ * Cuerpo en function-scope (IIFE + get_defined_vars(), el sentinel de text domain): los locales del
  * parcial viven en el closure, NO en el scope global del include → cero
  * WordPress.NamingConventions.PrefixAllGlobals. Sin strings traducibles → este
- * parcial se copia VERBATIM (no lleva el sentinel de text-domain que acds-sync.sh
+ * parcial se copia VERBATIM (no lleva el sentinel de text-domain que npm run kit
  * reemplaza; mencionar el literal acá lo mutaría el sed → falso drift en check 20).
  *
  * @package Australcode\AdminKit

@@ -18,8 +18,7 @@ defined( 'ABSPATH' ) || exit;
  *   - Free — no usable license (WP.org download, Pro features off).
  *   - Pro  — unlocks every Pro feature.
  *
- * Per the hub licensing canon (wp-plugin-architecture/references/licensing.md),
- * the active plan resolves from the Freemius SDK (can_use_premium_code()).
+ * The active plan resolves from the Freemius SDK (can_use_premium_code()).
  * LicenseGate::is_pro_active() returns false for Free; LicenseGate::tier()
  * returns Pro when premium is active and null otherwise (the Free state).
  */

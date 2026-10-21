@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * consumers (the conditional enqueue, the shortcodes and the block callbacks),
  * and three copies of the same json_decode would diverge on the first change.
  *
- * Kit canon: wp-plugin-design/references/frontend-kit.md
+ * Kit canon: references/frontend.md de la skill plugin-wp (australcode-kit).
  */
 final class Kit {
 
@@ -74,8 +74,17 @@ final class Kit {
 	/**
 	 * Ensures the kit once arbitration is over (shortcodes and blocks render
 	 * during the_content, long after wp_enqueue_scripts).
+	 *
+	 * 🔴 tienda/T-19. En un tema de BLOQUES la plantilla se arma antes de `wp_head()`
+	 * (template-canvas.php de WP 7.1.2), o sea antes de `wp_enqueue_scripts`: registrar acá la
+	 * copia propia le ganaba el arbitraje highest-wins a cualquier hermano con un kit más nuevo,
+	 * sin error. Antes del arbitraje sólo se OFRECE; el registro lo hace el ganador en la prioridad 6.
 	 */
 	public static function ensure(): void {
+		if ( ! did_action( 'wp_enqueue_scripts' ) ) {
+			self::offer();
+			return;
+		}
 		if ( function_exists( 'acfk_ensure' ) ) {
 			acfk_ensure( self::version(), self::url() );
 		}

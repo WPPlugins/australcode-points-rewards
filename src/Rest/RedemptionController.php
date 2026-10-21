@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Australcode\Rewards\Rest;
 
 use Australcode\Rewards\Domain\Redemption\RedemptionQuote;
-use Australcode\Rewards\Hooks\RedemptionCartHook;
+use Australcode\Rewards\Frontend\RedemptionSession;
 use Australcode\Rewards\Service\RedemptionService;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -19,12 +20,18 @@ defined( 'ABSPATH' ) || exit;
  *  - POST /redemption/clear   remove the redemption from the session
  *
  * The actual debit happens at checkout (RedemptionCartHook), not here.
+ *
+ * Cada handler carga la sesión y el carrito de WooCommerce antes de leerlos
+ * (RedemptionSession::ensure_cart(), el patrón de la Store API): por `wp-json/` WC no los
+ * arma, y sin esto el tope del carrito daba 0 y todo canje contestaba `nothing_to_redeem`
+ * (api/R-04 ≡ A-9; la causa medida y lo descartado, en docs/adr/016). La escritura es la de
+ * todas las superficies: RedemptionSession::set_points() guarda lo que el quote deja canjear.
  */
 final class RedemptionController extends AbstractController {
 
 	public function __construct(
 		private readonly RedemptionService $redemption,
-		private readonly RedemptionCartHook $cart,
+		private readonly RedemptionSession $session,
 	) {
 	}
 
@@ -34,10 +41,13 @@ final class RedemptionController extends AbstractController {
 
 	public function register_routes(): void {
 		$points_arg = array(
+			// Sin sanitize_callback propio a propósito: uno propio reemplaza al
+			// `rest_parse_request_arg` por defecto y se salta la validación del schema
+			// (con `absint`, `points=-5` se canjeaba como 5).
 			'points' => array(
-				'type'              => 'integer',
-				'required'          => true,
-				'sanitize_callback' => 'absint',
+				'type'     => 'integer',
+				'required' => true,
+				'minimum'  => 1,
 			),
 		);
 
@@ -79,38 +89,57 @@ final class RedemptionController extends AbstractController {
 	}
 
 	public function get_quote( WP_REST_Request $request ): WP_REST_Response {
-		$quote = $this->redemption->quote(
-			get_current_user_id(),
-			(int) $request->get_param( 'points' ),
-			$this->cart_subtotal()
-		);
+		$cart  = $this->session->ensure_cart();
+		$quote = null !== $cart
+			? $this->redemption->quote_cart( get_current_user_id(), (int) $request->get_param( 'points' ), $cart )
+			: $this->session->quote( (int) $request->get_param( 'points' ) );
 		return new WP_REST_Response( $this->payload( $quote ), 200 );
 	}
 
-	public function apply( WP_REST_Request $request ): WP_REST_Response {
-		$quote = $this->redemption->quote(
-			get_current_user_id(),
-			(int) $request->get_param( 'points' ),
-			$this->cart_subtotal()
-		);
-
-		if ( ! $quote->valid ) {
-			return new WP_REST_Response( $this->payload( $quote ), 422 );
+	/**
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function apply( WP_REST_Request $request ) {
+		$this->session->ensure_cart();
+		if ( ! $this->session->has_session() ) {
+			return $this->no_session();
 		}
 
-		$this->cart->set_session_points( $quote->points );
+		$quote = $this->session->set_points( (int) $request->get_param( 'points' ) );
+		if ( null === $quote || ! $quote->valid ) {
+			return new WP_REST_Response( $this->payload( $quote ?? RedemptionQuote::invalid( 'nothing_to_redeem' ) ), 422 );
+		}
+
 		return new WP_REST_Response( $this->payload( $quote ), 200 );
 	}
 
-	public function clear( WP_REST_Request $request ): WP_REST_Response {
+	/**
+	 * `cleared:true` sólo cuando, después de limpiar, la sesión no tiene canje: antes contestaba
+	 * true aunque no hubiera sesión donde limpiar, y el fee seguía en el carrito.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function clear( WP_REST_Request $request ) {
 		unset( $request );
-		$this->cart->clear_session();
-		return new WP_REST_Response( array( 'cleared' => true ), 200 );
+		$this->session->ensure_cart();
+		if ( ! $this->session->clear() ) {
+			return $this->no_session();
+		}
+		return new WP_REST_Response(
+			array(
+				'cleared' => true,
+				'applied' => $this->session->session_points(),
+			),
+			200
+		);
 	}
 
-	private function cart_subtotal(): float {
-		$cart = WC()->cart;
-		return null !== $cart ? (float) $cart->get_subtotal() : 0.0;
+	private function no_session(): WP_Error {
+		return new WP_Error(
+			'acrwd_no_cart_session',
+			__( 'There is no cart session to apply the redemption to.', 'australcode-points-rewards' ),
+			array( 'status' => 409 )
+		);
 	}
 
 	/**

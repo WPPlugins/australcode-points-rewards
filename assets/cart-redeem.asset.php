@@ -13,5 +13,5 @@ return array(
 	// retorna null SIN un error en consola — el mismo modo de falla silencioso que el
 	// comentario de las lineas 26-31 del JS documenta para el caso hermano.
 	'dependencies' => array( 'wp-element', 'wp-plugins', 'wp-i18n', 'wp-data', 'wc-blocks-checkout', 'wc-blocks-data-store' ),
-	'version'      => '1.2.0',
+	'version'      => '1.4.0',
 );

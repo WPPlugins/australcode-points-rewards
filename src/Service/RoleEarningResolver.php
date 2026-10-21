@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Australcode\Rewards\Service;
 
+use Australcode\Rewards\Domain\Earning\PointsMultiplier;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -25,7 +26,7 @@ final class RoleEarningResolver {
 	}
 
 	public function apply_multiplier( int $user_id, int $points ): int {
-		return (int) floor( $points * $this->multiplier_for_user( $user_id ) );
+		return PointsMultiplier::apply( $points, $this->multiplier_for_user( $user_id ) ); // pro/P-17
 	}
 
 	public function multiplier_for_user( int $user_id ): float {

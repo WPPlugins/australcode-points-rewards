@@ -1,17 +1,17 @@
 <?php
 /**
- * Australcode Admin Kit — page header canónico (L-003 + L-029).
+ * Australcode Admin Kit — page header canónico (el page header canonico + el cierre con `<hr class="wp-header-end">`).
  *
  * Template parcial copiable: el plugin lo incluye con sus variables o lo
- * adapta a su view layer. Estructura: app-icon del producto (icon-256, 8.121) +
- * título + versión + acciones + <hr class="wp-header-end"> (L-029: sin él, WP
+ * adapta a su view layer. Estructura: app-icon del producto (icon-256, la app-bar (Opción 2)) +
+ * título + versión + acciones + <hr class="wp-header-end"> (el cierre con `<hr class="wp-header-end">`: sin él, WP
  * inyecta los admin notices DENTRO del header flex y rompe el layout).
  *
  * Espera (con defaults seguros):
  *   $acds_title    string  — nombre display del plugin (ej. 'Australcode Uniform Images')
  *   $acds_version  string  — versión (ej. '1.2.0')
  *   $acds_lede     string  — opcional: descripción 1 frase (§7.quinquies: lede SIEMPRE presente, ≤2 líneas, ≤720px)
- *   $acds_mark_url string  — URL al app-icon del producto (assets/acds/icons/icon-256-<slug>.svg, decisión 8.121); NO el mark de familia `>_`. La familia la carga la firma verde dentro del icono.
+ *   $acds_mark_url string  — URL al app-icon del producto (assets/acds/icons/icon-256-<slug>.svg, la app-bar (Opción 2)); NO el mark de familia `>_`. La familia la carga la firma verde dentro del icono.
  *   $acds_actions  string  — HTML opcional de acciones (botones), ya escapado
  *   $acds_tabs     array   — opcional: [ ['label'=>..., 'url'=>..., 'active'=>bool], ... ]
  *
@@ -20,7 +20,7 @@
  * Cuerpo en function-scope (IIFE + get_defined_vars): los locales del parcial
  * viven en el closure, NO en el scope global del include → elimina
  * WordPress.NamingConventions.PrefixAllGlobals (~25 warnings) en TODO plugin
- * consumidor, sin depender de su prefix-allowlist (B-117). El contrato NO
+ * consumidor, sin depender de su prefix-allowlist. El contrato NO
  * cambia: el host sigue seteando $acds_* y haciendo require; get_defined_vars()
  * se los pasa al closure como $acds_ctx.
  *
@@ -45,7 +45,8 @@ defined( 'ABSPATH' ) || exit;
 		<?php if ( $acds_version ) : ?>
 			<span class="acds-page-header__version acds-mono">v<?php echo esc_html( $acds_version ); ?></span>
 		<?php endif; ?>
-		<?php if ( $acds_actions ) :
+		<?php
+		if ( $acds_actions ) :
 			// WP.org §EscapeOutput: el caller arma el HTML de acciones (botones/links/
 			// iconos SVG, con sus partes dinámicas ya escapadas), pero "confiar en el
 			// caller" no es aceptable para el scanner — se filtra por wp_kses() con una
@@ -54,15 +55,93 @@ defined( 'ABSPATH' ) || exit;
 			$acds_actions_allowed = array_merge(
 				wp_kses_allowed_html( 'post' ),
 				array(
-					'button'   => array( 'type' => true, 'class' => true, 'id' => true, 'title' => true, 'name' => true, 'value' => true, 'disabled' => true, 'tabindex' => true, 'style' => true, 'role' => true, 'data-target' => true, 'data-order-id' => true, 'data-id' => true, 'data-action' => true, 'data-count' => true, 'aria-hidden' => true, 'aria-label' => true, 'aria-expanded' => true ),
-					'svg'      => array( 'class' => true, 'width' => true, 'height' => true, 'viewbox' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true, 'aria-hidden' => true, 'focusable' => true, 'role' => true, 'xmlns' => true ),
-					'path'     => array( 'd' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
-					'rect'     => array( 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true, 'ry' => true, 'fill' => true ),
-					'circle'   => array( 'cx' => true, 'cy' => true, 'r' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true ),
-					'line'     => array( 'x1' => true, 'y1' => true, 'x2' => true, 'y2' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true ),
-					'polyline' => array( 'points' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true ),
-					'polygon'  => array( 'points' => true, 'fill' => true, 'stroke' => true ),
-					'g'        => array( 'fill' => true, 'stroke' => true, 'class' => true ),
+					'button'   => array(
+						'type'          => true,
+						'class'         => true,
+						'id'            => true,
+						'title'         => true,
+						'name'          => true,
+						'value'         => true,
+						'disabled'      => true,
+						'tabindex'      => true,
+						'style'         => true,
+						'role'          => true,
+						'data-target'   => true,
+						'data-order-id' => true,
+						'data-id'       => true,
+						'data-action'   => true,
+						'data-count'    => true,
+						'aria-hidden'   => true,
+						'aria-label'    => true,
+						'aria-expanded' => true,
+					),
+					'svg'      => array(
+						'class'           => true,
+						'width'           => true,
+						'height'          => true,
+						'viewbox'         => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+						'aria-hidden'     => true,
+						'focusable'       => true,
+						'role'            => true,
+						'xmlns'           => true,
+					),
+					'path'     => array(
+						'd'               => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+					),
+					'rect'     => array(
+						'x'      => true,
+						'y'      => true,
+						'width'  => true,
+						'height' => true,
+						'rx'     => true,
+						'ry'     => true,
+						'fill'   => true,
+					),
+					'circle'   => array(
+						'cx'           => true,
+						'cy'           => true,
+						'r'            => true,
+						'fill'         => true,
+						'stroke'       => true,
+						'stroke-width' => true,
+					),
+					'line'     => array(
+						'x1'             => true,
+						'y1'             => true,
+						'x2'             => true,
+						'y2'             => true,
+						'stroke'         => true,
+						'stroke-width'   => true,
+						'stroke-linecap' => true,
+					),
+					'polyline' => array(
+						'points'          => true,
+						'fill'            => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+					),
+					'polygon'  => array(
+						'points' => true,
+						'fill'   => true,
+						'stroke' => true,
+					),
+					'g'        => array(
+						'fill'   => true,
+						'stroke' => true,
+						'class'  => true,
+					),
 				)
 			);
 			?>
@@ -81,6 +160,6 @@ defined( 'ABSPATH' ) || exit;
 			<?php endforeach; ?>
 		</nav>
 	<?php endif; ?>
-	<hr class="wp-header-end" /><?php // L-029: los admin notices de WP se reubican aquí, no dentro del header. ?>
+	<hr class="wp-header-end" /><?php // el cierre con `<hr class="wp-header-end">`: los admin notices de WP se reubican aquí, no dentro del header. ?>
 	<?php
 } )( get_defined_vars() );

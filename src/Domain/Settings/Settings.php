@@ -17,9 +17,45 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings {
 
+	/** Esquemas de color del storefront (D6). */
+	public const SCHEMES = array( 'auto', 'light', 'dark' );
+
+	/** De dónde sale el acento: el del plugin, el del tema (theme.json) o uno propio. */
+	public const ACCENTS = array( 'plugin', 'theme', 'custom' );
+
+	/** Densidad del panel «Apariencia» (canon §5: 12/16/24 px). */
+	public const DENSITIES = array( 'compact', 'normal', 'comfortable' );
+
+	/** Radio del panel «Apariencia» (canon §5: 0/8/16 px; el kit trae 10 px, que es «soft»). */
+	public const RADII = array( 'square', 'soft', 'round' );
+
+	/** Cómo se aplica el canje en el carrito: un fee negativo (default) o un cupón virtual. */
+	public const REDEMPTION_MODES = array( 'fee', 'coupon' );
+
+	/** Qué pasa con los demás cupones cuando hay canje: conviven o se excluyen. */
+	public const COUPON_POLICIES = array( 'combine', 'exclusive' );
+
+	/** Dónde va el control de canje en el carrito clásico. */
+	public const CART_POSITIONS = array( 'proceed', 'before_cart', 'none' );
+
+	/** Dónde va el control de canje en el checkout clásico. */
+	public const CHECKOUT_POSITIONS = array( 'before_form', 'before_payment', 'none' );
+
+	/** La forma de un slug de endpoint válido. */
+	private const ENDPOINT_PATTERN = '/^[a-z0-9][a-z0-9-]{0,39}$/';
+
+	/** El endpoint de Mi cuenta que trae el plugin. */
+	public const DEFAULT_ACCOUNT_ENDPOINT = 'rewards';
+
+	/** El acento que trae el plugin: el que queda cuando el comerciante no eligió otro. */
+	public const DEFAULT_ACCENT = '#0e7a5f';
+
 	/**
 	 * @param array<string,float>  $role_earning_multipliers Map of role slug => earning multiplier (FREE).
 	 * @param array<int,string>    $earning_trigger_statuses Order statuses that award purchase points.
+	 * @param array<string,string> $text_overrides           Wording del comerciante por clave de `acrwd_text` (§6).
+	 * @param array<int,string>    $earning_roles            Roles que ganan puntos; vacío = todos.
+	 * @param array<int,string>    $redemption_roles         Roles que canjean puntos; vacío = todos.
 	 */
 	public function __construct(
 		public readonly bool $earning_enabled = true,
@@ -72,6 +108,22 @@ final class Settings {
 		public readonly int $lifetime_spend_points = 0,
 		public readonly int $expiry_reminder_days = 0,
 		public readonly bool $notify_points_updated = false,
+		public readonly string $color_scheme = 'auto',
+		public readonly string $appearance_accent = 'plugin',
+		public readonly string $appearance_density = 'normal',
+		public readonly string $appearance_radius = 'soft',
+		public readonly array $text_overrides = array(),
+		public readonly string $redemption_mode = 'fee',
+		public readonly string $redemption_coupon_policy = 'combine',
+		public readonly bool $redemption_exclude_sale = false,
+		public readonly bool $redemption_cap_include_tax = false,
+		public readonly array $earning_roles = array(),
+		public readonly array $redemption_roles = array(),
+		public readonly string $account_endpoint = self::DEFAULT_ACCOUNT_ENDPOINT,
+		public readonly string $cart_redeem_position = 'proceed',
+		public readonly string $checkout_redeem_position = 'before_form',
+		public readonly bool $earning_guest_email_match = false,
+		public readonly string $account_tab_label = '',
 	) {
 		if ( $points_per_currency_unit < 0 ) {
 			throw new \InvalidArgumentException( 'points_per_currency_unit must be >= 0.' );
@@ -140,6 +192,56 @@ final class Settings {
 		if ( $expiry_reminder_days < 0 ) {
 			throw new \InvalidArgumentException( 'expiry_reminder_days must be >= 0.' );
 		}
+		if ( ! in_array( $color_scheme, self::SCHEMES, true ) ) {
+			throw new \InvalidArgumentException( 'color_scheme must be "auto", "light" or "dark".' );
+		}
+		if ( ! in_array( $appearance_accent, self::ACCENTS, true ) ) {
+			throw new \InvalidArgumentException( 'appearance_accent must be "plugin", "theme" or "custom".' );
+		}
+		if ( ! in_array( $appearance_density, self::DENSITIES, true ) ) {
+			throw new \InvalidArgumentException( 'appearance_density must be "compact", "normal" or "comfortable".' );
+		}
+		if ( ! in_array( $appearance_radius, self::RADII, true ) ) {
+			throw new \InvalidArgumentException( 'appearance_radius must be "square", "soft" or "round".' );
+		}
+		if ( ! in_array( $redemption_mode, self::REDEMPTION_MODES, true ) ) {
+			throw new \InvalidArgumentException( 'redemption_mode must be "fee" or "coupon".' );
+		}
+		if ( ! in_array( $redemption_coupon_policy, self::COUPON_POLICIES, true ) ) {
+			throw new \InvalidArgumentException( 'redemption_coupon_policy must be "combine" or "exclusive".' );
+		}
+		if ( ! in_array( $cart_redeem_position, self::CART_POSITIONS, true ) ) {
+			throw new \InvalidArgumentException( 'cart_redeem_position is invalid.' );
+		}
+		if ( ! in_array( $checkout_redeem_position, self::CHECKOUT_POSITIONS, true ) ) {
+			throw new \InvalidArgumentException( 'checkout_redeem_position is invalid.' );
+		}
+		if ( 1 !== preg_match( self::ENDPOINT_PATTERN, $account_endpoint ) ) {
+			throw new \InvalidArgumentException( 'account_endpoint must be a lowercase slug.' );
+		}
+	}
+
+	/** Si el canje se aplica como cupón virtual en vez de fee negativo. */
+	public function redeems_as_coupon(): bool {
+		return 'coupon' === $this->redemption_mode;
+	}
+
+	/** Si el canje y los demás cupones se excluyen. */
+	public function redemption_excludes_coupons(): bool {
+		return 'exclusive' === $this->redemption_coupon_policy;
+	}
+
+	/**
+	 * El esquema de color EFECTIVO del storefront (D6, ADR-018): `auto` hereda del tema; `light` y
+	 * `dark` fuerzan la superficie de las tarjetas.
+	 *
+	 * Compatibilidad: hasta 1.3.x había un interruptor `dark_mode_default`. Guardado en `true` y sin
+	 * un esquema elegido, se lee como `dark` —el comerciante que lo encendió sigue viéndolo oscuro—.
+	 * El panel nuevo guarda el esquema y apaga la clave vieja, así que después del primer guardado
+	 * manda el esquema.
+	 */
+	public function scheme(): string {
+		return ( 'auto' === $this->color_scheme && $this->dark_mode_default ) ? 'dark' : $this->color_scheme;
 	}
 
 	/**
@@ -199,7 +301,73 @@ final class Settings {
 			lifetime_spend_points: max( 0, (int) ( $data['lifetime_spend_points'] ?? 0 ) ),
 			expiry_reminder_days: max( 0, (int) ( $data['expiry_reminder_days'] ?? 0 ) ),
 			notify_points_updated: (bool) ( $data['notify_points_updated'] ?? false ),
+			color_scheme: self::sanitize_enum( $data['color_scheme'] ?? 'auto', self::SCHEMES, 'auto' ),
+			appearance_accent: self::accent_source( $data ),
+			appearance_density: self::sanitize_enum( $data['appearance_density'] ?? 'normal', self::DENSITIES, 'normal' ),
+			appearance_radius: self::sanitize_enum( $data['appearance_radius'] ?? 'soft', self::RADII, 'soft' ),
+			text_overrides: self::sanitize_text_overrides( $data['text_overrides'] ?? array() ),
+			redemption_mode: self::sanitize_enum( $data['redemption_mode'] ?? 'fee', self::REDEMPTION_MODES, 'fee' ),
+			redemption_coupon_policy: self::sanitize_enum( $data['redemption_coupon_policy'] ?? 'combine', self::COUPON_POLICIES, 'combine' ),
+			redemption_exclude_sale: (bool) ( $data['redemption_exclude_sale'] ?? false ),
+			redemption_cap_include_tax: (bool) ( $data['redemption_cap_include_tax'] ?? false ),
+			earning_roles: self::sanitize_roles( $data['earning_roles'] ?? array() ),
+			redemption_roles: self::sanitize_roles( $data['redemption_roles'] ?? array() ),
+			account_endpoint: self::sanitize_endpoint( $data['account_endpoint'] ?? self::DEFAULT_ACCOUNT_ENDPOINT ),
+			cart_redeem_position: self::sanitize_enum( $data['cart_redeem_position'] ?? 'proceed', self::CART_POSITIONS, 'proceed' ),
+			checkout_redeem_position: self::sanitize_enum( $data['checkout_redeem_position'] ?? 'before_form', self::CHECKOUT_POSITIONS, 'before_form' ),
+			earning_guest_email_match: (bool) ( $data['earning_guest_email_match'] ?? false ),
+			account_tab_label: trim( (string) ( $data['account_tab_label'] ?? '' ) ),
 		);
+	}
+
+	/**
+	 * De dónde sale el acento. `theme` se elige explícitamente; entre `plugin` y `custom` decide el
+	 * propio `accent_color`: un acento distinto del del plugin ES una elección del comerciante
+	 * (guardada en 1.3.x o escrita por una integración), y se respeta. El panel, al elegir «el del
+	 * plugin», vuelve el acento al default (SettingsPage::merge_settings()).
+	 *
+	 * @param array<string,mixed> $data
+	 */
+	private static function accent_source( array $data ): string {
+		$source = self::sanitize_enum( $data['appearance_accent'] ?? 'plugin', self::ACCENTS, 'plugin' );
+		if ( 'theme' === $source ) {
+			return 'theme';
+		}
+		$accent = strtolower( (string) ( $data['accent_color'] ?? self::DEFAULT_ACCENT ) );
+		return ( 1 === preg_match( '/^#[0-9a-f]{6}$/', $accent ) && self::DEFAULT_ACCENT !== $accent ) ? 'custom' : 'plugin';
+	}
+
+	/**
+	 * @param mixed    $value
+	 * @param string[] $allowed
+	 */
+	private static function sanitize_enum( mixed $value, array $allowed, string $fallback ): string {
+		$value = is_string( $value ) ? $value : '';
+		return in_array( $value, $allowed, true ) ? $value : $fallback;
+	}
+
+	/**
+	 * Sólo pares clave → texto, con claves de la forma de `acrwd_text` y a lo más 8 (el tope del
+	 * canon §6). El escape por clave NO se decide acá: lo decide el registro (`TextRegistry`), que
+	 * sabe cuál admite HTML, al guardar y al emitir.
+	 *
+	 * @param mixed $value
+	 * @return array<string,string>
+	 */
+	private static function sanitize_text_overrides( mixed $value ): array {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $value as $key => $text ) {
+			if ( is_string( $key ) && 1 === preg_match( '/^[a-z][a-z_]{1,39}$/', $key ) && is_string( $text ) && '' !== trim( $text ) ) {
+				$out[ $key ] = $text;
+			}
+			if ( count( $out ) >= 8 ) {
+				break;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -207,56 +375,72 @@ final class Settings {
 	 */
 	public function to_array(): array {
 		return array(
-			'earning_enabled'           => $this->earning_enabled,
-			'redemption_enabled'        => $this->redemption_enabled,
-			'points_per_currency_unit'  => $this->points_per_currency_unit,
-			'redemption_rate'           => $this->redemption_rate,
-			'points_label_singular'     => $this->points_label_singular,
-			'points_label_plural'       => $this->points_label_plural,
-			'dark_mode_default'         => $this->dark_mode_default,
-			'accent_color'              => $this->accent_color,
-			'earning_trigger_statuses'  => $this->earning_trigger_statuses,
-			'earning_include_tax'       => $this->earning_include_tax,
-			'min_points_to_redeem'      => $this->min_points_to_redeem,
-			'max_redemption_percent'    => $this->max_redemption_percent,
-			'signup_points'             => $this->signup_points,
-			'daily_login_points'        => $this->daily_login_points,
-			'daily_login_streak_bonus'  => $this->daily_login_streak_bonus,
-			'first_order_points'        => $this->first_order_points,
-			'review_points'             => $this->review_points,
-			'points_expiration_months'  => $this->points_expiration_months,
-			'birthday_points'           => $this->birthday_points,
-			'referrer_points'           => $this->referrer_points,
-			'referee_points'            => $this->referee_points,
-			'show_floating_widget'      => $this->show_floating_widget,
-			'review_require_verified'   => $this->review_require_verified,
-			'role_earning_multipliers'  => $this->role_earning_multipliers,
-			'delete_data_on_uninstall'  => $this->delete_data_on_uninstall,
-			'show_product_message'      => $this->show_product_message,
-			'show_cart_notice'          => $this->show_cart_notice,
-			'show_account_tab'          => $this->show_account_tab,
-			'show_order_email'          => $this->show_order_email,
-			'floating_widget_position'  => $this->floating_widget_position,
-			'show_points_value'         => $this->show_points_value,
-			'msg_product'               => $this->msg_product,
-			'msg_cart'                  => $this->msg_cart,
-			'msg_redeem'                => $this->msg_redeem,
-			'msg_email'                 => $this->msg_email,
-			'product_message_position'  => $this->product_message_position,
-			'earning_rounding'          => $this->earning_rounding,
-			'earning_exclude_sale'      => $this->earning_exclude_sale,
-			'earning_base'              => $this->earning_base,
-			'earning_exclude_redeemed'  => $this->earning_exclude_redeemed,
-			'earning_link_guest_orders' => $this->earning_link_guest_orders,
-			'profile_points'            => $this->profile_points,
-			'orders_milestone_count'    => $this->orders_milestone_count,
-			'orders_milestone_points'   => $this->orders_milestone_points,
-			'cart_threshold_amount'     => $this->cart_threshold_amount,
-			'cart_threshold_points'     => $this->cart_threshold_points,
-			'lifetime_spend_amount'     => $this->lifetime_spend_amount,
-			'lifetime_spend_points'     => $this->lifetime_spend_points,
-			'expiry_reminder_days'      => $this->expiry_reminder_days,
-			'notify_points_updated'     => $this->notify_points_updated,
+			'earning_enabled'            => $this->earning_enabled,
+			'redemption_enabled'         => $this->redemption_enabled,
+			'points_per_currency_unit'   => $this->points_per_currency_unit,
+			'redemption_rate'            => $this->redemption_rate,
+			'points_label_singular'      => $this->points_label_singular,
+			'points_label_plural'        => $this->points_label_plural,
+			'dark_mode_default'          => $this->dark_mode_default,
+			'accent_color'               => $this->accent_color,
+			'earning_trigger_statuses'   => $this->earning_trigger_statuses,
+			'earning_include_tax'        => $this->earning_include_tax,
+			'min_points_to_redeem'       => $this->min_points_to_redeem,
+			'max_redemption_percent'     => $this->max_redemption_percent,
+			'signup_points'              => $this->signup_points,
+			'daily_login_points'         => $this->daily_login_points,
+			'daily_login_streak_bonus'   => $this->daily_login_streak_bonus,
+			'first_order_points'         => $this->first_order_points,
+			'review_points'              => $this->review_points,
+			'points_expiration_months'   => $this->points_expiration_months,
+			'birthday_points'            => $this->birthday_points,
+			'referrer_points'            => $this->referrer_points,
+			'referee_points'             => $this->referee_points,
+			'show_floating_widget'       => $this->show_floating_widget,
+			'review_require_verified'    => $this->review_require_verified,
+			'role_earning_multipliers'   => $this->role_earning_multipliers,
+			'delete_data_on_uninstall'   => $this->delete_data_on_uninstall,
+			'show_product_message'       => $this->show_product_message,
+			'show_cart_notice'           => $this->show_cart_notice,
+			'show_account_tab'           => $this->show_account_tab,
+			'show_order_email'           => $this->show_order_email,
+			'floating_widget_position'   => $this->floating_widget_position,
+			'show_points_value'          => $this->show_points_value,
+			'msg_product'                => $this->msg_product,
+			'msg_cart'                   => $this->msg_cart,
+			'msg_redeem'                 => $this->msg_redeem,
+			'msg_email'                  => $this->msg_email,
+			'product_message_position'   => $this->product_message_position,
+			'earning_rounding'           => $this->earning_rounding,
+			'earning_exclude_sale'       => $this->earning_exclude_sale,
+			'earning_base'               => $this->earning_base,
+			'earning_exclude_redeemed'   => $this->earning_exclude_redeemed,
+			'earning_link_guest_orders'  => $this->earning_link_guest_orders,
+			'profile_points'             => $this->profile_points,
+			'orders_milestone_count'     => $this->orders_milestone_count,
+			'orders_milestone_points'    => $this->orders_milestone_points,
+			'cart_threshold_amount'      => $this->cart_threshold_amount,
+			'cart_threshold_points'      => $this->cart_threshold_points,
+			'lifetime_spend_amount'      => $this->lifetime_spend_amount,
+			'lifetime_spend_points'      => $this->lifetime_spend_points,
+			'expiry_reminder_days'       => $this->expiry_reminder_days,
+			'notify_points_updated'      => $this->notify_points_updated,
+			'color_scheme'               => $this->color_scheme,
+			'appearance_accent'          => $this->appearance_accent,
+			'appearance_density'         => $this->appearance_density,
+			'appearance_radius'          => $this->appearance_radius,
+			'text_overrides'             => $this->text_overrides,
+			'redemption_mode'            => $this->redemption_mode,
+			'redemption_coupon_policy'   => $this->redemption_coupon_policy,
+			'redemption_exclude_sale'    => $this->redemption_exclude_sale,
+			'redemption_cap_include_tax' => $this->redemption_cap_include_tax,
+			'earning_roles'              => $this->earning_roles,
+			'redemption_roles'           => $this->redemption_roles,
+			'account_endpoint'           => $this->account_endpoint,
+			'cart_redeem_position'       => $this->cart_redeem_position,
+			'checkout_redeem_position'   => $this->checkout_redeem_position,
+			'earning_guest_email_match'  => $this->earning_guest_email_match,
+			'account_tab_label'          => $this->account_tab_label,
 		);
 	}
 
@@ -293,8 +477,39 @@ final class Settings {
 		return $map;
 	}
 
+	/**
+	 * Lista de slugs de rol, sin repetidos. Vacía significa «todos los roles».
+	 *
+	 * @param mixed $value
+	 * @return array<int,string>
+	 */
+	private static function sanitize_roles( mixed $value ): array {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+		$roles = array();
+		foreach ( $value as $role ) {
+			$slug = is_string( $role ) ? (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $role ) ) : '';
+			if ( '' !== $slug && ! in_array( $slug, $roles, true ) ) {
+				$roles[] = $slug;
+			}
+		}
+		return $roles;
+	}
+
+	/**
+	 * El slug del endpoint de Mi cuenta: minúsculas, dígitos y guiones. Uno inválido vuelve al del
+	 * plugin en vez de romper la pestaña.
+	 *
+	 * @param mixed $value
+	 */
+	private static function sanitize_endpoint( mixed $value ): string {
+		$slug = is_string( $value ) ? trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( $value ) ), '-' ) : '';
+		return 1 === preg_match( self::ENDPOINT_PATTERN, $slug ) ? $slug : self::DEFAULT_ACCOUNT_ENDPOINT;
+	}
+
 	private static function sanitize_hex( string $value ): string {
-		return 1 === preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) ? $value : '#0e7a5f';
+		return 1 === preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) ? $value : self::DEFAULT_ACCENT;
 	}
 
 	/**

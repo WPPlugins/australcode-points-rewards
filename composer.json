@@ -17,7 +17,7 @@
         }
     ],
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.1",
         "composer/installers": "^2.2",
         "freemius/wordpress-sdk": "^2.13",
         "league/container": "^5.2",
@@ -51,7 +51,7 @@
         "lint": "phpcs",
         "lint:fix": "phpcbf",
         "analyse": "phpstan analyse --memory-limit=2G",
-        "make-pot": "wp i18n make-pot . languages/australcode-points-rewards.pot --domain=australcode-points-rewards --include=src,assets,australcode-points-rewards.php --skip-audit",
+        "make-pot": "wp i18n make-pot . languages/australcode-points-rewards.pot --domain=australcode-points-rewards --include=src,assets,templates,australcode-points-rewards.php --exclude=dev,tests,vendor,node_modules,dist,bin --skip-audit",
         "make-mo": "wp i18n make-mo languages/ languages/",
         "make-json": "wp i18n make-json languages/ --no-purge --pretty-print"
     },
@@ -61,6 +61,9 @@
             "dealerdirect/phpcodesniffer-composer-installer": true
         },
         "optimize-autoloader": false,
+        "platform": {
+            "php": "8.1.0"
+        },
         "sort-packages": true
     },
     "minimum-stability": "stable",
