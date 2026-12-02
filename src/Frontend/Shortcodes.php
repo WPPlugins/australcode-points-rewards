@@ -15,13 +15,17 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Customer-facing shortcodes (also exposed as Gutenberg blocks via Blocks, with the SAME attribute
  * names and the same render):
- *  - [acrwd_balance]       current points balance        (atts: label, value, class)
- *  - [acrwd_history]       recent points activity table  (atts: limit, class)
- *  - [acrwd_earn_message]  "earn X points" for a product (atts: product_id, class)
- *  - [acrwd_redeem]        "discount your cart" form     (atts: heading_level, class)
+ *  - [acrwd_balance]       current points balance        (atts: label, value, format)
+ *  - [acrwd_history]       recent points activity        (atts: limit, title, empty_text, layout)
+ *  - [acrwd_earn_message]  "earn X points" for a product (atts: product_id, text)
+ *  - [acrwd_redeem]        "discount your cart" form     (atts: heading_level, title, button_text, layout)
  *  - [acrwd_if_can_redeem]…[/acrwd_if_can_redeem]  shows its content only to a customer who could
  *    redeem now (`RedemptionService::can_redeem()`): for "redeem your points in the cart" notes in a
- *    header or a side cart built with a page builder. Not a block.
+ *    header or a side cart built with a page builder. Also the block `acrwd/if-can-redeem`.
+ *
+ * Every surface also takes the common attributes (SurfaceRenderer::COMMON: class, variant, align,
+ * accent, icon). The full table is in docs/tienda-frontend.md §Atributos and HelpPage; a unit test
+ * (TiendaAtributosParidadTest) crosses the three against the code and the block.json files.
  *
  * Every one renders through SurfaceRenderer (D7/ADR-019): the §1 hooks, the §3 template override
  * and the CSS enqueued when it paints (tienda/T-03). The balance/history/redeem shortcodes render
@@ -82,10 +86,10 @@ final class Shortcodes {
 
 		$atts = shortcode_atts(
 			array(
-				'label' => 'yes',
-				'value' => 'no',
-				'class' => '',
-			),
+				'label'  => 'yes',
+				'value'  => 'no',
+				'format' => 'points',
+			) + SurfaceRenderer::COMMON,
 			is_array( $atts ) ? $atts : array(),
 			'acrwd_balance'
 		);
@@ -93,14 +97,31 @@ final class Shortcodes {
 		return $this->surface->render(
 			'balance',
 			$atts,
-			function ( array $a ): array {
+			function ( array $a ): ?array {
 				$balance  = $this->wallet->get_balance( get_current_user_id() );
 				$settings = $this->settings->get();
-				$label    = 1 === $balance->points_balance ? $settings->points_label_singular : $settings->points_label_plural;
+				$format   = SurfaceRenderer::enum( $a['format'] ?? 'points', array( 'number', 'money' ) );
+
+				// format="money": lo que vale el saldo, a la tasa de canje vigente (la misma de value="yes").
+				// Sin canje encendido el saldo no vale dinero: no se pinta nada.
+				if ( 'money' === $format ) {
+					if ( ! $settings->redemption_enabled ) {
+						return null;
+					}
+					$money = wc_price( $this->redemption->points_to_amount( $balance->points_balance ) );
+					return array(
+						'points'     => html_entity_decode( wp_strip_all_tags( $money ), ENT_QUOTES, 'UTF-8' ),
+						'label'      => '',
+						'value_html' => '',
+						'money_html' => $money,
+					);
+				}
+
+				$label = 1 === $balance->points_balance ? $settings->singular_label() : $settings->plural_label();
 
 				// Opt-in money value (value="yes"): what the balance is worth, at the redemption rate.
 				$value_html = '';
-				if ( self::truthy( $a['value'] ?? 'no' ) && $settings->redemption_enabled ) {
+				if ( '' === $format && self::truthy( $a['value'] ?? 'no' ) && $settings->redemption_enabled ) {
 					$amount = $this->redemption->points_to_amount( $balance->points_balance );
 					if ( $amount > 0 ) {
 						$value_html = wc_price( $amount );
@@ -108,8 +129,9 @@ final class Shortcodes {
 				}
 				return array(
 					'points'     => number_format_i18n( $balance->points_balance ),
-					'label'      => self::truthy( $a['label'] ?? 'yes' ) ? $label : '',
+					'label'      => '' === $format ? self::label( $a['label'] ?? 'yes', $label ) : '',
 					'value_html' => $value_html,
+					'money_html' => '',
 				);
 			},
 			array( 'acfk', 'acrwd-scope', 'acrwd-balance' ),
@@ -127,9 +149,11 @@ final class Shortcodes {
 
 		$atts = shortcode_atts(
 			array(
-				'limit' => 20,
-				'class' => '',
-			),
+				'limit'      => 20,
+				'title'      => '',
+				'empty_text' => '',
+				'layout'     => 'table',
+			) + SurfaceRenderer::COMMON,
 			is_array( $atts ) ? $atts : array(),
 			'acrwd_history'
 		);
@@ -140,13 +164,20 @@ final class Shortcodes {
 			'history',
 			$atts,
 			function ( array $a ): array {
-				$rows = $this->history->rows( get_current_user_id(), (int) $a['limit'] );
+				$rows  = $this->history->rows( get_current_user_id(), (int) $a['limit'] );
+				$empty = null;
+				if ( array() === $rows ) {
+					$empty   = $this->history->empty_state();
+					$propio  = SurfaceRenderer::plain( $a['empty_text'] ?? '' );
+					$empty   = '' !== $propio ? array_merge( $empty, array( 'text' => $propio ) ) : $empty;
+				}
 				return array(
-					'title'      => '',
+					'title'      => SurfaceRenderer::plain( $a['title'] ?? '' ),
 					'headers'    => $this->history->headers(),
 					'rows'       => $rows,
-					'empty'      => array() === $rows ? $this->history->empty_state() : null,
+					'empty'      => $empty,
 					'pagination' => null,
+					'layout'     => 'list' === SurfaceRenderer::enum( $a['layout'] ?? 'table', array( 'list' ) ) ? 'list' : 'table',
 				);
 			},
 			array( 'acfk', 'acrwd-scope' ),
@@ -165,8 +196,8 @@ final class Shortcodes {
 		$atts = shortcode_atts(
 			array(
 				'product_id' => 0,
-				'class'      => '',
-			),
+				'text'       => '',
+			) + SurfaceRenderer::COMMON,
 			is_array( $atts ) ? $atts : array(),
 			'acrwd_earn_message'
 		);
@@ -176,11 +207,13 @@ final class Shortcodes {
 			return '';
 		}
 
-		return $this->product_points->render( $product, array( 'class' => (string) $atts['class'] ) );
+		unset( $atts['product_id'] );
+		return $this->product_points->render( $product, $atts );
 	}
 
 	/**
-	 * "Discount your current cart" redeem form (shared renderer with My Account).
+	 * "Discount your current cart" redeem form (shared renderer with My Account). On the cart and the
+	 * checkout it renders that page's control instead (RedeemFormRenderer::contextual_html()).
 	 *
 	 * @param array<string,mixed>|string $atts
 	 */
@@ -191,12 +224,15 @@ final class Shortcodes {
 		$atts = shortcode_atts(
 			array(
 				'heading_level' => 2,
-				'class'         => '',
-			),
+				'title'         => '',
+				'button_text'   => '',
+				'layout'        => 'row',
+			) + SurfaceRenderer::COMMON,
 			is_array( $atts ) ? $atts : array(),
 			'acrwd_redeem'
 		);
-		return $this->redeem_form->html( get_current_user_id(), $atts, false );
+		// En el carrito y el checkout, el control de esa página (sin <form> anidado en el checkout).
+		return $this->redeem_form->contextual_html( get_current_user_id(), $atts );
 	}
 
 	/**
@@ -211,6 +247,26 @@ final class Shortcodes {
 
 		global $product;
 		return $product instanceof WC_Product ? $product : null;
+	}
+
+	/**
+	 * El atributo `label` del saldo: `no`/`false`/`0`/'' la ocultan y `yes`/`true`/`1`/`on` muestran
+	 * la de la tienda (la semántica de siempre); cualquier otro valor ES la etiqueta (1.6.0), en
+	 * texto plano.
+	 *
+	 * @param mixed  $value   El atributo.
+	 * @param string $default La etiqueta de la tienda (singular o plural según el saldo).
+	 */
+	public static function label( mixed $value, string $default ): string {
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		if ( ! self::truthy( $value ) ) {
+			return '';
+		}
+		if ( in_array( strtolower( $value ), array( 'yes', 'true', '1', 'on' ), true ) ) {
+			return $default;
+		}
+		$propia = SurfaceRenderer::plain( $value );
+		return '' !== $propia ? $propia : $default;
 	}
 
 	/** Treats "no"/"false"/"0"/"" as off, everything else as on. */

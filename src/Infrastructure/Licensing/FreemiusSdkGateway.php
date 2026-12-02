@@ -103,6 +103,14 @@ final class FreemiusSdkGateway implements FreemiusGateway {
 		return admin_url( 'admin.php?page=acrwd-account' );
 	}
 
+	public function contact_url(): string {
+		$fs = $this->fs();
+		// Sólo en el build premium: ahí el SDK registra la pantalla `acrwd-contact` (oculta del
+		// submenú con `contact => false`, pero viva). En el free la registra como enlace externo y
+		// la URL de admin no existiría.
+		return null !== $fs && $fs->is_premium() ? (string) $fs->contact_url() : '';
+	}
+
 	public function license_quota(): ?int {
 		$fs = $this->fs();
 		if ( null === $fs ) {

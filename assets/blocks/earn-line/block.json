@@ -1,0 +1,44 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/earn-line",
+	"version": "1.6.0",
+	"title": "Points you’ll earn (cart)",
+	"category": "woocommerce",
+	"icon": "star-filled",
+	"description": "Shows the “You’ll earn X points with this order” line for the current cart — for cart and checkout summaries built without WooCommerce’s totals table.",
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"earn",
+		"cart"
+	],
+	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"variant": {
+			"type": "string",
+			"default": ""
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"icon": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}

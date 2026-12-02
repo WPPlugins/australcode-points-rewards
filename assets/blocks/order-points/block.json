@@ -1,0 +1,52 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/order-points",
+	"version": "1.6.0",
+	"title": "Points earned by the order",
+	"category": "woocommerce",
+	"icon": "awards",
+	"description": "Shows the points the order earned on the order-received (thank-you) page — only to the order’s customer, or a guest with the order key.",
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"order",
+		"thank you"
+	],
+	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"order_id": {
+			"type": "number",
+			"default": 0
+		},
+		"format": {
+			"type": "string",
+			"default": "text"
+		},
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"variant": {
+			"type": "string",
+			"default": ""
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"icon": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./editor.js"
+}

@@ -47,6 +47,14 @@
  *                                       una licencia vencida (NO con `is_expired()` a secas: con
  *                                       `is_block_features: false` una licencia vencida sigue
  *                                       dando las features). Default false.
+ *   $acds_free_features        array  — (1.2.0) lo que ya trae el free. Si viene junto a
+ *                                       $acds_pro_features, el estado Free muestra la comparación
+ *                                       «Free · Pro» en dos columnas en vez de una sola lista.
+ *   $acds_support_url          string — (1.2.0) dónde pedir ayuda, en TODOS los estados. Desde
+ *                                       2026-12-02 la familia oculta «Contact Us»/«Support Forum»
+ *                                       de Freemius del submenú, así que el soporte vive acá: el
+ *                                       foro de WP.org sin licencia, `$fs->contact_url()` con ella.
+ *   $acds_support_label        string — texto del enlace. Default «Contact support».
  *
  * Wrapper: dentro de la página del plugin (.acds-root > .acds-wrap), después
  * del page-header (+ wp-header-end), con activeTab='upgrade'.
@@ -98,6 +106,13 @@ defined( 'ABSPATH' ) || exit;
 	// más gente abandona. Opcional a propósito — un consumidor sin precio fijo no lo setea y
 	// el bloque no se emite, así que los que no lo pasen renderizan byte-idéntico a hoy.
 	$acds_price = isset( $acds_ctx['acds_price'] ) ? (string) $acds_ctx['acds_price'] : '';
+
+	// 1.2.0 — comparación Free · Pro y soporte. Opcionales: sin ellas el parcial rinde como antes.
+	$acds_free_features = isset( $acds_ctx['acds_free_features'] ) && is_array( $acds_ctx['acds_free_features'] ) ? $acds_ctx['acds_free_features'] : array();
+	$acds_support_url   = isset( $acds_ctx['acds_support_url'] ) ? (string) $acds_ctx['acds_support_url'] : '';
+	$acds_support_label = isset( $acds_ctx['acds_support_label'] ) && '' !== (string) $acds_ctx['acds_support_label']
+		? (string) $acds_ctx['acds_support_label']
+		: __( 'Contact support', 'australcode-points-rewards' );
 	?>
 	<?php if ( $acds_is_pro ) : ?>
 		<div class="acds-license-box acds-license-box--active">
@@ -195,7 +210,26 @@ defined( 'ABSPATH' ) || exit;
 			?>
 			<div class="acds-upgrade__title"><?php esc_html_e( 'What you get with Pro', 'australcode-points-rewards' ); ?></div>
 			<div class="acds-upgrade__body">
-				<?php if ( $acds_pro_features ) : ?>
+				<?php if ( $acds_pro_features && $acds_free_features ) : ?>
+					<div class="acds-upgrade__compare">
+						<div class="acds-upgrade__col">
+							<div class="acds-upgrade__col-title"><?php esc_html_e( 'Free — what you have now', 'australcode-points-rewards' ); ?></div>
+							<ul>
+								<?php foreach ( $acds_free_features as $acds_free_feature ) : ?>
+									<li><?php echo esc_html( (string) $acds_free_feature ); ?></li>
+								<?php endforeach; ?>
+							</ul>
+						</div>
+						<div class="acds-upgrade__col acds-upgrade__col--pro">
+							<div class="acds-upgrade__col-title"><?php esc_html_e( 'Pro adds', 'australcode-points-rewards' ); ?></div>
+							<ul>
+								<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>
+									<li><?php echo esc_html( (string) $acds_pro_feature ); ?></li>
+								<?php endforeach; ?>
+							</ul>
+						</div>
+					</div>
+				<?php elseif ( $acds_pro_features ) : ?>
 					<ul>
 						<?php foreach ( $acds_pro_features as $acds_pro_feature ) : ?>
 							<li><?php echo esc_html( (string) $acds_pro_feature ); ?></li>
@@ -214,6 +248,12 @@ defined( 'ABSPATH' ) || exit;
 				<p class="acds-muted"><?php esc_html_e( 'Ask a site administrator to activate a Pro license.', 'australcode-points-rewards' ); ?></p>
 			<?php endif; ?>
 		</div>
+	<?php endif; ?>
+	<?php if ( '' !== $acds_support_url ) : ?>
+		<p class="acds-upgrade__support">
+			<?php esc_html_e( 'Questions or something not working?', 'australcode-points-rewards' ); ?>
+			<a href="<?php echo esc_url( $acds_support_url ); ?>"><?php echo esc_html( $acds_support_label ); ?></a>
+		</p>
 	<?php endif; ?>
 	<?php
 } )( get_defined_vars() );

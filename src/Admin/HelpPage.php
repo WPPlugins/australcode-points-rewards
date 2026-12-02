@@ -33,6 +33,10 @@ final class HelpPage {
 	 * the anti-drift test can assert it matches the shortcodes actually registered by
 	 * Shortcodes / ProShortcodes (the catalog can never silently go stale).
 	 *
+	 * `atts` lists EVERY attribute (the common ones too), comma-separated, with its values in
+	 * parentheses: TiendaAtributosParidadTest crosses it against the code, the block.json files
+	 * and docs/tienda-frontend.md (symmetric difference = 0).
+	 *
 	 * @return array<int,array{tag:string,desc:string,atts:string,block:string,pro:bool}>
 	 */
 	public static function shortcode_catalog(): array {
@@ -40,51 +44,160 @@ final class HelpPage {
 			array(
 				'tag'   => 'acrwd_balance',
 				'desc'  => __( 'The logged-in customer’s current points balance.', 'australcode-points-rewards' ),
-				'atts'  => 'label, value, class',
+				'atts'  => 'label (yes|no|text), value (yes|no), format (points|number|money), class, variant, align, accent, icon',
 				'block' => __( 'Points Balance', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_history',
 				'desc'  => __( 'A table of the customer’s recent points activity.', 'australcode-points-rewards' ),
-				'atts'  => 'limit, class',
+				'atts'  => 'limit (1–100), title, empty_text, layout (table|list), class, variant, align, accent, icon',
 				'block' => __( 'Points History', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_earn_message',
 				'desc'  => __( '“Earn X points with this purchase” for a product.', 'australcode-points-rewards' ),
-				'atts'  => 'product_id, class',
+				'atts'  => 'product_id, text ({points}, {points_label}, {value}), class, variant, align, accent, icon',
 				'block' => __( 'Earn Points Message', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_redeem',
 				'desc'  => __( 'The “use your points” redeem form for the current cart.', 'australcode-points-rewards' ),
-				'atts'  => 'heading_level, class',
+				'atts'  => 'heading_level (2–4), title, button_text, layout (row|stacked), class, variant, align, accent, icon',
 				'block' => __( 'Redeem Points', 'australcode-points-rewards' ),
+				'pro'   => false,
+			),
+			array(
+				'tag'   => 'acrwd_earn_line',
+				'desc'  => __( 'The “You’ll earn X points with this order” line for the current cart — for cart and checkout summaries built with a page builder.', 'australcode-points-rewards' ),
+				'atts'  => 'text ({points}, {points_label}, {value}), class, variant, align, accent, icon',
+				'block' => __( 'Points You’ll Earn', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_if_can_redeem',
 				'desc'  => __( 'Wraps content that only customers who can redeem right now see (logged in, a role that redeems, a balance at or above the minimum) — for a “redeem your points in the cart” note in a header or a side cart.', 'australcode-points-rewards' ),
 				'atts'  => '—',
-				'block' => '—',
+				'block' => __( 'Only If the Customer Can Redeem', 'australcode-points-rewards' ),
+				'pro'   => false,
+			),
+			array(
+				'tag'   => 'acrwd_order_points',
+				'desc'  => __( 'The points the order earned, on the order-received (thank-you) page: only for the order’s customer, or a guest with the order key in the URL. Shows nothing until the points are awarded, or if they were reversed. Also a Bricks dynamic tag, {acrwd_order_points}.', 'australcode-points-rewards' ),
+				'atts'  => 'order_id, format (text|number), text ({points}, {points_label}, {value}), class, variant, align, accent, icon',
+				'block' => __( 'Points Earned by the Order', 'australcode-points-rewards' ),
 				'pro'   => false,
 			),
 			array(
 				'tag'   => 'acrwd_tier',
 				'desc'  => __( 'The customer’s current VIP tier and earning multiplier.', 'australcode-points-rewards' ),
-				'atts'  => 'class',
+				'atts'  => 'class, variant, align, accent, icon',
 				'block' => __( 'VIP Tier', 'australcode-points-rewards' ),
 				'pro'   => true,
 			),
 			array(
 				'tag'   => 'acrwd_referral',
 				'desc'  => __( 'The customer’s referral link and successful-referral count.', 'australcode-points-rewards' ),
-				'atts'  => 'heading_level, class',
+				'atts'  => 'heading_level (2–4), title, class, variant, align, accent, icon',
 				'block' => __( 'Referral Link', 'australcode-points-rewards' ),
 				'pro'   => true,
+			),
+		);
+	}
+
+	/**
+	 * The Bricks elements (category «Australcode Rewards»): one per surface, with the SAME settings as
+	 * its shortcode. BricksElementosParidadTest crosses this list with Integration::elements() and
+	 * docs/tienda-frontend.md.
+	 *
+	 * @return array<int,array{name:string,label:string,shortcode:string,pro:bool}>
+	 */
+	public static function bricks_elements(): array {
+		return array(
+			array(
+				'name'      => 'acrwd-balance',
+				'label'     => __( 'Points Balance', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_balance',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-earn-message',
+				'label'     => __( 'Earn Points Message', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_earn_message',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-earn-line',
+				'label'     => __( 'Points You’ll Earn', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_earn_line',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-redeem',
+				'label'     => __( 'Redeem Points', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_redeem',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-history',
+				'label'     => __( 'Points History', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_history',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-order-points',
+				'label'     => __( 'Points Earned by the Order', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_order_points',
+				'pro'       => false,
+			),
+			array(
+				'name'      => 'acrwd-tier',
+				'label'     => __( 'VIP Tier', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_tier',
+				'pro'       => true,
+			),
+			array(
+				'name'      => 'acrwd-referral',
+				'label'     => __( 'Referral Link', 'australcode-points-rewards' ),
+				'shortcode' => 'acrwd_referral',
+				'pro'       => true,
+			),
+		);
+	}
+
+	/**
+	 * The Bricks dynamic tags (group «Australcode Rewards»): plain text, empty when there is nothing
+	 * to show.
+	 *
+	 * @return array<int,array{tag:string,desc:string}>
+	 */
+	public static function bricks_tags(): array {
+		return array(
+			array(
+				'tag'  => 'acrwd_balance',
+				'desc' => __( 'The logged-in customer’s points balance (a number; empty for guests).', 'australcode-points-rewards' ),
+			),
+			array(
+				'tag'  => 'acrwd_balance_value',
+				'desc' => __( 'What that balance is worth, in the store’s currency format (empty without redemption, without points or for guests).', 'australcode-points-rewards' ),
+			),
+			array(
+				'tag'  => 'acrwd_points_label',
+				'desc' => __( 'The store’s points label, plural.', 'australcode-points-rewards' ),
+			),
+			array(
+				'tag'  => 'acrwd_product_points',
+				'desc' => __( 'The points the current product earns — the figure of the product-page message (the product of the loop or template).', 'australcode-points-rewards' ),
+			),
+			array(
+				'tag'  => 'acrwd_cart_points',
+				'desc' => __( 'The points the current cart earns — the figure of “You’ll earn X points” (empty for guests).', 'australcode-points-rewards' ),
+			),
+			array(
+				'tag'  => 'acrwd_order_points',
+				'desc' => __( 'The points the order earned, on the thank-you page (the figure of [acrwd_order_points]).', 'australcode-points-rewards' ),
 			),
 		);
 	}
@@ -465,6 +578,7 @@ final class HelpPage {
 		);
 
 		$this->render_shortcodes_section();
+		$this->render_bricks_section();
 		$this->render_rest_section();
 		$this->render_hooks_section();
 
@@ -477,6 +591,7 @@ final class HelpPage {
 			. '<span class="acrwd-surface-meta">' . esc_html__( 'place rewards surfaces anywhere', 'australcode-points-rewards' ) . '</span></div>';
 		echo '<div class="acds-surface__body">';
 		echo '<p class="acds-muted">' . esc_html__( 'Drop a shortcode into any page, post, widget or page-builder block. Each one is also a Gutenberg block — search “Australcode” or “points” in the block inserter. Customer-facing surfaces render nothing for logged-out visitors.', 'australcode-points-rewards' ) . '</p>';
+		echo '<p class="acds-muted">' . esc_html__( 'Every surface takes the same common attributes, in the shortcode and in its block: variant (card, plain, inline or pill), align (start, center or end), accent (a hex color; the text on it is picked by contrast), icon (star, gift, coin or tag) and class. Without them a surface looks exactly as before.', 'australcode-points-rewards' ) . '</p>';
 
 		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Shortcode', 'australcode-points-rewards' ) . '</th>';
@@ -499,6 +614,38 @@ final class HelpPage {
 		// DS-12): era un check de licencia en un archivo free, y el badge «Pro» de cada fila ya dice
 		// que es Pro.
 		echo '</div></div>';
+	}
+
+	private function render_bricks_section(): void {
+		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
+			. esc_html__( 'Bricks Builder', 'australcode-points-rewards' ) . '</h2>'
+			. '<span class="acrwd-surface-meta">' . esc_html__( 'elements and dynamic tags', 'australcode-points-rewards' ) . '</span></div>';
+		echo '<div class="acds-surface__body">';
+		echo '<p class="acds-muted">' . esc_html__( 'With Bricks active, every surface is also a native element in the “Australcode Rewards” category, with the same settings as its shortcode (and the same values). On the checkout, the Redeem Points element shows a box with no form of its own; place it, and Points You’ll Earn, where Bricks does not run the WooCommerce hooks — its “WooCommerce v2” cart and checkout, for example.', 'australcode-points-rewards' ) . '</p>';
+
+		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
+		echo '<th>' . esc_html__( 'Element', 'australcode-points-rewards' ) . '</th>';
+		echo '<th>' . esc_html__( 'Same as', 'australcode-points-rewards' ) . '</th>';
+		echo '</tr></thead><tbody>';
+		foreach ( self::bricks_elements() as $row ) {
+			echo '<tr>';
+			echo '<td data-label="' . esc_attr__( 'Element', 'australcode-points-rewards' ) . '">' . esc_html( $row['label'] ) . wp_kses_post( $this->pro_badge( $row['pro'] ) ) . '</td>';
+			echo '<td data-label="' . esc_attr__( 'Same as', 'australcode-points-rewards' ) . '"><code class="acrwd-code">[' . esc_html( $row['shortcode'] ) . ']</code></td>';
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+
+		echo '<table class="acds-tbl acds-table-cards acrwd-ref-table"><thead><tr>';
+		echo '<th>' . esc_html__( 'Dynamic tag', 'australcode-points-rewards' ) . '</th>';
+		echo '<th>' . esc_html__( 'What it returns', 'australcode-points-rewards' ) . '</th>';
+		echo '</tr></thead><tbody>';
+		foreach ( self::bricks_tags() as $row ) {
+			echo '<tr>';
+			echo '<td data-label="' . esc_attr__( 'Dynamic tag', 'australcode-points-rewards' ) . '"><code class="acrwd-code">{' . esc_html( $row['tag'] ) . '}</code></td>';
+			echo '<td data-label="' . esc_attr__( 'What it returns', 'australcode-points-rewards' ) . '">' . esc_html( $row['desc'] ) . '</td>';
+			echo '</tr>';
+		}
+		echo '</tbody></table></div></div>';
 	}
 
 	private function render_rest_section(): void {

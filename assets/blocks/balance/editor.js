@@ -1,66 +1,50 @@
 /**
- * Editor for the acrwd/balance block. Rendered server-side (render_callback
- * shares Shortcodes::render_balance); the editor shows a static placeholder
- * because the real output depends on the logged-in customer, plus a toggle for
- * the "label" attribute. Vanilla JS, no build.
+ * Editor for the acrwd/balance block. Rendered server-side (render_callback shares
+ * Shortcodes::render_balance); the editor shows a static placeholder because the real output
+ * depends on the logged-in customer. Own controls: label (store label, none or your own text),
+ * value and format; the common ones (style, alignment, accent, icon) come from acrwdBlocks.
  */
 ( function ( wp ) {
 	'use strict';
 
-	var el = wp.element.createElement;
-	// apiVersion 3: sin useBlockProps el editor no envuelve el bloque y no se puede seleccionar
-	// (tienda/T-15). WordPress 6.5+ (el piso del plugin) siempre lo trae.
-	var useBlockProps = ( wp.blockEditor && wp.blockEditor.useBlockProps ) || function ( p ) {
-		return p;
-	};
-	var Fragment = wp.element.Fragment;
-	var i18n = wp.i18n;
-	var blockEditor = wp.blockEditor || {};
-	var components = wp.components || {};
-	var InspectorControls = blockEditor.InspectorControls;
-	var PanelBody = components.PanelBody;
-	var ToggleControl = components.ToggleControl;
+	var b = window.acrwdBlocks;
+	var __ = wp.i18n.__;
 
-	var placeholderStyle = {
-		padding: '8px 12px',
-		background: '#f6f7f8',
-		border: '1px dashed #c3c4c7',
-		borderRadius: '4px'
-	};
+	function own( props ) {
+		var a = props.attributes;
+		var shown = [ 'no', 'false', '0', '' ].indexOf( String( a.label ).toLowerCase() ) === -1;
+		var controls = [
+			b.el( wp.components.ToggleControl, {
+				key: 'label',
+				label: __( 'Show points label', 'australcode-points-rewards' ),
+				checked: shown,
+				onChange: function ( on ) {
+					props.setAttributes( { label: on ? 'yes' : 'no' } );
+				}
+			} )
+		];
+		if ( shown && wp.components.TextControl ) {
+			controls.push( b.el( wp.components.TextControl, {
+				key: 'label-text',
+				label: __( 'Custom label', 'australcode-points-rewards' ),
+				help: __( 'Empty = the store’s points label.', 'australcode-points-rewards' ),
+				value: a.label === 'yes' ? '' : a.label,
+				onChange: function ( v ) {
+					props.setAttributes( { label: v.trim() ? v : 'yes' } );
+				}
+			} ) );
+		}
+		controls.push( b.toggle( props, 'value', __( 'Show what the balance is worth', 'australcode-points-rewards' ), 'yes', 'no' ) );
+		controls.push( b.select( props, 'format', __( 'Format', 'australcode-points-rewards' ), [
+			{ label: __( 'Points (with label)', 'australcode-points-rewards' ), value: 'points' },
+			{ label: __( 'Number only', 'australcode-points-rewards' ), value: 'number' },
+			{ label: __( 'Money value', 'australcode-points-rewards' ), value: 'money' }
+		] ) );
+		return controls;
+	}
 
 	wp.blocks.registerBlockType( 'acrwd/balance', {
-		edit: function ( props ) {
-			var placeholder = el(
-				'div',
-				useBlockProps( { className: 'acrwd-block-placeholder', style: placeholderStyle } ),
-				i18n.__( 'Points balance — shows the logged-in customer’s balance here.', 'australcode-points-rewards' )
-			);
-
-			if ( ! InspectorControls || ! PanelBody || ! ToggleControl ) {
-				return placeholder;
-			}
-
-			return el(
-				Fragment,
-				{},
-				el(
-					InspectorControls,
-					{},
-					el(
-						PanelBody,
-						{ title: i18n.__( 'Settings', 'australcode-points-rewards' ), initialOpen: true },
-						el( ToggleControl, {
-							label: i18n.__( 'Show points label', 'australcode-points-rewards' ),
-							checked: props.attributes.label !== 'no',
-							onChange: function ( on ) {
-								props.setAttributes( { label: on ? 'yes' : 'no' } );
-							}
-						} )
-					)
-				),
-				placeholder
-			);
-		},
+		edit: b.edit( __( 'Points balance — shows the logged-in customer’s balance here.', 'australcode-points-rewards' ), own ),
 		save: function () {
 			return null;
 		}

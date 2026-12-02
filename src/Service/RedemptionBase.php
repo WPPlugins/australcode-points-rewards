@@ -24,8 +24,9 @@ defined( 'ABSPATH' ) || exit;
  * el dinero.
  *
  * LA BASE. Las líneas de producto canjeables —todas, o sólo las que no están en oferta si
- * `redemption_exclude_sale`—, con o sin impuesto según `redemption_cap_include_tax`, después de
- * los cupones AJENOS. El tope es `max_redemption_percent` de esa base.
+ * `redemption_exclude_sale`—, con o sin impuesto según `redemption_cap_include_tax` (en modo cupón,
+ * con impuesto sólo si la tienda carga los precios con impuesto: `coupon_base_with_tax()`), después
+ * de los cupones AJENOS. El tope es `max_redemption_percent` de esa base.
  *
  * EL TECHO, sólo en modo fee. WooCommerce recorta un fee negativo para que el total sin impuesto de
  * las líneas no quede bajo cero (medido: con $15,97 sin IVA, un fee de −19 se recorta a −15,97).
@@ -44,6 +45,7 @@ final class RedemptionBase {
 	 */
 	public static function for_cart( WC_Cart $cart, Settings $settings, string $own_coupon = '' ): array {
 		$coupon_mode = $settings->redeems_as_coupon();
+		$coupon_tax  = self::coupon_base_with_tax( $settings );
 		$base        = 0.0;
 		foreach ( $cart->get_cart() as $line ) {
 			$product = $line['data'] ?? null;
@@ -54,7 +56,7 @@ final class RedemptionBase {
 				// El cupón propio ya está aplicado en `line_total`: la base sale del precio, no de la
 				// línea, para no medir el tope sobre lo que el propio canje ya descontó.
 				$qty   = (float) ( $line['quantity'] ?? 1 );
-				$base += $settings->redemption_cap_include_tax
+				$base += $coupon_tax
 					? (float) wc_get_price_including_tax( $product, array( 'qty' => $qty ) )
 					: (float) wc_get_price_excluding_tax( $product, array( 'qty' => $qty ) );
 				continue;
@@ -73,7 +75,7 @@ final class RedemptionBase {
 					continue;
 				}
 				$base -= (float) $amount;
-				if ( $settings->redemption_cap_include_tax ) {
+				if ( $coupon_tax ) {
 					$base -= (float) ( $taxes[ $code ] ?? 0 );
 				}
 			}
@@ -108,6 +110,7 @@ final class RedemptionBase {
 	 */
 	public static function for_order( WC_Order $order, Settings $settings, string $own_coupon = '' ): array {
 		$coupon_mode = $settings->redeems_as_coupon();
+		$coupon_tax  = self::coupon_base_with_tax( $settings );
 		$base        = 0.0;
 		$ceiling     = 0.0;
 		foreach ( $order->get_items() as $item ) {
@@ -121,7 +124,7 @@ final class RedemptionBase {
 				continue;
 			}
 			if ( $coupon_mode ) {
-				$base += (float) $item->get_subtotal() + ( $settings->redemption_cap_include_tax ? (float) $item->get_subtotal_tax() : 0.0 );
+				$base += (float) $item->get_subtotal() + ( $coupon_tax ? (float) $item->get_subtotal_tax() : 0.0 );
 				continue;
 			}
 			$base += (float) $item->get_total() + ( $settings->redemption_cap_include_tax ? (float) $item->get_total_tax() : 0.0 );
@@ -130,7 +133,7 @@ final class RedemptionBase {
 		if ( $coupon_mode ) {
 			foreach ( $order->get_items( 'coupon' ) as $coupon ) {
 				if ( $coupon instanceof WC_Order_Item_Coupon && $coupon->get_code() !== $own_coupon ) {
-					$base -= (float) $coupon->get_discount() + ( $settings->redemption_cap_include_tax ? (float) $coupon->get_discount_tax() : 0.0 );
+					$base -= (float) $coupon->get_discount() + ( $coupon_tax ? (float) $coupon->get_discount_tax() : 0.0 );
 				}
 			}
 			return array(
@@ -145,6 +148,21 @@ final class RedemptionBase {
 			'base'    => max( 0.0, round( $base, self::store_decimals() ) ),
 			'ceiling' => round( $ceiling, self::store_decimals() ),
 		);
+	}
+
+	/**
+	 * Si la base del tope del CUPÓN va con impuesto: sólo con «tope con impuesto» Y una tienda que carga
+	 * los precios con impuesto.
+	 *
+	 * 🔴 wp-auditor/A-03 (1.6.0). El cupón `fixed_cart` de $N se aplica sobre lo que la tienda carga: con
+	 * precios SIN impuesto, sobre el neto, y el impuesto baja en proporción, así que el total baja
+	 * N×(1+t). Medir el tope sobre el precio con impuesto en esa tienda dejaba pasar un descuento (1+t)
+	 * veces el tope: 50 % de $119 = $59,50 de cupón, que baja el total $70,81. Como el cupón recorta
+	 * neto e impuesto en la misma proporción, el % del neto ES el % con impuesto: la base es el neto. Con
+	 * precios con impuesto el cupón de $N baja el total $N, y la base con impuesto es la correcta.
+	 */
+	private static function coupon_base_with_tax( Settings $settings ): bool {
+		return $settings->redemption_cap_include_tax && function_exists( 'wc_prices_include_tax' ) && wc_prices_include_tax();
 	}
 
 	/** Si un producto entra en lo canjeable. */

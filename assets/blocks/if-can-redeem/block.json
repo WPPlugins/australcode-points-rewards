@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "acrwd/if-can-redeem",
+	"version": "1.6.0",
+	"title": "Only if the customer can redeem",
+	"category": "woocommerce",
+	"icon": "visibility",
+	"description": "Shows the blocks inside it only to customers who can redeem points right now (logged in, a role that redeems, a balance at or above the minimum).",
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"redeem",
+		"condition"
+	],
+	"textdomain": "australcode-points-rewards",
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "file:./editor.js"
+}

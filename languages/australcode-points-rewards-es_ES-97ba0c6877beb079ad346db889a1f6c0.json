@@ -10,6 +10,27 @@
                 "lang": "es_ES",
                 "plural-forms": "nplurals=2; plural=(n != 1);"
             },
+            "Title": [
+                "T\u00edtulo"
+            ],
+            "Layout": [
+                "Disposici\u00f3n"
+            ],
+            "Empty = \u201cDiscount your current cart\u201d.": [
+                "Vac\u00edo = \u00abDescuenta en tu carrito actual\u00bb."
+            ],
+            "Button text": [
+                "Texto del bot\u00f3n"
+            ],
+            "Empty = \u201cApply points\u201d.": [
+                "Vac\u00edo = \u00abAplicar puntos\u00bb."
+            ],
+            "Field and button in a row": [
+                "Campo y bot\u00f3n en una fila"
+            ],
+            "Stacked": [
+                "Apilados"
+            ],
             "Redeem points \u2014 shows the \u201cuse your points\u201d cart form here.": [
                 "Canjear puntos \u2014 muestra aqu\u00ed el formulario \u00abusa tus puntos\u00bb del carrito."
             ]

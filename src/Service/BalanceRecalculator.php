@@ -125,6 +125,16 @@ final class BalanceRecalculator {
 	}
 
 	/**
+	 * Sólo los lotes de un cliente, por la misma reproducción que `run()`: para quien ya movió el saldo
+	 * por delta y no tiene que reescribirlo (el import de YITH, A-08).
+	 *
+	 * @return int Lotes reescritos.
+	 */
+	public function rebuild_lots( int $user_id ): int {
+		return $this->lotes->rebuild_lots( $user_id );
+	}
+
+	/**
 	 * @return int[]
 	 */
 	private function all_balance_user_ids(): array {

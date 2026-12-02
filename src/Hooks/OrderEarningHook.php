@@ -67,7 +67,8 @@ final class OrderEarningHook {
 		add_action( 'woocommerce_order_partially_refunded', array( $this, 'on_partially_refunded' ), 10, 2 );
 		add_action( 'woocommerce_refund_deleted', array( $this, 'on_refund_deleted' ), 10, 2 );
 		// WooCommerce asocia los pedidos de invitado a la cuenta cuando el cliente verifica su correo
-		// (11.0+) o el admin pulsa «Link previous orders»: ahí se premia lo que no se pudo premiar.
+		// (11.0+) o el admin pulsa «Link previous orders»: ahí se premia lo que no se pudo premiar. Sólo
+		// ahí: otro llamador de la misma función (un snippet al registrarse) no prueba el correo (A-02).
 		add_action( 'woocommerce_update_new_customer_past_order', array( $this, 'on_past_order_linked' ), 10, 2 );
 		add_filter( 'acrwd_order_earned_points', array( $this, 'filter_earned_points' ), 10, 2 );
 	}
@@ -398,7 +399,7 @@ final class OrderEarningHook {
 	private function reconcile_partial_refund( WC_Order $order, bool $may_restore = false ): void {
 		$order_id = $order->get_id();
 
-		$user_id = self::owner_id( $order );
+		$user_id = $this->recipient( $order );
 		if ( $user_id <= 0 ) {
 			return;
 		}
@@ -564,7 +565,7 @@ final class OrderEarningHook {
 	 */
 	public function on_past_order_linked( $order_id, $customer = null ): void {
 		unset( $customer );
-		if ( ! function_exists( 'wc_get_order' ) ) {
+		if ( ! function_exists( 'wc_get_order' ) || ! self::linked_with_proof() ) {
 			return;
 		}
 		$order = wc_get_order( (int) $order_id );
@@ -580,15 +581,39 @@ final class OrderEarningHook {
 	}
 
 	/**
+	 * Si la asociación que está corriendo la decidió alguien que probó el correo: el cliente al
+	 * verificarlo (`woocommerce_customer_email_verified`, WooCommerce 11.0+) o un admin desde «Link
+	 * previous orders» del informe de clientes (su enlace lleva el nonce `link_orders`).
+	 *
+	 * 🔴 wp-auditor/A-02 (1.6.0). `woocommerce_update_new_customer_past_order` no dice quién llamó a
+	 * `wc_update_new_customer_past_orders()`, y ADR-030 suponía que eran sólo esos dos. Un snippet común
+	 * la llama en `woocommerce_created_customer`, al registrarse y sin verificar nada: premiaba lo que
+	 * ADR-013 cerró en `user_register`. Fuera de esos dos contextos la asociación no premia ni libera lo
+	 * retenido; `wp acrwd award-order` sigue siendo la vía del operador.
+	 */
+	private static function linked_with_proof(): bool {
+		if ( doing_action( 'woocommerce_customer_email_verified' ) ) {
+			return true;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- el nonce se verifica acá mismo; sólo se lee.
+		$link  = ! empty( $_GET['link_orders'] );
+		$nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		return $link && '' !== $nonce && is_admin() && current_user_can( 'manage_woocommerce' ) && false !== wp_verify_nonce( $nonce, 'link_orders' );
+	}
+
+	/**
 	 * Premia, una sola vez, un pedido de invitado que quedó asociado a una cuenta DESPUÉS de llegar a su
 	 * estado de disparo — el caso que ni `maybe_award()` (no había cliente) ni `guest_email_owner()` (no
 	 * había cuenta con ese correo) podían cubrir. Medido en una tienda real el 2026-10-13: el cliente
 	 * pagó como invitado, se registró dos minutos después y el pedido quedó sin puntos.
 	 *
-	 * POR QUÉ ACÁ SÍ SE ACREDITA (ADR-030, sobre ADR-013). WooCommerce 11.x sólo asocia los pedidos
-	 * pasados cuando el cliente VERIFICA su correo (enlace de verificación o restablecer la contraseña,
+	 * POR QUÉ ACÁ SÍ SE ACREDITA (ADR-030, sobre ADR-013). WooCommerce 11.x asocia los pedidos pasados
+	 * cuando el cliente VERIFICA su correo (enlace de verificación o restablecer la contraseña,
 	 * `woocommerce_customer_email_verified`) o cuando un admin los vincula a mano. Es la prueba de
-	 * dueño del correo que ADR-013 no tenía en `user_register`, así que no se retiene: se premia.
+	 * dueño del correo que ADR-013 no tenía en `user_register`, así que no se retiene: se premia. Esa
+	 * prueba la exige `on_past_order_linked()` (`linked_with_proof()`): cualquier otro llamador de
+	 * `wc_update_new_customer_past_orders()` asocia sin premiar (A-02).
 	 *
 	 * Las reglas son las del premio normal: estado de disparo vigente (un pedido cancelado, fallido o
 	 * reembolsado no gana), cliente no bloqueado, rol que gana, y el cálculo de `points_for_order_preview()`
@@ -736,8 +761,18 @@ final class OrderEarningHook {
 		return is_string( $expires_at ) && '' !== $expires_at ? $expires_at : null;
 	}
 
+	/**
+	 * A quién se le revierte o recorta el premio de un pedido: a quien lo RECIBIÓ (sus filas Earn), no al
+	 * cliente actual del pedido, que un admin puede haber cambiado (wp-auditor/A-12). Sin premio en el
+	 * ledger, el dueño de siempre (`owner_id()`), que es a quien se le premiaría.
+	 */
+	private function recipient( WC_Order $order ): int {
+		$earner = $this->wallet->earner_for_order( $order->get_id() );
+		return $earner > 0 ? $earner : self::owner_id( $order );
+	}
+
 	private function maybe_revert( WC_Order $order ): void {
-		$user_id = self::owner_id( $order );
+		$user_id = $this->recipient( $order );
 		if ( $user_id <= 0 ) {
 			return;
 		}

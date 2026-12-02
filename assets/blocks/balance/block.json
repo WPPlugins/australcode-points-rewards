@@ -2,12 +2,17 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "acrwd/balance",
-	"version": "1.4.0",
+	"version": "1.6.0",
 	"title": "Points balance",
 	"category": "woocommerce",
 	"icon": "star-filled",
 	"description": "Shows the logged-in customer's points balance.",
-	"keywords": [ "points", "rewards", "loyalty", "balance" ],
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"balance"
+	],
 	"textdomain": "australcode-points-rewards",
 	"attributes": {
 		"label": {
@@ -17,6 +22,26 @@
 		"value": {
 			"type": "string",
 			"default": "no"
+		},
+		"format": {
+			"type": "string",
+			"default": "points"
+		},
+		"variant": {
+			"type": "string",
+			"default": ""
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"icon": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {

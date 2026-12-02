@@ -58,6 +58,9 @@ final class MyAccountRewards {
 		add_action( 'init', array( $this, 'add_endpoint' ) );
 		add_filter( 'query_vars', array( $this, 'add_query_var' ) );
 		add_filter( 'woocommerce_account_menu_items', array( $this, 'add_menu_item' ) );
+		// El título de la página de la pestaña (MYA-06-b): ver page_title().
+		add_filter( 'the_title', array( $this, 'page_title' ), 10, 2 );
+		add_filter( 'document_title_parts', array( $this, 'document_title' ) );
 	}
 
 	public function add_endpoint(): void {
@@ -76,7 +79,8 @@ final class MyAccountRewards {
 		$registro = $endpoint . '@' . $mascara;
 		if ( '' !== (string) get_option( 'acrwd_flush_rewrite', '' ) || get_option( 'acrwd_registered_endpoint' ) !== $registro ) {
 			flush_rewrite_rules();
-			delete_option( 'acrwd_flush_rewrite' );
+			// Vacía y autoloadeada, no borrada: una option que no existe cuesta una consulta por request.
+			update_option( 'acrwd_flush_rewrite', '', true );
 			update_option( 'acrwd_registered_endpoint', $registro );
 		}
 	}
@@ -96,6 +100,60 @@ final class MyAccountRewards {
 	public function endpoint_title( $title ) {
 		unset( $title );
 		return $this->tab_label();
+	}
+
+	/**
+	 * El `<h1>` de la pestaña abierta = la etiqueta de la pestaña (MYA-06-b, caso E2E en rojo en 1.5.7).
+	 *
+	 * POR QUÉ NO ALCANZABA `woocommerce_endpoint_<slug>_title`. Ese filtro lo aplica
+	 * `WC_Query::get_endpoint_title()`, y la única que lo pide para el título de la página es
+	 * `wc_page_endpoint_title()` (WC 11.2.1, `includes/wc-page-functions.php:20`), que corta en
+	 * `is_wc_endpoint_url()`: sólo conoce los query vars de WooCommerce, y el de este plugin es un rewrite
+	 * endpoint propio. La pestaña salía titulada «My account». Esto hace lo mismo que WooCommerce con los
+	 * suyos, con sus mismas condiciones (consulta principal, dentro del loop, la página consultada), y pasa por el filtro de
+	 * WooCommerce: quien ya lo usaba para renombrar la pestaña sigue mandando.
+	 *
+	 * @param mixed $title   El título.
+	 * @param mixed $post_id El post del título (WordPress lo pasa desde 3.0; 0 si no).
+	 * @return mixed
+	 */
+	public function page_title( $title, $post_id = 0 ) {
+		if ( ! is_string( $title ) || ! $this->title_applies() || ! in_the_loop() ) {
+			return $title;
+		}
+		if ( (int) $post_id > 0 && get_queried_object_id() !== (int) $post_id ) {
+			return $title;
+		}
+		// Sin quitarse tras el primer uso (wc_page_endpoint_title() tampoco lo hace): Astra pide el título
+		// del mismo post dentro del loop antes del <h1>, y un filtro de una sola vez se gastaba ahí (medido:
+		// «Orders» llegaba al <h1> de Astra y la pestaña seguía en «My account»).
+		return $this->endpoint_page_title( $title );
+	}
+
+	/**
+	 * El `<title>` del documento en la pestaña: lo mismo que `wc_page_endpoint_document_title_parts()`.
+	 *
+	 * @param mixed $parts Las partes del título del documento.
+	 * @return mixed
+	 */
+	public function document_title( $parts ) {
+		if ( ! is_array( $parts ) || ! $this->title_applies() ) {
+			return $parts;
+		}
+		remove_filter( 'document_title_parts', array( $this, 'document_title' ) );
+		$parts['title'] = $this->endpoint_page_title( (string) ( $parts['title'] ?? '' ) );
+		return $parts;
+	}
+
+	/** La consulta principal de la página de Mi cuenta con la pestaña abierta (fuera de wp-admin). */
+	private function title_applies(): bool {
+		return ! is_admin() && is_main_query() && is_page() && self::is_current();
+	}
+
+	/** El título por el filtro de WooCommerce para endpoints (donde ya cuelga endpoint_title()). */
+	private function endpoint_page_title( string $title ): string {
+		$filtrado = apply_filters( 'woocommerce_endpoint_' . $this->endpoint() . '_title', $title, $this->endpoint(), '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- el filtro de WooCommerce para el título de un endpoint (WC_Query::get_endpoint_title()).
+		return is_string( $filtrado ) && '' !== $filtrado ? $filtrado : $title;
 	}
 
 	/**
@@ -184,7 +242,7 @@ final class MyAccountRewards {
 	private function render_sections( int $user_id ): void {
 		$balance  = $this->wallet->get_balance( $user_id );
 		$settings = $this->settings->get();
-		$label    = $settings->points_label_plural;
+		$label    = $settings->plural_label();
 
 		// ui/U-16: el saldo disponible es la cifra principal; lo acumulado, secundaria. ui/U-15: la
 		// regla de ganancia se ve siempre, no sólo con el historial vacío.
@@ -205,7 +263,10 @@ final class MyAccountRewards {
 				'balance'        => number_format_i18n( $balance->points_balance ),
 				'balance_label'  => $balance_label,
 				'value_html'     => $value_html,
-				'lifetime'       => number_format_i18n( $balance->lifetime_earned ),
+				// Neto de reversas, el mismo número que sube de nivel: con el bruto, un pedido ganado y
+				// cancelado seguía sumando en «Total ganado» (medido: 479.650 para un cliente que se
+				// quedó con 59.940). El bruto sigue en el admin, con su explicación.
+				'lifetime'       => number_format_i18n( $balance->lifetime_net ),
 				'lifetime_label' => __( 'Total earned', 'australcode-points-rewards' ),
 				'rule'           => $this->history->earning_sentence(),
 			),
@@ -244,8 +305,8 @@ final class MyAccountRewards {
 			array( 'limit' => self::HISTORY_PER_PAGE ),
 			function () use ( $user_id, $paged, $pages ): array {
 				$rows = $this->history->rows( $user_id, self::HISTORY_PER_PAGE, ( $paged - 1 ) * self::HISTORY_PER_PAGE );
-				/* translators: %s: points label (plural), capitalized, e.g. "Points". */
-				$title = sprintf( __( '%s history', 'australcode-points-rewards' ), HistoryPresenter::capitalize( $this->settings->get()->points_label_plural ) );
+				/* translators: %s: points label (plural), e.g. "points". The sentence is capitalized after the substitution. */
+				$title = HistoryPresenter::capitalize( sprintf( __( '%s history', 'australcode-points-rewards' ), $this->settings->get()->plural_label() ) );
 				return array(
 					'title'      => $title,
 					'headers'    => $this->history->headers(),

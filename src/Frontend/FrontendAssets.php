@@ -52,6 +52,17 @@ final class FrontendAssets {
 	private const PRO_CSS = 'assets/frontend-pro.css';
 
 	/**
+	 * El widget flotante tiene su propia hoja (1.6.0), AUTOSUFICIENTE: no depende del kit ni de
+	 * `frontend.css` (run-peso, 1.5.7: con el widget prendido un cliente recibía ~13,3 KB de CSS del
+	 * plugin en TODA página, también en una sin superficie). Se encola en el `<head>` donde el widget es
+	 * visible y, de respaldo, cuando se pinta (FloatingWidget::render()). Donde va sola, lleva el
+	 * inline de «Apariencia» (sus variables `--acrwd-*`): sin eso perdía el acento del comerciante.
+	 */
+	public const HANDLE_WIDGET = 'acrwd-frontend-widget';
+
+	private const WIDGET_CSS = 'assets/frontend-widget.css';
+
+	/**
 	 * Reglas de UNA superficie o de un estado, colgadas del handle sólo donde aplican (W6): `frontend.css`
 	 * tiene tope de 4 KB y no tiene por qué servirlas en el resto de la tienda. Mismo criterio que
 	 * `blocks-redeem.css`, que viaja con su script; acá son tan pocas que no justifican un archivo.
@@ -59,19 +70,28 @@ final class FrontendAssets {
 	 * - `checkout`: el canje plegado del checkout clásico respira antes de «Billing details» y después del
 	 *   aviso del cupón (Bricks lo deja con margen 0: quedaban pegados), y el disparador se lee como
 	 *   enlace aunque el tema pinte los enlaces del color del texto (Bricks, TT5) (U-21).
-	 * - `product`: a ≤ 600 px la ficha no muestra el widget (U-26, decisión de copy de W6).
+	 * - `cart`: el canje junto a «Proceed to checkout» se separa 24 px del botón de pagar (U-02).
+	 * - `cart` y `checkout`: la línea de multiplicadores de la fila «Points» de los totales clásicos
+	 *   (`tr.acrwd-earn-line`, sin `.acrwd-scope`) va secundaria y sin el `text-transform` del tema (U-09).
+	 * - `account`: el ritmo de Mi cuenta → Rewards: el doble de gap ENTRE secciones que dentro de
+	 *   ellas, y los títulos de sección (1,25em) sobre los de tarjeta (1,125em) (U-05).
 	 * - `scheme`: con un esquema forzado la tarjeta la pinta el plugin y el botón es del tema, que no
 	 *   sabe de esa tarjeta: un anillo del color de texto del esquema le da un límite ≥ 3:1 por
 	 *   construcción (U-27: el negro de TT5 sobre la tarjeta oscura daba 1,06:1).
 	 */
 	private const SURFACE_CSS = array(
 		'checkout' => '.acrwd-checkout-redeem{margin:1em 0 2em}.acrwd-redeem-toggle{text-decoration:underline}',
-		'product'  => '@media (max-width:600px){.acrwd-widget--pdp{display:none}}',
+		'cart'     => '.wc-proceed-to-checkout .acrwd-scope{margin-bottom:24px}',
+		'earn_row' => '.acrwd-earn-line .acrwd-points-parts{font-size:.875em;font-weight:400}.acrwd-earn-line :is(td,.acrwd-points-parts){text-transform:none}.acrwd-points-part{white-space:nowrap}',
+		'account'  => '.acrwd-scope.acrwd-rewards{gap:calc(var(--acfk-gap,16px)*2)}.acrwd-rewards :is(.acrwd-section-title,.acrwd-redeem-options__title){font-size:1.25em}',
 		'scheme'   => '.acrwd-scope .acfk-card .acrwd-btn{box-shadow:0 0 0 1px var(--acrwd-_scheme-fg,#0000)}',
 	);
 
 	/** Una superficie se pintó (o se va a pintar) en esta request antes del `<head>`. */
 	private static bool $needed = false;
+
+	/** El inline de «Apariencia» de esta request, para colgarlo de la hoja del widget cuando va sola. */
+	private static string $vars_css = '';
 
 	public function __construct( private readonly SettingsRepository $settings ) {
 	}
@@ -134,10 +154,13 @@ final class FrontendAssets {
 			// scopeadas y colgadas de este handle, sanitizadas al guardar y otra vez al emitir
 			// (Appearance). Con todo por defecto no se emite nada.
 			$settings = $this->settings->get();
-			$css      = Appearance::inline_css( $settings, 'theme' === $settings->appearance_accent ? Appearance::theme_accent() : null );
+			$css            = Appearance::inline_css( $settings, 'theme' === $settings->appearance_accent ? Appearance::theme_accent() : null );
+			self::$vars_css = $css;
 			if ( '' !== $css ) {
 				wp_add_inline_style( self::HANDLE, $css );
 			}
+			// Sin dependencias: el widget no necesita el kit ni frontend.css (peso, 1.6.0).
+			wp_register_style( self::HANDLE_WIDGET, ACRWD_URL . self::WIDGET_CSS, array(), ACRWD_VERSION );
 			$deps = array( self::HANDLE );
 			if ( is_readable( ACRWD_PATH . self::PRO_CSS ) ) {
 				wp_register_style( self::HANDLE_PRO, ACRWD_URL . self::PRO_CSS, array( self::HANDLE ), ACRWD_VERSION );
@@ -166,6 +189,35 @@ final class FrontendAssets {
 				wp_enqueue_style( self::HANDLE_SURFACE );
 			}
 		}
+		if ( FloatingWidget::visible_here( $this->settings->get() ) ) {
+			self::enqueue_widget();
+		}
+	}
+
+	/**
+	 * La hoja del widget, cuando el widget se pinta (respaldo del encolado del `<head>`). NO asegura el
+	 * kit ni `frontend.css`: el widget no los usa (peso, 1.6.0).
+	 */
+	public static function ensure_widget(): void {
+		if ( did_action( 'wp_enqueue_scripts' ) && wp_style_is( self::HANDLE_WIDGET, 'registered' ) ) {
+			self::enqueue_widget();
+		}
+	}
+
+	/**
+	 * Encola la hoja del widget. Si `frontend.css` no va en esta página (todavía), le cuelga el inline de
+	 * «Apariencia»: las variables del acento viven ahí. Si después una superficie encola `frontend.css`
+	 * (ensure() al pintarse), la regla de variables sale dos veces, idéntica: inocuo, y más barato que
+	 * servir 12 KB para no repetir 60 B.
+	 */
+	private static function enqueue_widget(): void {
+		if ( wp_style_is( self::HANDLE_WIDGET, 'enqueued' ) ) {
+			return;
+		}
+		if ( '' !== self::$vars_css && ! wp_style_is( self::HANDLE, 'enqueued' ) ) {
+			wp_add_inline_style( self::HANDLE_WIDGET, self::$vars_css );
+		}
+		wp_enqueue_style( self::HANDLE_WIDGET );
 	}
 
 	/** Las reglas de SURFACE_CSS que corresponden a esta request (se deciden en `wp_enqueue_scripts`). */
@@ -174,8 +226,14 @@ final class FrontendAssets {
 		if ( function_exists( 'is_checkout' ) && is_checkout() ) {
 			$css .= self::SURFACE_CSS['checkout'];
 		}
-		if ( function_exists( 'is_product' ) && is_product() ) {
-			$css .= self::SURFACE_CSS['product'];
+		if ( function_exists( 'is_cart' ) && is_cart() ) {
+			$css .= self::SURFACE_CSS['cart'];
+		}
+		if ( function_exists( 'is_cart' ) && ( is_cart() || is_checkout() ) ) {
+			$css .= self::SURFACE_CSS['earn_row'];
+		}
+		if ( function_exists( 'is_account_page' ) && is_account_page() ) {
+			$css .= self::SURFACE_CSS['account'];
 		}
 		if ( '' !== Appearance::scheme_css( $settings->scheme() ) ) {
 			$css .= self::SURFACE_CSS['scheme'];
@@ -193,9 +251,8 @@ final class FrontendAssets {
 		$logged   = is_user_logged_in();
 		$should   = false;
 
-		if ( FloatingWidget::visible_here( $settings ) ) {
-			$should = true;
-		} elseif ( function_exists( 'is_product' ) && is_product() ) {
+		// El widget flotante NO cuenta como superficie: su hoja es autosuficiente (enqueue_widget()).
+		if ( function_exists( 'is_product' ) && is_product() ) {
 			$should = $settings->earning_enabled && $settings->show_product_message;
 		} elseif ( function_exists( 'is_account_page' ) && is_account_page() ) {
 			$should = $logged;
@@ -206,7 +263,7 @@ final class FrontendAssets {
 			$post = get_post();
 			if ( $post instanceof \WP_Post ) {
 				$content = (string) $post->post_content;
-				foreach ( array( 'balance', 'history', 'earn_message', 'redeem', 'tier', 'referral' ) as $sc ) {
+				foreach ( array( 'balance', 'history', 'earn_message', 'earn_line', 'order_points', 'redeem', 'tier', 'referral' ) as $sc ) {
 					if ( has_shortcode( $content, 'acrwd_' . $sc ) || has_block( 'acrwd/' . str_replace( '_', '-', $sc ), $post ) ) {
 						$should = true;
 						break;

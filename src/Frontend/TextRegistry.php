@@ -73,7 +73,16 @@ final class TextRegistry {
 
 	/** Sanea un texto para una clave: HTML de post si la clave lo admite, texto plano si no. */
 	public static function sanitize( string $key, string $text ): string {
-		return self::allows_html( $key ) ? wp_kses_post( $text ) : sanitize_text_field( $text );
+		return self::allows_html( $key ) ? self::sanitize_html( $text ) : sanitize_text_field( $text );
+	}
+
+	/**
+	 * La política de las claves con HTML (`allows_html`): el HTML de un post. La usan también los
+	 * textos por instancia de las superficies (el atributo `text` de un shortcode o bloque, 1.6.0),
+	 * que no entran al registro (tope de 8 claves) pero se escapan igual.
+	 */
+	public static function sanitize_html( string $text ): string {
+		return wp_kses_post( $text );
 	}
 
 	/** El wording guardado para una clave, o ''. */

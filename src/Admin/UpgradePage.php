@@ -163,6 +163,23 @@ final class UpgradePage {
 			__( 'Dedicated emails: expiry reminder and manual-adjustment notice', 'australcode-points-rewards' ),
 			__( 'Points expiration to keep balances healthy', 'australcode-points-rewards' ),
 		);
+		// Kit 1.2.0 (H9 de la familia): con la lista Free el estado Free compara las dos columnas, y el
+		// soporte vive acá porque el submenú ya no trae «Contact Us» ni «Support Forum» del SDK.
+		// Sale de la columna Free de `docs/feature-tier-matrix.md`.
+		$acds_free_features = array(
+			__( 'Points on every purchase, with per-product and per-category overrides', 'australcode-points-rewards' ),
+			__( 'Redeem points in the cart and at checkout, classic or blocks, with a minimum and a cap', 'australcode-points-rewards' ),
+			__( 'Points taken back fairly on partial and full refunds', 'australcode-points-rewards' ),
+			__( 'Rewards tab in My Account, floating widget and the points line in order emails', 'australcode-points-rewards' ),
+			__( 'Shortcodes, blocks and Bricks elements to place it anywhere', 'australcode-points-rewards' ),
+			__( 'Customer list with CSV export, and import from YITH', 'australcode-points-rewards' ),
+		);
+		$acds_paid          = $acds_is_pro || $acds_needs_premium_build || $acds_has_lapsed_license;
+		$acds_contact       = $acds_paid ? $this->gate->contact_url() : '';
+		$acds_support_url   = '' !== $acds_contact ? $acds_contact : 'https://wordpress.org/support/plugin/australcode-points-rewards/';
+		$acds_support_label = '' !== $acds_contact
+			? __( 'Contact support', 'australcode-points-rewards' )
+			: __( 'Ask in the support forum', 'australcode-points-rewards' );
 		echo '<div class="wrap acds-root acrwd-page"><div class="acds-wrap">';
 		$this->render_page_header(
 			( $acds_is_pro || $acds_needs_premium_build || $acds_has_lapsed_license )

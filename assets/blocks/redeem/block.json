@@ -2,13 +2,53 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "acrwd/redeem",
-	"version": "1.4.0",
+	"version": "1.6.0",
 	"title": "Redeem points",
 	"category": "woocommerce",
 	"icon": "tickets-alt",
 	"description": "Shows the “use your points” form for the customer's current cart.",
-	"keywords": [ "points", "rewards", "loyalty", "redeem", "discount" ],
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"redeem",
+		"discount"
+	],
 	"textdomain": "australcode-points-rewards",
+	"attributes": {
+		"heading_level": {
+			"type": "number",
+			"default": 2
+		},
+		"title": {
+			"type": "string",
+			"default": ""
+		},
+		"button_text": {
+			"type": "string",
+			"default": ""
+		},
+		"layout": {
+			"type": "string",
+			"default": "row"
+		},
+		"variant": {
+			"type": "string",
+			"default": ""
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"icon": {
+			"type": "string",
+			"default": ""
+		}
+	},
 	"supports": {
 		"html": false
 	},

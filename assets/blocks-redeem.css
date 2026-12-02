@@ -1,1 +1,6 @@
-.acrwd-blocks-redeem{margin-top:16px}.acrwd-scope .acrwd-blocks-redeem__lead{margin:0 0 8px;font-size:1em}.wp-block-woocommerce-checkout-order-summary-block .acrwd-blocks-redeem{padding-inline:16px}
+.acrwd-blocks-redeem{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.acrwd-scope.acrwd-blocks-redeem>*{margin:0}
+.acrwd-blocks-redeem__notice:empty{position:absolute}
+.acrwd-scope .acrwd-blocks-redeem__lead{font-size:1em}
+.acrwd-scope.acrwd-blocks-redeem .acrwd-btn{min-height:44px;padding-block:.5em;font-size:inherit}
+.wp-block-woocommerce-checkout-order-summary-block .acrwd-blocks-redeem{padding-inline:16px}

@@ -2,17 +2,51 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "acrwd/history",
-	"version": "1.4.0",
+	"version": "1.6.0",
 	"title": "Points history",
 	"category": "woocommerce",
 	"icon": "list-view",
 	"description": "Shows the logged-in customer's recent points activity.",
-	"keywords": [ "points", "rewards", "loyalty", "history", "ledger" ],
+	"keywords": [
+		"points",
+		"rewards",
+		"loyalty",
+		"history",
+		"ledger"
+	],
 	"textdomain": "australcode-points-rewards",
 	"attributes": {
 		"limit": {
 			"type": "number",
 			"default": 20
+		},
+		"title": {
+			"type": "string",
+			"default": ""
+		},
+		"empty_text": {
+			"type": "string",
+			"default": ""
+		},
+		"layout": {
+			"type": "string",
+			"default": "table"
+		},
+		"variant": {
+			"type": "string",
+			"default": ""
+		},
+		"align": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"icon": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {

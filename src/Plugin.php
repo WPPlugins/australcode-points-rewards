@@ -22,12 +22,14 @@ use Australcode\Rewards\Admin\ContactPage;
 use Australcode\Rewards\Admin\ExpiringSoonPanel;
 use Australcode\Rewards\Admin\UpgradePage;
 use Australcode\Rewards\Frontend\Blocks;
+use Australcode\Rewards\Frontend\Bricks\Integration as BricksIntegration;
 use Australcode\Rewards\Frontend\CartPointsNotice;
 use Australcode\Rewards\Frontend\CartRedeemBlock;
 use Australcode\Rewards\Frontend\FloatingWidget;
 use Australcode\Rewards\Frontend\FrontendAssets;
 use Australcode\Rewards\Frontend\MyAccountRewards;
 use Australcode\Rewards\Frontend\OrderEmailPoints;
+use Australcode\Rewards\Frontend\OrderPoints;
 use Australcode\Rewards\Frontend\ProductPointsHook;
 use Australcode\Rewards\Frontend\ProShortcodes;
 use Australcode\Rewards\Frontend\RedemptionOptions;
@@ -124,6 +126,9 @@ final class Plugin {
 		$this->container->get( MyAccountRewards::class )->register();
 		$this->container->get( FloatingWidget::class )->register();
 		$this->container->get( OrderEmailPoints::class )->register();
+		$this->container->get( OrderPoints::class )->register();
+		// Bricks (elementos y etiquetas dinámicas): sólo cuelga `init` 11 y ahí mira si Bricks está.
+		$this->container->get( BricksIntegration::class )->register();
 		$this->container->get( WalletController::class )->register();
 		$this->container->get( RedemptionController::class )->register();
 
@@ -252,8 +257,23 @@ final class Plugin {
 		try {
 			$ok = $migrator->migrate();
 			if ( $ok ) {
-				update_option( 'acrwd_installed_version', self::migrations_stamp(), false );
-				update_option( self::MIGRATIONS_OPTION, $migrator->fingerprint(), false );
+				// P1 de la familia: las tres options que el boot lee en CADA request van autoloadeadas.
+				// Con `false` costaban una consulta cada una por página, también para un visitante
+				// anónimo en una página donde el plugin no pinta nada (ADR-027 las daba por gratis).
+				update_option( 'acrwd_installed_version', self::migrations_stamp(), true );
+				update_option( self::MIGRATIONS_OPTION, $migrator->fingerprint(), true );
+				// `update_option()` no toca el autoload si el valor no cambió: las filas de una
+				// instalación existente se pasan acá, que corre una vez por build nuevo.
+				wp_set_option_autoload_values(
+					array(
+						'acrwd_installed_version' => true,
+						self::MIGRATIONS_OPTION   => true,
+						\Australcode\Rewards\Infrastructure\Settings\OptionsSettingsRepository::OPTION_NAME => true,
+					)
+				);
+				// El aviso de flush se borraba tras usarlo, y una option inexistente se consulta en cada
+				// request. Queda vacía y autoloadeada (no hace nada si ya existe).
+				add_option( 'acrwd_flush_rewrite', '', '', true );
 				// Un build nuevo limpia los crons duplicados que dejó 1.3.x; el `register()` de cada
 				// servicio, más abajo en este mismo boot, reagenda uno a su hora (pro/P-19).
 				CronHooks::dedupe_recurring();

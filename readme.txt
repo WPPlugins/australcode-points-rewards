@@ -4,7 +4,7 @@ Tags: loyalty, loyalty program, points and rewards, reward points, points
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.6
+Stable tag: 1.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,9 +30,10 @@ Switching from another loyalty plugin? A built-in importer migrates your custome
 * Optional floating points widget — a compact pill that stays out of the way of the checkout and can be dismissed.
 * An Appearance tab: custom point labels (e.g. "stars"), an accent (the plugin's, your theme's or your own), a color scheme that follows your theme (or forced light or dark), density, corner radius, and the wording of eight storefront texts.
 * Theme templates: copy any storefront template into your theme's `acrwd/` folder to change its markup; Settings warns you when a copy falls behind a plugin update.
-* Shortcodes and Gutenberg blocks — balance, history, "earn X points" message and redeem box (`[acrwd_balance]`, `[acrwd_history]`, `[acrwd_earn_message]`, `[acrwd_redeem]`, `[acrwd_earn_line]` for a "You'll earn X points" line in custom cart or checkout summaries, and `[acrwd_if_can_redeem]` to show a note only to customers who can redeem) — place them anywhere, including Elementor, Bricks or Divi layouts.
+* Shortcodes and Gutenberg blocks — balance, history, "earn X points" message and redeem box (`[acrwd_balance]`, `[acrwd_history]`, `[acrwd_earn_message]`, `[acrwd_redeem]`, `[acrwd_earn_line]` for a "You'll earn X points" line in custom cart or checkout summaries, `[acrwd_if_can_redeem]` to show a note only to customers who can redeem, and `[acrwd_order_points]` for "You earned X points with this order" on the thank-you page) — place them anywhere, including Elementor layouts with its Shortcode widget.
+* Bricks Builder: every surface is also a native Bricks element (category "Australcode Rewards") with the same settings as its shortcode, and there are dynamic tags for the balance, its money value, the points label, the points a product or the cart earns and the points an order earned (`{acrwd_balance}`, `{acrwd_balance_value}`, `{acrwd_points_label}`, `{acrwd_product_points}`, `{acrwd_cart_points}`, `{acrwd_order_points}`). The VIP tier and referral elements come with Pro.
 * **Import from YITH WooCommerce Points and Rewards** — admin importer plus a `wp acrwd import yith` WP-CLI command, both with a dry-run preview, to migrate customer balances when switching.
-* **Rebuild balances from the ledger** — a `wp acrwd recalc` WP-CLI command, with a dry-run, that checks every wallet against its transaction history and repairs any that disagree. Useful after a database restore or a support script that touched the ledger directly.
+* **Rebuild balances from the ledger** — a `wp acrwd recalc` WP-CLI command, with a dry-run, that checks every wallet against its transaction history and repairs any that disagree. Useful after a database restore or a support script that touched the ledger directly. Run the repair outside store hours: it writes each balance as a whole, so a purchase landing at that moment could be overwritten.
 * Program dashboard — points in circulation, a 30-day trend and your top earners at a glance.
 * Customers screen with a CSV export of balances (semicolon-separated on Spanish-language sites, so Excel opens it in columns). A customer blocked with Pro shows as Blocked and can be unblocked here in the free version too.
 * Earning controls: rounding mode, exclude items on sale, roles that earn, guest orders placed with an existing account's email, and guest orders linked to the customer's points once they register.
@@ -74,9 +75,9 @@ Freemius is the Merchant of Record for the Pro plan.
 * **Beyond the support links below, the service is only contacted for
   licensing/updates of the Pro plan** (and only after opt-in). The free version
   does not require contacting any external service to work.
-* **Support links:** the plugin menu includes a "Support Forum" link (to the
-  plugin's forum on wordpress.org) and a "Contact Us" link that opens the Freemius
-  support form in a new browser tab. The address of that link carries your site
+* **Support links:** the plugin's License screen includes a support link: to
+  the plugin's forum on wordpress.org, or, with a Pro license, to the Freemius
+  support form. The address of that form carries your site
   URL, your site's login URL, the wp-admin page you opened it from, and this
   plugin's ID, public key and version — so that information reaches Freemius when
   you click the link, before you type anything. If your site is connected to
@@ -116,15 +117,19 @@ You set the redemption rate, a minimum number of points required to redeem, and 
 
 = Why can't a customer pay 100% of the order with points? =
 
-Because the cap is measured on the cart before tax. Points come off the order like a discount on the pre-tax amount, so with a 100% cap a customer can cover the products but the tax is still due — on stores whose prices include tax, that is the tax share of the price. The Redemption settings show the cap as it applies, and the cart never offers more than it can take.
+By default the cap is measured on the cart before tax, and with the default discount line points come off the order like a payment against the pre-tax amount: with a 100% cap a customer can cover the products but the tax is still due — on stores whose prices include tax, that is the tax share of the price. "Measure the cap on prices with tax" (Settings → Redemption) changes the amount the percentage is taken from, but the discount line never goes past the pre-tax amount, so tax is never paid with points. In coupon mode, a store with tax-inclusive prices and that setting on lets customers pay the whole price with points, tax included. The Redemption settings show the cap as it applies, and the cart never offers more than it can take.
 
 = Can customers redeem points at checkout? =
 
-Yes. The redeem box is in the cart and at checkout — in the classic and in the block-based versions of both — and in the My Account rewards area. Points come straight off the order total, like a payment, and nothing generates a coupon code you then have to send, chase or clean up.
+Yes. The redeem box is in the cart and at checkout — in the classic and in the block-based versions of both — and in the My Account rewards area. By default points come straight off the order total, like a payment; in coupon mode (Settings → Redemption) they come off as a virtual coupon line on the order. Either way no coupon is saved in your store: there is no code you then have to send, chase or clean up.
 
 = Does it work with the block-based Cart and Checkout? =
 
 Yes. In the block-based cart and checkout the redeem field sits in the order summary, below the totals; pressing Enter applies the points without placing the order. In the classic cart it sits next to "Proceed to checkout", and on the classic checkout above the checkout form. Both versions also show a "You'll earn X points" line with the totals.
+
+= My cart or checkout is built with a page builder and the redeem box or the "You'll earn" line is missing =
+
+The plugin places them on WooCommerce's own cart and checkout hooks, and a builder that draws the cart and checkout with its own elements may not run them — Bricks with its "WooCommerce v2" cart and checkout, for example, skips the payment-section and order-total hooks. Place them yourself: in Bricks, the "Redeem Points" and "Points You'll Earn" elements (category "Australcode Rewards"); elsewhere, `[acrwd_redeem]` where you want the redeem box and `[acrwd_earn_line]` where you want the line. On the checkout the element (and `[acrwd_redeem]`) renders a box with no form of its own (the checkout already is one) that applies the points without reloading; in the cart it renders the cart's box. If the box then shows twice, set its position to "Nowhere" in Settings → Display & Widgets.
 
 = When do points expire? =
 
@@ -148,11 +153,48 @@ Yes. The plugin ships a dedicated YITH importer: an Import page in the admin and
 
 = What makes this plugin different? =
 
-* **Redeem from a wallet, not a coupon.** Customers spend points directly in the cart or at checkout, and no coupon is created: there are no codes to manage, clean up or reconcile.
+* **Redeem from a wallet, with no coupons to manage.** Customers spend points directly in the cart or at checkout. The discount is a line on the order or, in coupon mode, a virtual coupon line with nothing saved behind it: there are no codes to manage, clean up or reconcile.
 * **Built on custom tables.** Balances and history live in dedicated, append-only ledger tables rather than in post or user meta, so reads stay fast as your customer base grows and every movement has a row you can audit.
 * **A free version that works end to end.** Earning with per-product, per-category and per-role rates, wallet redemption in the cart and at checkout, the My Account area, product and cart messaging, shortcodes and blocks, the Appearance tab, the YITH importer and `wp acrwd recalc` are all free; Pro adds automation (an earning-rules engine, bonus events, VIP tiers, campaigns, referrals and expiration).
 * **Every refund is symmetric.** Refund an order — fully or partially — and exactly the points it earned come back out, calculated against the running refunded total. Refund the same order twice and nothing is double-counted; re-pay a failed order and the redemption is re-charged from the ledger, not from a remembered figure.
 * **Clean, focused admin.** A single, uncluttered settings area rather than a sprawl of options.
+
+= Which shortcodes and blocks are there, and what attributes do they take? =
+
+Every shortcode has a matching block with the same attributes (in the block, `class` is the "Additional CSS class(es)" field). All of them except `[acrwd_if_can_redeem]` also take the common attributes:
+
+* `variant` — `card`, `plain` (no card), `inline` (inside a line of text) or `pill`. Empty keeps the default look.
+* `align` — `start`, `center` or `end`.
+* `accent` — a hex color such as `#1e3a8a`; the text on it is picked by contrast.
+* `icon` — `star`, `gift`, `coin` or `tag` (an inline SVG in the text color), or `none`.
+* `class` — extra CSS classes.
+
+And their own:
+
+* `[acrwd_balance]` — `label` (`yes`, `no` or your own text), `value` (`yes`/`no`: show what the balance is worth), `format` (`points`, `number` or `money`).
+* `[acrwd_history]` — `limit` (1–100), `title`, `empty_text`, `layout` (`table` or `list`).
+* `[acrwd_earn_message]` — `product_id`, `text` (with `{points}`, `{points_label}` and `{value}`).
+* `[acrwd_earn_line]` — `text` (with `{points}`, `{points_label}` and `{value}`).
+* `[acrwd_redeem]` — `heading_level` (2–4), `title`, `button_text`, `layout` (`row` or `stacked`).
+* `[acrwd_order_points]` — `order_id`, `format` (`text` or `number`), `text` (with `{points}`, `{points_label}` and `{value}`).
+* `[acrwd_if_can_redeem]…[/acrwd_if_can_redeem]` — no attributes; the block version wraps other blocks. It applies the same balance rule as redeeming (logged in, a role that redeems, not blocked, a balance that clears the minimum); it does not look at the cart or its cap.
+* `[acrwd_tier]` (Pro) — the common attributes only.
+* `[acrwd_referral]` (Pro) — `heading_level` (2–4), `title`.
+
+In `text`, `{value}` is the plain money amount (for example $5): write your own words around it. Without any of these attributes every surface looks exactly as it did before 1.6.0. The full table, with defaults, is in the plugin's Help page.
+
+= Does it work with Bricks Builder and Elementor? =
+
+Bricks: with Bricks active, every surface is a native element in the "Australcode Rewards" category — Points Balance, Earn Points Message, Points You'll Earn, Redeem Points, Points History and Points Earned by the Order, plus VIP Tier and Referral Link with Pro — whose settings are the attributes of its shortcode, with the same names and values (the accent uses Bricks' color picker). Elements that have nothing to show in the editor (no cart, no order) display a placeholder there. The dynamic tags, in the "Australcode Rewards" group, are plain text and empty when there is nothing to show, so they work in Bricks conditions:
+
+* `{acrwd_balance}` — the customer's points balance.
+* `{acrwd_balance_value}` — what that balance is worth, in your store's currency format.
+* `{acrwd_points_label}` — your points label, plural.
+* `{acrwd_product_points}` — the points the current product earns (the product of the loop or template).
+* `{acrwd_cart_points}` — the points the current cart earns.
+* `{acrwd_order_points}` — the points the order earned, on the thank-you page.
+
+Elementor: place any shortcode with its Shortcode widget.
 
 = Can I restyle the rewards surfaces to match my theme? =
 
@@ -232,6 +274,49 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 7. Import — bring each customer's YITH WooCommerce Points and Rewards history over entry by entry, with its original dates, plus the YITH settings that have an equivalent here.
 
 == Changelog ==
+
+= 1.6.0 =
+* Improved: six fewer database queries on every page of the store, for every visitor. The plugin's settings and version stamp are now loaded together with WordPress's own options.
+* Improved: Settings show what most stores need first. Earning and Redemption open with the essentials, and the rest (bonus points, rounding, coupons, roles and the like) sits in sections you can unfold; Display is grouped by place in the store (product page, cart and checkout, My Account, emails). Nothing was removed and saved values do not change. A field with an error opens its tab and section instead of silently blocking the save.
+* Improved: the plugin submenu no longer lists "Contact Us" and "Support Forum"; the License screen has the support link for your plan, and in the free version it compares Free and Pro side by side.
+* Improved: the Tiers, Campaigns and Rules forms and the CSV import keep their fields aligned at any screen width, and "Cancel" sits next to the save button when editing.
+* Fixed: on a store in another language, the default points name showed in English on the storefront ("Earn 29,970 points" on a Spanish store). The untouched default now follows the store language; a name you typed is kept as is.
+* Fixed: the points name was capitalized mid-sentence in a few places ("Points History" where the sentence asked for "Points history").
+* Fixed: "Total earned" in My Account counted points from orders that were later cancelled or refunded. It now shows what the customer kept earning, the same number tiers use.
+* New: one set of attributes for every shortcode and its block. Every surface takes `variant` (`card`, `plain`, `inline` or `pill`), `align` (`start`, `center` or `end`), `accent` (a hex color; the text on it is picked by contrast, like the Appearance tab does) and `icon` (`star`, `gift`, `coin` or `tag`, an inline SVG in the text color). Without them nothing changes: a store that updates sees the same markup.
+* New: `[acrwd_balance]` takes your own text as `label`, and `format="number"` or `format="money"` (the balance's value at the current redemption rate).
+* New: a `text` attribute with `{points}`, `{points_label}` and `{value}` for `[acrwd_earn_message]` and `[acrwd_earn_line]`, and `{value}` in `[acrwd_order_points]`.
+* New: `title`, `empty_text` and `layout="list"` for `[acrwd_history]`; `title`, `button_text` and `layout="stacked"` for `[acrwd_redeem]`; `title` for `[acrwd_referral]` (Pro).
+* New: blocks for "Points you'll earn" (`[acrwd_earn_line]`), "Points earned by the order" (`[acrwd_order_points]`) and "Only if the customer can redeem" (`[acrwd_if_can_redeem]`, a container for other blocks). Every block now has the same attributes as its shortcode in the sidebar, including the heading level of the Redeem and Referral blocks and the money value of the Balance block.
+* New: Bricks Builder elements, one per surface, in the "Australcode Rewards" category: Points Balance, Earn Points Message (it takes the product of the Bricks loop or template), Points You'll Earn, Redeem Points, Points History and Points Earned by the Order, plus VIP Tier and Referral Link with Pro. Their settings are the attributes of each shortcode, with the same names and values, and they render exactly what the shortcode renders. They load only when Bricks is active.
+* New: Bricks dynamic tags `{acrwd_balance}`, `{acrwd_balance_value}`, `{acrwd_points_label}`, `{acrwd_product_points}` and `{acrwd_cart_points}`, plain text and empty when there is nothing to show; `{acrwd_order_points}` moves to the same "Australcode Rewards" group.
+* New for developers: `[acrwd_earn_line]` and `[acrwd_order_points]` now go through the storefront hooks (`acrwd_widget_atts`, `acrwd_widget_data`, `acrwd_wrapper_classes`, `acrwd_widget_html`, `acrwd_before_render`, `acrwd_after_render`) as the `earn-line` and `order-points` surfaces.
+* Improved: the floating widget's CSS moved to its own small stylesheet (1.7 KB), loaded only where the widget shows. A page where the widget is the only rewards element no longer loads the 12 KB of storefront CSS it does not use; the rest still loads wherever a rewards surface shows.
+* Change: the "outdated template" notice in Settings compares each theme copy with that template's own version. The balance, history, "earn X points" and redeem templates are now version 1.6.0 (they receive the accent and the icon); older copies keep working without them.
+* Fixed: `[acrwd_redeem]` and the Redeem block placed on the checkout no longer put a form inside the checkout form (the browser drops a nested form, and its button could submit the order). On the checkout they now show the checkout's own redeem box, which applies points without reloading; in the cart, the cart's box; everywhere else, the card as before. Their attributes (title, button text, accent, layout) apply to those boxes too.
+* Fixed: when a customer's balance dropped between the cart and the payment but still covered part of the redemption (two checkouts at once with the same points), the order kept the whole points discount and only the remaining points were charged. The checkout now stops with the "your points balance changed" notice, the order loses the discount and the balance is not touched, as it already did when nothing was left. Same in coupon mode.
+* Fixed: a guest order linked to an account by code that runs when the customer registers (a common snippet calls `wc_update_new_customer_past_orders()` there) earned its points without the email ever being verified. Past guest orders now earn only when WooCommerce links them after the customer verifies their email, or when an admin uses "Link previous orders".
+* Fixed: in coupon mode, a store that enters prices without tax and measures the cap on prices with tax let the points discount go past the cap by the tax rate (a 50% cap took 59.5% off with 19% tax): WooCommerce applies the coupon to the pre-tax price and the tax drops with it. In that store the cap is now measured on the pre-tax price, which caps the total at exactly the percentage. Stores with tax-inclusive prices see no change.
+* Fixed (Pro): "Roles that redeem" was not applied to rewards in My Account, so a role left out of redemption could still trade its points for a reward coupon. Those customers are no longer offered rewards, and a request to redeem one is refused without touching the balance.
+* Fixed: "Earn X points" on the product page, in the cart and checkout (classic and block), and in `[acrwd_earn_line]` was shown to blocked customers and to roles left out of "Roles that earn", who then got nothing. They no longer see a promise; guests still see the invitation to create an account.
+* Fixed: the YITH import wrote each customer's balance as a whole figure recomputed from their history, so a redemption or purchase by that customer landing at the same moment (the store stays open during the import) could vanish from the balance while staying in the history. The import now adds what it brings to the balance in one atomic step, like any other points movement, and a run cut short is still picked up where it stopped.
+* Fixed: `[acrwd_order_points]` showed a guest order's points to anyone with the order key, even when WooCommerce's own thank-you page would first ask that visitor to confirm the order email (after its 10-minute grace period, without the buyer's session). It now follows the same check.
+* Fixed: when an admin changed the customer of an order that had already earned points, cancelling or refunding it later took the points from the new customer (leaving them below zero) while the customer who received them kept them. Reversals now go to whoever received the points.
+* Fixed: in the same case, the points a customer had spent on that order went back to the new customer when it was cancelled or refunded. They now go back to whoever spent them.
+* Fixed: the redeem box never shows twice on the same page. When the cart or checkout page holds `[acrwd_redeem]`, its block or the Bricks "Redeem Points" element, that one wins and the automatic box stays out; if the automatic box already printed earlier on the page (a theme template the plugin cannot see in advance), set its position to "Nowhere" in Settings.
+* Fixed: after applying or removing points in the classic cart or checkout, the confirmation ("Done — you redeemed…") no longer disappears when WooCommerce refreshes the totals, and screen readers announce it.
+* Fixed: the points field is no longer cut by themes that cap the width of number fields (OceanWP showed "19" of "1940"), keeps the button's height in Astra, and on phones sits in one row with its button, like the coupon field. Its border and height hold inside the Bricks checkout too.
+* Fixed: on OceanWP the "Use points" link of the classic checkout did not open the redeem box (the theme's smooth scroll for anchor links took the click first), so customers could not redeem at checkout.
+* Fixed: the close button of the floating widget no longer takes the theme's button colors and border (Hello Elementor).
+* Fixed: in the Blocks cart and checkout, the redeem panel has spacing between its lines ("You'll earn…" was stuck to the field) and its button matches the panel's text size instead of competing with "Proceed to checkout". In the classic cart the redeem box sits further from the checkout button.
+* Fixed: amounts inside rewards surfaces take the text color instead of the theme's price color (OceanWP painted them light green).
+* Fixed: the "My Account tab label" setting now titles the open tab's page heading and browser title, not only the menu item.
+* Improved: My Account → Rewards has more space between sections than inside them, and larger section headings; the balance and total-earned cards stay side by side on phones; the history table drops the theme's zebra stripes on phones; the tier progress bar's track is visible; and each reward coupon (Pro) takes one row on phones.
+* Improved: the multipliers line under "Points" in the classic cart and checkout totals ("Includes Silver 1.25× · …") is smaller, not bold, keeps each multiplier on one line and ignores the theme's capitalization.
+
+= 1.5.7 =
+* New: `[acrwd_order_points]` shows the points an order earned on the thank-you page ("You earned 950 points with this order"), or just the number with `format="number"`. The wording is the `text` attribute, with `{points}` and `{points_label}`. It reads the points history, so it works for orders awarded before this update and drops what a partial refund took back. Only the order's customer sees it (a guest needs the order key from the thank-you page URL), and it shows nothing until the points are awarded or after they are reversed.
+* New: the Bricks dynamic tag `{acrwd_order_points}` with the same number, empty when there is nothing to show, for thank-you pages built with Bricks.
 
 = 1.5.6 =
 * Fixed: in the "Add a tier" and "Add a campaign" forms the fields kept the browser's default width, so the last one spilled out of its card and over its neighbor. They now fill their column.
@@ -426,6 +511,12 @@ Free users can ask questions in the WordPress.org support forum. A Pro license i
 * Pro: signup/daily-login/first-order/review/birthday bonuses, two-sided referrals, points expiration, unlimited tiers and campaigns, licensing via Freemius.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Customizable shortcodes and blocks (style, alignment, accent color, icon and your own wording), native Bricks elements and dynamic tags, and a lighter storefront: a page with only the floating widget loads 1.7 KB of CSS instead of 13 KB. Fixes a checkout race that could keep a points discount the balance no longer covered, and several money and theme issues. Templates copied to your theme still work; Settings flags the ones to update. No breaking changes.
+
+= 1.5.7 =
+New `[acrwd_order_points]` shortcode and `{acrwd_order_points}` Bricks tag to show the points an order earned on the thank-you page. No breaking changes.
 
 = 1.5.6 =
 The tier and campaign forms no longer overflow their card. No breaking changes.

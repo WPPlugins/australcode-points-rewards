@@ -10,6 +10,12 @@
                 "lang": "es_ES",
                 "plural-forms": "nplurals=2; plural=(n != 1);"
             },
+            "Title": [
+                "T\u00edtulo"
+            ],
+            "Empty = \u201cRefer a friend\u201d.": [
+                "Vac\u00edo = \u00abRefiere a un amigo\u00bb."
+            ],
             "Referral link \u2014 shows the logged-in customer\u2019s referral link here.": [
                 "Enlace de referido \u2014 muestra aqu\u00ed el enlace de referido del cliente con sesi\u00f3n iniciada."
             ]

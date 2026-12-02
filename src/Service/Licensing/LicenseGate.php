@@ -107,6 +107,11 @@ final class LicenseGate {
 		return $this->freemius->account_url();
 	}
 
+	/** El contacto de soporte del Pro (Freemius), o '' sin SDK. */
+	public function contact_url(): string {
+		return $this->freemius->contact_url();
+	}
+
 	/**
 	 * Active tier. null if there is no usable Pro license (Free state).
 	 *

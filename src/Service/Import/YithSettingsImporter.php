@@ -65,7 +65,7 @@ final class YithSettingsImporter {
 				$nuevo[ $clave ] = $fila['value'];
 			}
 			Settings::from_array( $nuevo ); // Valida: lanza antes de escribir algo inválido.
-			update_option( OptionsSettingsRepository::OPTION_NAME, $nuevo, false );
+			update_option( OptionsSettingsRepository::OPTION_NAME, $nuevo, true );
 			$written = true;
 		}
 

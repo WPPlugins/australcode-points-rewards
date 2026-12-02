@@ -58,8 +58,9 @@
 
 	function inputLabel( data ) {
 		var label = ( data && data.labelPlural ) || __( 'points', 'australcode-points-rewards' );
-		/* translators: %s: points label (plural), capitalized, e.g. "Points". */
-		return i18n.sprintf( __( '%s to use', 'australcode-points-rewards' ), label.charAt( 0 ).toUpperCase() + label.slice( 1 ) );
+		/* translators: %s: points label (plural), e.g. "points". The sentence is capitalized after the substitution. */
+		var text = i18n.sprintf( __( '%s to use', 'australcode-points-rewards' ), label );
+		return text.charAt( 0 ).toUpperCase() + text.slice( 1 );
 	}
 
 	/**

@@ -120,4 +120,12 @@ interface FreemiusGateway {
 	 * the Freemius migration; licensing lives on the SDK's Pricing/Account pages.
 	 */
 	public function upgrade_url(): string;
+
+	/**
+	 * URL del formulario de contacto de Freemius (soporte por correo del Pro), o '' sin SDK.
+	 *
+	 * El submenú ya no lleva «Contact Us» ni «Support Forum» del SDK (convención de la familia,
+	 * Admin Kit 1.2.0): el soporte vive en la pantalla de Licencia, y el Pro llega por acá.
+	 */
+	public function contact_url(): string;
 }

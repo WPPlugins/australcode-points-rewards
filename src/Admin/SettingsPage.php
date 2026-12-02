@@ -519,10 +519,18 @@ final class SettingsPage {
 		echo '</div></div>';
 	}
 
+	/**
+	 * «Acumulación» en tres bloques (2026-12-02, punto 2 de Rey: que alguien sin experiencia
+	 * entienda qué tiene que configurar). Medido antes: 31 filas seguidas en una sola tarjeta,
+	 * ~3.000 px, con lo esencial (activar, tasa, cuándo se otorga) mezclado con casos borde
+	 * (invitados, redondeo, impuestos, roles). Ahora: lo esencial arriba, los bonos Pro en su
+	 * tarjeta y el resto plegado en «Más opciones». Ningún campo se fue: el POST es el mismo.
+	 */
 	private function render_earning_section( Settings $settings ): void {
-		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Earning', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<div class="acrwd-fields">';
+		$this->open_card(
+			__( 'Earning', 'australcode-points-rewards' ),
+			__( 'How many points a purchase earns, and when they reach the customer.', 'australcode-points-rewards' )
+		);
 
 		$this->checkbox_row( 'earning_enabled', __( 'Enable earning', 'australcode-points-rewards' ), $settings->earning_enabled );
 		$this->render_earn_rate_row( $settings );
@@ -536,6 +544,33 @@ final class SettingsPage {
 				'completed'  => __( 'Completed (fully paid and fulfilled)', 'australcode-points-rewards' ),
 			),
 			__( '<strong>Recommended: Completed only</strong> — points are awarded after the order is fully paid and fulfilled, avoiding clawbacks on cancellations. Tick Processing as well to also award as soon as payment clears (accepting the refund risk). At least one is required.', 'australcode-points-rewards' )
+		);
+		$this->close_card();
+
+		// Pro earning bonuses. The renderer is @fs_premium_only, so these locked
+		// settings are stripped from the free WP.org build (Guideline 5, Trialware)
+		// instead of shipping disabled. class_exists keeps the free build from
+		// referencing the missing class. La caducidad y los avisos SALIERON de acá:
+		// se renderizan en «Advanced» (`render_lifecycle_rows`), porque caducar es
+		// pérdida y no ganancia — `wp-ui-auditor/A-11`.
+		if ( class_exists( ProEarningSettings::class ) ) {
+			// Plegada mientras ningún bono esté encendido: son 13 filas en 0 que un comerciante nuevo
+			// no necesita leer para empezar. Con uno configurado, abre sola.
+			$this->open_more(
+				__( 'Bonus points', 'australcode-points-rewards' ),
+				__( 'Optional extra points for things other than buying. Leave a bonus at 0 to keep it off.', 'australcode-points-rewards' ),
+				self::has_bonus( $settings )
+			);
+			// La URL va para que las 16 notas de upsell ofrezcan a dónde ir; el gate, para que la
+			// fila Pro decida ELLA si se habilita: el check de licencia vive en ese archivo Pro, no
+			// en éste (wp-auditor/A-26).
+			( new ProEarningSettings( $this->gate->upgrade_url(), $this->gate ) )->render_rows( $settings );
+			$this->close_more();
+		}
+
+		$this->open_more(
+			__( 'More earning options', 'australcode-points-rewards' ),
+			__( 'Rounding, coupons, sale items, guest orders, taxes and customer roles. The defaults suit most stores.', 'australcode-points-rewards' )
 		);
 		$this->select_row(
 			'earning_rounding',
@@ -605,19 +640,6 @@ final class SettingsPage {
 			__( 'Off by default: points are calculated on the pre-tax amount, so two stores with different tax rates reward the same purchase equally. Turn it on if your prices include tax and you want customers to earn on the price they actually see — otherwise a $11,900 tax-inclusive order at 1 point per $1 earns 10,000 points, not 11,900.', 'australcode-points-rewards' )
 		);
 
-		// Pro earning bonuses. The renderer is @fs_premium_only, so these locked
-		// settings are stripped from the free WP.org build (Guideline 5, Trialware)
-		// instead of shipping disabled. class_exists keeps the free build from
-		// referencing the missing class. La caducidad y los avisos SALIERON de acá:
-		// se renderizan en «Advanced» (`render_lifecycle_rows`), porque caducar es
-		// pérdida y no ganancia — `wp-ui-auditor/A-11`.
-		if ( class_exists( ProEarningSettings::class ) ) {
-			// La URL va para que las 16 notas de upsell ofrezcan a dónde ir; el gate, para que la
-			// fila Pro decida ELLA si se habilita: el check de licencia vive en ese archivo Pro, no
-			// en éste (wp-auditor/A-26).
-			( new ProEarningSettings( $this->gate->upgrade_url(), $this->gate ) )->render_rows( $settings );
-		}
-
 		$this->render_role_multiplier_rows( $settings );
 		$this->roles_row(
 			'earning_roles',
@@ -625,8 +647,7 @@ final class SettingsPage {
 			$settings->earning_roles,
 			__( 'Only customers with one of these roles earn points (orders and bonuses). All ticked — or none — means everyone; to stop earning altogether, turn off "Enable earning". Manual adjustments always apply.', 'australcode-points-rewards' )
 		);
-
-		echo '</div></div></div>';
+		$this->close_more();
 	}
 
 	/**
@@ -716,9 +737,10 @@ final class SettingsPage {
 	}
 
 	private function render_redemption_section( Settings $settings ): void {
-		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Redemption', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<div class="acrwd-fields">';
+		$this->open_card(
+			__( 'Redemption', 'australcode-points-rewards' ),
+			__( 'What points are worth when a customer uses them to pay.', 'australcode-points-rewards' )
+		);
 
 		$this->checkbox_row( 'redemption_enabled', __( 'Enable redemption', 'australcode-points-rewards' ), $settings->redemption_enabled );
 		$this->number_row(
@@ -745,6 +767,12 @@ final class SettingsPage {
 				'max' => '100',
 			),
 			__( 'Caps how much of a cart can be paid with points. 50–100% is a healthy range depending on your margins. By default the cap is measured on the products before tax: with tax-inclusive prices, 100% covers the net amount and the customer still pays the tax.', 'australcode-points-rewards' )
+		);
+		$this->close_card();
+
+		$this->open_more(
+			__( 'More redemption options', 'australcode-points-rewards' ),
+			__( 'Taxes, sale items, how the discount is applied, other coupons and customer roles. The defaults suit most stores.', 'australcode-points-rewards' )
 		);
 		$this->checkbox_row(
 			'redemption_cap_include_tax',
@@ -784,8 +812,7 @@ final class SettingsPage {
 			$settings->redemption_roles,
 			__( 'Only customers with one of these roles can redeem points. All ticked — or none — means everyone; to stop redemption altogether, turn off "Enable redemption".', 'australcode-points-rewards' )
 		);
-
-		echo '</div></div></div>';
+		$this->close_more();
 	}
 
 	/**
@@ -807,7 +834,7 @@ final class SettingsPage {
 		echo esc_html__( 'spent, give', 'australcode-points-rewards' );
 		echo ' <input type="number" id="acrwd_earn_points" name="acrwd_earn_points" min="0" step="0.01" value="'
 			. esc_attr( $this->trim_float( $ratio['points'] ) ) . '" class="acds-input acrwd-input-num" /> ';
-		echo esc_html( $settings->points_label_plural ) . '.';
+		echo esc_html( $settings->plural_label() ) . '.';
 		echo '</span>';
 		echo '<p class="acds-help-text">' . esc_html__( 'Set the reward as a simple ratio — no decimals to figure out. Example: “for every 100 spent, give 3 points”. With 100 points worth 1.00 of discount (see the Redemption tab), that is a 3% reward. Points are calculated and floored per product line.', 'australcode-points-rewards' ) . '</p>';
 		echo '</div></div>';
@@ -878,33 +905,25 @@ final class SettingsPage {
 		echo '</p></div></div>';
 	}
 
+	/**
+	 * «Visualización» agrupada por el lugar de la tienda donde aparece cada cosa (2026-12-02).
+	 * Antes: 15 filas en una sola tarjeta, con cada «Posición …» visible aunque su superficie
+	 * estuviera apagada. Ahora cada lugar es una tarjeta, y la posición se pliega con su
+	 * interruptor (`data-acrwd-depends`, settings-tabs.js). El POST es el mismo: lo plegado se
+	 * oculta, no se desactiva, así que su valor viaja y se conserva.
+	 */
 	private function render_display_section( Settings $settings ): void {
-		echo '<div class="acds-surface"><div class="acds-surface__head"><h2 class="acds-surface__title">'
-			. esc_html__( 'Display & Widgets', 'australcode-points-rewards' ) . '</h2></div><div class="acds-surface__body">';
-		echo '<div class="acrwd-fields">';
-
-		$this->text_row( 'points_label_singular', __( 'Points label (singular)', 'australcode-points-rewards' ), $settings->points_label_singular );
-		$this->text_row( 'points_label_plural', __( 'Points label (plural)', 'australcode-points-rewards' ), $settings->points_label_plural );
-
-		// Per-surface visibility (FREE). Each toggle turns one storefront surface on
-		// or off; redemption still works from the My Account Rewards page even when
-		// the cart and product surfaces are hidden.
-		echo '<div class="acds-field-row"><div class="acds-field-row__label">' . esc_html__( 'Storefront surfaces', 'australcode-points-rewards' ) . '</div><div>';
-		echo '<p class="acds-help-text">' . esc_html__( 'Choose where the rewards program appears on your storefront. Turning a surface off only hides it — it does not change how points are earned or redeemed.', 'australcode-points-rewards' ) . '</p></div></div>';
-
-		$this->checkbox_row(
-			'show_account_tab',
-			__( 'My Account “Rewards” tab', 'australcode-points-rewards' ),
-			$settings->show_account_tab,
-			__( 'The Rewards tab in My Account with the balance, redeem form and points history. This is the main customer surface — leave it on unless you place the shortcodes elsewhere.', 'australcode-points-rewards' )
+		$this->open_card(
+			__( 'Name of your points', 'australcode-points-rewards' ),
+			__( 'How your store calls its points everywhere customers see them, for example "stars" or "Club points".', 'australcode-points-rewards' )
 		);
-		$this->text_row( 'account_tab_label', __( 'My Account tab name (empty: "Rewards")', 'australcode-points-rewards' ), $settings->account_tab_label );
-		$this->text_row( 'account_endpoint', __( 'My Account tab address', 'australcode-points-rewards' ), $settings->account_endpoint );
-		$this->checkbox_row(
-			'show_points_value',
-			__( 'Show what points are worth', 'australcode-points-rewards' ),
-			$settings->show_points_value,
-			__( 'Shows the money value of a customer’s balance (e.g. “worth about $10.00”) on the My Account Rewards tab, using your redemption rate.', 'australcode-points-rewards' )
+		$this->text_row( 'points_label_singular', __( 'Points label (singular)', 'australcode-points-rewards' ), $settings->singular_label() );
+		$this->text_row( 'points_label_plural', __( 'Points label (plural)', 'australcode-points-rewards' ), $settings->plural_label() );
+		$this->close_card();
+
+		$this->open_card(
+			__( 'Product page', 'australcode-points-rewards' ),
+			__( 'Turning a surface off only hides it: it does not change how points are earned or redeemed.', 'australcode-points-rewards' )
 		);
 		$this->checkbox_row(
 			'show_product_message',
@@ -912,6 +931,7 @@ final class SettingsPage {
 			$settings->show_product_message,
 			__( 'The “Earn X points with this purchase” line on single product pages.', 'australcode-points-rewards' )
 		);
+		$this->open_dependent( 'show_product_message' );
 		$this->select_row(
 			'product_message_position',
 			__( 'Product message position', 'australcode-points-rewards' ),
@@ -924,12 +944,17 @@ final class SettingsPage {
 			),
 			__( 'Where the earning message appears on the product page.', 'australcode-points-rewards' )
 		);
+		$this->close_dependent();
+		$this->close_card();
+
+		$this->open_card( __( 'Cart and checkout', 'australcode-points-rewards' ) );
 		$this->checkbox_row(
 			'show_cart_notice',
 			__( 'Cart points message & redeem form', 'australcode-points-rewards' ),
 			$settings->show_cart_notice,
 			__( 'The balance message and “use your points” form shown on the cart.', 'australcode-points-rewards' )
 		);
+		$this->open_dependent( 'show_cart_notice' );
 		$this->select_row(
 			'cart_redeem_position',
 			__( 'Redeem form position in the cart', 'australcode-points-rewards' ),
@@ -941,6 +966,7 @@ final class SettingsPage {
 			),
 			__( 'Page builders do not always print every WooCommerce hook: pick the place your cart template does show.', 'australcode-points-rewards' )
 		);
+		$this->close_dependent();
 		$this->select_row(
 			'checkout_redeem_position',
 			__( 'Redeem form position in the checkout', 'australcode-points-rewards' ),
@@ -952,6 +978,38 @@ final class SettingsPage {
 			),
 			__( 'Next to the payment methods suits multi-step checkouts: the points are applied without reloading the page, so the customer stays on the same step.', 'australcode-points-rewards' )
 		);
+		$this->close_card();
+
+		$this->open_card( __( 'My Account', 'australcode-points-rewards' ) );
+		$this->checkbox_row(
+			'show_account_tab',
+			__( 'My Account “Rewards” tab', 'australcode-points-rewards' ),
+			$settings->show_account_tab,
+			__( 'The Rewards tab in My Account with the balance, redeem form and points history. This is the main customer surface — leave it on unless you place the shortcodes elsewhere.', 'australcode-points-rewards' )
+		);
+		$this->open_dependent( 'show_account_tab' );
+		$this->text_row(
+			'account_tab_label',
+			__( 'My Account tab name', 'australcode-points-rewards' ),
+			$settings->account_tab_label,
+			__( 'Leave it empty to use "Rewards".', 'australcode-points-rewards' )
+		);
+		$this->text_row(
+			'account_endpoint',
+			__( 'My Account tab address', 'australcode-points-rewards' ),
+			$settings->account_endpoint,
+			__( 'The last part of the tab\'s web address (my-account/rewards). Change it only if it clashes with another plugin.', 'australcode-points-rewards' )
+		);
+		$this->checkbox_row(
+			'show_points_value',
+			__( 'Show what points are worth', 'australcode-points-rewards' ),
+			$settings->show_points_value,
+			__( 'Shows the money value of a customer’s balance (e.g. “worth about $10.00”) on the My Account Rewards tab, using your redemption rate.', 'australcode-points-rewards' )
+		);
+		$this->close_dependent();
+		$this->close_card();
+
+		$this->open_card( __( 'Emails and floating widget', 'australcode-points-rewards' ) );
 		$this->checkbox_row(
 			'show_order_email',
 			__( 'Order email points line', 'australcode-points-rewards' ),
@@ -964,6 +1022,7 @@ final class SettingsPage {
 			$settings->show_floating_widget,
 			__( 'A small floating badge with the points balance at a corner of every storefront page. Only logged-in customers see it; it links to their Rewards page.', 'australcode-points-rewards' )
 		);
+		$this->open_dependent( 'show_floating_widget' );
 		$this->select_row(
 			'floating_widget_position',
 			__( 'Floating widget position', 'australcode-points-rewards' ),
@@ -974,8 +1033,8 @@ final class SettingsPage {
 			),
 			__( 'Which corner the floating widget sits in.', 'australcode-points-rewards' )
 		);
-
-		echo '</div></div></div>';
+		$this->close_dependent();
+		$this->close_card();
 	}
 
 	private function render_advanced_section( Settings $settings ): void {
@@ -1258,9 +1317,64 @@ final class SettingsPage {
 		echo '</div></div>';
 	}
 
-	private function text_row( string $name, string $label, string $value ): void {
+	private function text_row( string $name, string $label, string $value, string $help = '' ): void {
 		echo '<div class="acds-field-row"><div class="acds-field-row__label"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></div><div>';
-		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" class="acds-input" /></div></div>';
+		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" class="acds-input acrwd-input-text" />';
+		if ( '' !== $help ) {
+			echo '<p class="acds-help-text">' . esc_html( $help ) . '</p>';
+		}
+		echo '</div></div>';
+	}
+
+	/** Abre una tarjeta de ajustes (título, bajada opcional y su contenedor de filas). */
+	private function open_card( string $title, string $intro = '' ): void {
+		echo '<div class="acds-surface acrwd-settings-card"><div class="acds-surface__head"><div><h2 class="acds-surface__title">'
+			. esc_html( $title ) . '</h2>';
+		if ( '' !== $intro ) {
+			echo '<p class="acds-surface__lede">' . esc_html( $intro ) . '</p>';
+		}
+		echo '</div></div><div class="acds-surface__body"><div class="acrwd-fields">';
+	}
+
+	private function close_card(): void {
+		echo '</div></div></div>';
+	}
+
+	/**
+	 * Una tarjeta plegada («Más opciones»): `<details>` nativo, sin JS para abrir y cerrar, y con
+	 * teclado y lector de pantalla gratis. Un campo inválido adentro se abre solo antes de que el
+	 * navegador lo marque (settings-tabs.js): un `<details>` cerrado con un campo inválido
+	 * bloqueaba el guardado sin decir dónde.
+	 */
+	private function open_more( string $title, string $intro, bool $open = false ): void {
+		echo '<details class="acds-surface acrwd-settings-card acrwd-more"' . ( $open ? ' open' : '' ) . '><summary class="acds-surface__head acrwd-more__summary"><div><h2 class="acds-surface__title">'
+			. esc_html( $title ) . '</h2><p class="acds-surface__lede">' . esc_html( $intro ) . '</p></div>'
+			. '<span class="acrwd-more__chevron" aria-hidden="true"></span></summary>'
+			. '<div class="acds-surface__body"><div class="acrwd-fields">';
+	}
+
+	/** ¿Hay algún bono Pro encendido? Decide si «Puntos de bono» abre desplegada. */
+	private static function has_bonus( Settings $settings ): bool {
+		$data = $settings->to_array();
+		foreach ( array( 'signup_points', 'daily_login_points', 'daily_login_streak_bonus', 'first_order_points', 'review_points', 'birthday_points', 'referrer_points', 'referee_points', 'profile_points', 'orders_milestone_points', 'cart_threshold_points', 'lifetime_spend_points' ) as $key ) {
+			if ( isset( $data[ $key ] ) && (float) $data[ $key ] > 0 ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function close_more(): void {
+		echo '</div></div></details>';
+	}
+
+	/** Filas que sólo importan con un interruptor encendido: se pliegan con él. */
+	private function open_dependent( string $toggle ): void {
+		echo '<div class="acrwd-dependent" data-acrwd-depends="' . esc_attr( $toggle ) . '">';
+	}
+
+	private function close_dependent(): void {
+		echo '</div>';
 	}
 
 	private function color_row( string $name, string $label, string $value ): void {

@@ -1,33 +1,17 @@
 {
   "name": "australcode-admin-kit",
-  "version": "1.1.91",
-  "generated": "2026-08-24",
+  "version": "1.2.2",
+  "generated": "2026-12-02",
   "brand": "verde-austral-la identidad Verde Austral",
   "files": {
-    "admin-kit.css": "5483e5776a4c30a42f0dd908914a4a678bb723b462a1f2979daf57c8d862d1cf",
+    "admin-kit.css": "b65461675abde66699f2fd14cefd14c8df0670344cc8ce67532275cafb66a868",
     "fonts.css": "34c027fe807c614fc27cd7f9c75bdcf6fe55d6bfaa056b5035b6ec9d3b9af7f2",
-    "menu-icon.php": "58049a90458afe033267c14c0823cc9dcd35a681f97d5a83f8ff312ac0890fa5",
+    "menu-icon.php": "f0b425e6f24092bb775d998f89df16af75f2cdbc1630cc4f931c030fa2ba3f10",
     "page-header.php": "bc0833534eb820294172c2aa96fba6b8cdeb070963745c71734ee212dd672b49",
     "section-header.php": "95f4080ecdb3e9f23bd2a022676f288e784bb9be2dde7cca159eb20caca9790e",
-    "upgrade-page.php": "74a3d6ef99b28b23f0e1ef969eec4c0395cf677d63c90877923b4551c8d2391f",
+    "upgrade-page.php": "2a99433799958dc132ed91624a1b9b0a578fce4c575ac055098038830d9d7c76",
     "fonts.woff2.bundle": "0fa41a936075cec47d67fa41384d14e8c17352c23155c6163ec42c76558dced3"
   },
-  "content_sha256": "f6b128076c6a4989e7a9835657e89c48453adad6cda6d9a9a1b46d96cfb9548c",
-  "fonts": "inter-400.woff2 inter-500.woff2 inter-600.woff2 inter-700.woff2 jetbrains-mono-400.woff2 jetbrains-mono-500.woff2 jetbrains-mono-600.woff2",
-  "patched": {
-    "admin-kit.css": {
-      "sha256": "8ca4b50795bd765b48d08364c2f7b84522b51b0fd5ba99f665cb3dfadb39e868",
-      "motivo": "Dos parches a mano sobre v1.1.91 (2026-08-31): 5f330cf «el CTA se mide por su contenido, no por la tarjeta» y 9a811d3 «los dos P1 de costo 2» (lotes, savebar). La fuente del kit ya no vive en australcode-kit: el próximo sync tiene que re-aplicarlos o subirlos a la fuente. Declarado por W5 (ciclo/C-10) en vez de regenerar el hash: regenerarlo haría pasar la copia parchada por la del kit.",
-      "commits": [
-        "5f330cf",
-        "9a811d3"
-      ],
-      "tipo": "parche"
-    },
-    "upgrade-page.php": {
-      "sha256": "79c0bdcbd68dc85f117c990b36cd223b5e0489fc02cd2b646168d384b909dfd5",
-      "tipo": "sustitucion-del-sync",
-      "motivo": "No es un parche: el sync del kit reemplaza el placeholder 'acds-text-domain' por 'australcode-points-rewards' y el manifiesto guarda el hash de la FUENTE. Medido (W5, ciclo/C-10): deshacer esa sustitución da exactamente el sha256 de files{}. Se declara acá para que un validador que no normaliza no lo lea como mentira."
-    }
-  }
+  "content_sha256": "a03f6fba8c07b93c5effce9bbf27b65edbb86e739376c34e33c12768b3aaabb8",
+  "fonts": "inter-400.woff2 inter-500.woff2 inter-600.woff2 inter-700.woff2 jetbrains-mono-400.woff2 jetbrains-mono-500.woff2 jetbrains-mono-600.woff2"
 }

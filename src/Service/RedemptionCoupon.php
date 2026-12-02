@@ -84,10 +84,10 @@ final class RedemptionCoupon {
 	 * diga algo legible. Filtrable con `acrwd_redemption_coupon_code`.
 	 */
 	public static function code( Settings $settings ): string {
-		if ( isset( self::$codes[ $settings->points_label_plural ] ) ) {
-			return self::$codes[ $settings->points_label_plural ];
+		if ( isset( self::$codes[ $settings->plural_label() ] ) ) {
+			return self::$codes[ $settings->plural_label() ];
 		}
-		$slug = function_exists( 'sanitize_title' ) ? sanitize_title( $settings->points_label_plural ) : '';
+		$slug = function_exists( 'sanitize_title' ) ? sanitize_title( $settings->plural_label() ) : '';
 		$code = '' !== $slug ? $slug : self::FALLBACK_CODE;
 		/**
 		 * El código del cupón virtual del canje (modo cupón).
@@ -100,7 +100,7 @@ final class RedemptionCoupon {
 		$code = function_exists( 'wc_format_coupon_code' ) ? wc_format_coupon_code( $code ) : strtolower( $code );
 		// Sólo se recuerda si el filtro no depende del momento: los tests lo cambian entre casos.
 		if ( ! has_filter( 'acrwd_redemption_coupon_code' ) ) {
-			self::$codes[ $settings->points_label_plural ] = $code;
+			self::$codes[ $settings->plural_label() ] = $code;
 		}
 		return $code;
 	}
@@ -239,7 +239,7 @@ final class RedemptionCoupon {
 						/* translators: 1: coupon code, 2: points label (plural). */
 						__( 'The coupon "%1$s" was removed: it cannot be combined with redeeming %2$s.', 'australcode-points-rewards' ),
 						$code,
-						$settings->points_label_plural
+						$settings->plural_label()
 					),
 					'notice'
 				);
@@ -333,7 +333,7 @@ final class RedemptionCoupon {
 		return sprintf(
 			/* translators: %s: points label (plural). */
 			__( 'Coupons cannot be combined with redeeming %s. Remove the points discount to use a coupon.', 'australcode-points-rewards' ),
-			$this->settings->get()->points_label_plural
+			$this->settings->get()->plural_label()
 		);
 	}
 }

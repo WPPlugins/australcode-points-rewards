@@ -119,7 +119,7 @@
 .acrwd-page .acrwd-kpi-grid--secondary .acds-kpi__value { font-size: var(--acds-fs-20); }
 
 /* Actionable band: top movers / expiring soon */
-.acrwd-page .acrwd-surface-meta { color: var(--acds-fg-muted); font-size: var(--acds-fs-12); font-weight: var(--acds-fw-regular); white-space: nowrap; }
+.acrwd-page .acrwd-surface-meta { color: var(--acds-fg-muted); font-size: var(--acds-fs-12); font-weight: var(--acds-fw-regular); }
 .acrwd-page .acrwd-dash-cols {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -160,7 +160,9 @@
 /* ---- Inline create-form grid (Tiers / Campaigns) ---- */
 .acrwd-page .acrwd-form-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	/* 220 px: con 160 las etiquetas largas («Umbral de puntos acumulados») partían en dos líneas y
+	   su campo quedaba más abajo que el del vecino. */
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 	gap: var(--acds-sp-6);
 	align-items: start;
 	margin-bottom: var(--acds-sp-6);
@@ -197,6 +199,42 @@
 .acrwd-page .acrwd-tab-nav { margin-bottom: var(--acds-sp-5); }
 .acrwd-page .acrwd-tabs-js .acrwd-tab-panel { display: none; }
 .acrwd-page .acrwd-tabs-js .acrwd-tab-panel.is-active { display: block; }
+
+/* ---- Ajustes en tarjetas (2026-12-02) ----
+   Cada pestaña es una pila de tarjetas: lo esencial abierto, el resto plegado en «Más opciones»
+   (`<details>` nativo). Los campos cortos no ocupan los 750 px de la columna: una etiqueta de
+   puntos o una posición se leen mejor a 420 px, y así miden igual que los selects del kit. */
+.acrwd-page .acrwd-settings-card + .acrwd-settings-card { margin-top: var(--acds-sp-5); }
+.acrwd-page .acrwd-settings-card .acds-surface__lede { margin: 2px 0 0; }
+.acrwd-page .acrwd-settings-card .acrwd-fields { margin: 0; }
+.acrwd-page .acrwd-settings-card .acrwd-input-text { max-width: 420px; }
+/* El select mide lo que su opción más larga («Arriba del formulario de checkout, plegado como el
+   aviso del cupón» se cortaba a 420 px), con piso para que los cortos no queden enanos. */
+.acrwd-page .acrwd-settings-card .acds-select { width: auto; min-width: min(240px, 100%); max-width: 100%; }
+.acrwd-page .acrwd-more > .acrwd-more__summary { cursor: pointer; list-style: none; }
+.acrwd-page .acrwd-more > .acrwd-more__summary::-webkit-details-marker { display: none; }
+.acrwd-page .acrwd-more:not([open]) > .acrwd-more__summary { border-bottom: 0; }
+.acrwd-page .acrwd-more > .acrwd-more__summary:hover .acds-surface__title { color: var(--acds-accent-fg); }
+.acrwd-page .acrwd-more > .acrwd-more__summary:focus-visible { outline: 2px solid var(--acds-accent-fg); outline-offset: -2px; }
+.acrwd-page .acrwd-more__chevron {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-right: 2px solid var(--acds-fg-muted);
+	border-bottom: 2px solid var(--acds-fg-muted);
+	transform: rotate(45deg);
+	margin: 0 6px 4px 0;
+	transition: transform .15s ease;
+}
+.acrwd-page .acrwd-more[open] .acrwd-more__chevron { transform: rotate(-135deg); margin-bottom: -4px; }
+/* Las filas que dependen de un interruptor apagado se pliegan (settings-tabs.js). Siguen en el
+   formulario: su valor viaja igual al guardar. */
+.acrwd-page .acrwd-dependent[hidden] { display: none; }
+/* El grupo es un hermano más entre las filas: su última fila conserva el separador, salvo que el
+   grupo cierre la tarjeta; y si el grupo plegado es lo último, la fila anterior cierra sin borde. */
+.acrwd-page .acrwd-dependent > .acds-field-row:last-child { border-bottom: 1px solid var(--acds-border-subtle); }
+.acrwd-page .acrwd-fields > .acrwd-dependent:last-child > .acds-field-row:last-child { border-bottom: none; }
+.acrwd-page .acrwd-fields > .acds-field-row:has(+ .acrwd-dependent[hidden]:last-child) { border-bottom: none; }
 
 /* ---- Role-multiplier repeater (Settings → Earning) ---- */
 .acrwd-page .acrwd-role-repeater { margin-top: var(--acds-sp-3); }
@@ -237,6 +275,8 @@
 	border-bottom: 1px solid var(--acds-border-subtle);
 }
 .acrwd-page .acrwd-customers-actions { white-space: nowrap; }
+/* `.acds-select` es width:100% en el kit: en la barra en línea ocupaba una fila entera. */
+.acrwd-page .acrwd-customers-bulk-toolbar .acds-select { width: auto; min-width: 200px; max-width: 100%; }
 
 /* ---- Form controls ----
    El restyle local de input/select que vivía acá SE BORRÓ (T-101 tanda 3). Reproducía
@@ -251,7 +291,7 @@
 /* El kit no publica primitivo de color picker, y sin altura queda 18px más bajo que
    los 5 campos con los que comparte fila. */
 .acrwd-page input[type="color"] {
-	height: 32px;
+	height: var(--acds-control-h, 32px);
 	padding: 2px;
 	border: 1px solid var(--acds-border-default);
 	border-radius: var(--acds-radius-sm);
@@ -410,7 +450,7 @@
    desborda la PÁGINA. Medido: documentElement.scrollWidth 1013 sobre un
    clientWidth de 768. Con él, 768 == 768 y el scroll queda contenido en la card. */
 @media screen and (min-width: 601px) and (max-width: 1000px) {
-	.acrwd-page .acds-surface:has(.acrwd-tbl-fixed) { overflow-x: auto; }
+	/* El desplazamiento lo da `.acds-table-scroll` (kit 1.2.0), que envuelve la tabla. */
 
 	.acrwd-page .acrwd-tbl-fixed {
 		table-layout: auto;
@@ -518,3 +558,52 @@
    calificada». La publicó en v1.1.86, y con ella la misma corrección le llega a los 7
    consumidores en vez de a este. Verificado como pedía la nota: `getComputedStyle(...).height`
    sigue en 32px con el guard borrado, y el anillo de foco vuelve a llegar. */
+
+/* Importar ajustes (CSV): un control por línea, para que no se partan a destiempo en pantallas angostas. */
+.acrwd-import-form {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+}
+.acrwd-import-form input[type="file"] {
+	max-width: 100%;
+}
+.acrwd-import-form .acrwd-dry-run {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+.acrwd-import-form .acrwd-dry-run input {
+	margin-top: 2px;
+}
+
+/* Condiciones de una regla (categorías, roles): cada casilla con aire propio y la lista con tope de alto,
+   en vez de una ristra de etiquetas pegadas que cruzaba la tarjeta. */
+.acrwd-page .acrwd-cond-group {
+	border: 0;
+	margin: 0 0 var(--acds-sp-4);
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--acds-sp-2) var(--acds-sp-5);
+	max-height: 220px;
+	overflow-y: auto;
+}
+.acrwd-page .acrwd-cond-group legend {
+	font-weight: var(--acds-fw-semibold);
+	color: var(--acds-fg-strong);
+	margin-bottom: var(--acds-sp-2);
+	padding: 0;
+	width: 100%;
+}
+.acrwd-page .acrwd-cond-group label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.acrwd-page .acrwd-cond-group input[type="checkbox"],
+.acrwd-import-form .acrwd-dry-run input {
+	flex: none;
+	margin: 0;
+}

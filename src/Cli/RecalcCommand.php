@@ -46,6 +46,10 @@ final class RecalcCommand {
 	 * ledger when it disagrees, and reported as lots. VIP tier assignments are left
 	 * untouched.
 	 *
+	 * Run the repair outside store hours: it writes each balance as an absolute figure
+	 * read from the ledger, so a purchase or redemption by the same customer landing
+	 * in between can be overwritten. A dry run only reads.
+	 *
 	 * ## OPTIONS
 	 *
 	 * [--customer=<id>]

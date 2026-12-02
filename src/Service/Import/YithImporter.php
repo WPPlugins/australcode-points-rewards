@@ -8,10 +8,13 @@ use Australcode\Rewards\Domain\Wallet\BalanceRepository;
 use Australcode\Rewards\Domain\Wallet\CustomerBlock;
 use Australcode\Rewards\Domain\Wallet\LedgerImport;
 use Australcode\Rewards\Domain\Wallet\LedgerReason;
+use Australcode\Rewards\Domain\Wallet\LifetimeNetLedger;
+use Australcode\Rewards\Domain\Wallet\Transaction;
 use Australcode\Rewards\Domain\Wallet\TransactionType;
 use Australcode\Rewards\Hooks\OrderEarningHook;
 use Australcode\Rewards\Service\BalanceRecalculator;
 use Australcode\Rewards\Service\RedemptionCoupon;
+use Australcode\Rewards\Infrastructure\Database\Migrations\M0014AddBalanceLifetimeNet;
 use Australcode\Rewards\Infrastructure\Orders\BulkOrderMeta;
 use Australcode\Rewards\Service\WalletService;
 
@@ -173,18 +176,12 @@ final class YithImporter {
 				++$t['eligible'];
 				$t['points'] += $balance;
 
+				// Reanudar no ajusta nada: el saldo NO incluye el prefijo que una corrida cortada alcanzó a
+				// escribir (el delta se aplica una vez, con el plan entero, en `write_plan()`; A-08), así
+				// que `balance_after` de la cola sigue desde el saldo actual más ese prefijo, como el plan.
 				$start   = $dry_run ? 0 : $this->balances->find( $user_id )->points_balance;
 				$already = $partials[ $user_id ] ?? 0;
 				$plan    = $planner->plan( $user_id, $rows, $balance, $now, $start );
-				if ( $already > 0 ) {
-					// Reanudar: el saldo actual ya incluye el prefijo escrito, y `balance_after` de la cola
-					// tiene que seguir desde ahí.
-					$prefijo = 0;
-					foreach ( array_slice( $plan->entries, 0, $already ) as $entry ) {
-						$prefijo += $entry->points_delta;
-					}
-					$plan = $planner->plan( $user_id, $rows, $balance, $now, $start - $prefijo );
-				}
 
 				$t['rows']    += $plan->log_rows;
 				$t['entries'] += count( $plan->entries );
@@ -294,15 +291,55 @@ final class YithImporter {
 		// prefijo de él y se escribe sólo la cola.
 		$this->ledger->append( array_slice( $plan->entries, min( $already, count( $plan->entries ) ) ) );
 
-		// El saldo, lo ganado, lo canjeado y el neto, DESDE el ledger; y los lotes, por la misma
-		// reproducción que `wp acrwd recalc` (si el cliente ya tenía movimientos acá, la cuenta
-		// los incluye).
-		$this->recalculator->run( $user_id );
+		// 🔴 wp-auditor/A-08 (1.6.0). El saldo se mueve por DELTA atómico, como `WalletService::credit()`.
+		// Antes se recalculaba ABSOLUTO desde el ledger (`BalanceRecalculator::run()`: leer, calcular,
+		// escribir) y un débito o crédito del mismo cliente que llegaba entre la lectura y la escritura
+		// —un canje en la tienda que sigue abierta durante el import— se perdía en el saldo. El delta es
+		// el del plan ENTERO: el saldo de este cliente sólo se toca acá, una vez y con todo el plan ya en
+		// el ledger, así que una corrida cortada antes (a mitad del `append()` o justo después) no movió
+		// nada y la reanudación aplica el plan completo.
+		$d = self::plan_deltas( $plan->entries, M0014AddBalanceLifetimeNet::since() );
+		$this->balances->apply_delta( $user_id, $d['points'], $d['earned'], $d['redeemed'] );
+		if ( 0 !== $d['net'] && $this->balances instanceof LifetimeNetLedger ) {
+			$this->balances->apply_net_delta( $user_id, $d['net'] );
+		}
+		// La marca va pegada al delta: es lo que impide aplicarlo dos veces si la corrida se corta después.
+		update_user_meta( $user_id, self::META_HISTORY_IMPORTED, current_time( 'mysql', true ) );
+
+		// Los lotes, por la misma reproducción que `wp acrwd recalc`.
+		$this->recalculator->rebuild_lots( $user_id );
 
 		/** Este hook está documentado en `WalletService::record()`. */
 		do_action( 'acrwd_points_credited', $user_id, $plan->net(), TransactionType::Adjust, null, LedgerReason::YITH_IMPORT );
+	}
 
-		update_user_meta( $user_id, self::META_HISTORY_IMPORTED, current_time( 'mysql', true ) );
+	/**
+	 * Lo que las filas de un plan mueven en el saldo, con la misma regla que `WalletService::credit()` y
+	 * que `LedgerTotals` (la de `wp acrwd recalc`): `points` es la suma; `earned` las Earn positivas;
+	 * `redeemed` las Redeem negativas, en positivo; `net` lo que las Refund (reversas) desde el corte de
+	 * M0014 le restan al neto del tier, además de lo ganado (que `apply_delta()` ya suma al neto).
+	 *
+	 * @param list<Transaction> $entries
+	 * @return array{points:int,earned:int,redeemed:int,net:int}
+	 */
+	public static function plan_deltas( array $entries, string $net_since ): array {
+		$d = array(
+			'points'   => 0,
+			'earned'   => 0,
+			'redeemed' => 0,
+			'net'      => 0,
+		);
+		foreach ( $entries as $t ) {
+			$d['points'] += $t->points_delta;
+			if ( TransactionType::Earn === $t->type && $t->points_delta > 0 ) {
+				$d['earned'] += $t->points_delta;
+			} elseif ( TransactionType::Redeem === $t->type && $t->points_delta < 0 ) {
+				$d['redeemed'] -= $t->points_delta;
+			} elseif ( TransactionType::Refund === $t->type && (string) $t->created_at >= $net_since ) {
+				$d['net'] += $t->points_delta;
+			}
+		}
+		return $d;
 	}
 
 	/**

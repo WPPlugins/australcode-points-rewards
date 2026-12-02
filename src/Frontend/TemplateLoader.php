@@ -15,15 +15,20 @@ defined( 'ABSPATH' ) || exit;
  * ni reglas de negocio adentro), así que la copia de un tema no puede romper el cálculo. Nunca se
  * hace override de plantillas de WooCommerce: esto es sólo el markup propio del plugin.
  *
- * Cada plantilla declara `@version X.Y.Z`. Si la copia del tema quedó atrás, `outdated_overrides()`
- * lo reporta y el admin avisa (Ajustes), en vez de romper en silencio con el próximo update.
+ * Cada plantilla declara `@version X.Y.Z`. Si la copia del tema quedó atrás de ESA plantilla del
+ * plugin, `outdated_overrides()` lo reporta y el admin avisa (Ajustes), en vez de romper en silencio
+ * con el próximo update. Se compara plantilla por plantilla (1.6.0): con una sola versión para todas,
+ * subir `balance.php` marcaba como vieja una copia intacta de `floating-widget.php`.
  *
  * `acrwd_locate_template` es API pública (§3): catalogado en HelpPage y en el readme desde 1.4.0.
  */
 final class TemplateLoader {
 
-	/** La versión de las plantillas de este build (se sube cuando cambia su contrato de datos). */
-	public const VERSION = '1.4.0';
+	/**
+	 * La versión más nueva entre las plantillas de este build (la de una plantilla se sube cuando
+	 * cambia su contrato de datos). Es el respaldo de template_version().
+	 */
+	public const VERSION = '1.6.0';
 
 	/** Subcarpeta del tema donde se buscan los overrides. */
 	public const THEME_DIR = 'acrwd';
@@ -85,11 +90,12 @@ final class TemplateLoader {
 				if ( ! is_readable( $candidate ) ) {
 					continue;
 				}
-				$theme = self::version_of( $candidate );
-				if ( '' === $theme || version_compare( $theme, self::VERSION, '<' ) ) {
+				$theme  = self::version_of( $candidate );
+				$plugin = self::template_version( $name );
+				if ( '' === $theme || version_compare( $theme, $plugin, '<' ) ) {
 					$out[ $name ] = array(
 						'theme'  => '' === $theme ? '?' : $theme,
-						'plugin' => self::VERSION,
+						'plugin' => $plugin,
 						'path'   => $candidate,
 					);
 				}
@@ -97,6 +103,12 @@ final class TemplateLoader {
 			}
 		}
 		return $out;
+	}
+
+	/** La `@version` de la plantilla que trae el plugin (VERSION si no la declara). */
+	public static function template_version( string $name ): string {
+		$version = is_readable( self::plugin_path( $name ) ) ? self::version_of( self::plugin_path( $name ) ) : '';
+		return '' !== $version ? $version : self::VERSION;
 	}
 
 	/** Ruta de la plantilla que trae el plugin. */

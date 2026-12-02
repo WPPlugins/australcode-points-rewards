@@ -10,14 +10,32 @@
                 "lang": "es_ES",
                 "plural-forms": "nplurals=2; plural=(n != 1);"
             },
-            "Settings": [
-                "Ajustes"
+            "Custom label": [
+                "Etiqueta propia"
+            ],
+            "Show what the balance is worth": [
+                "Mostrar cu\u00e1nto vale el saldo"
+            ],
+            "Format": [
+                "Formato"
+            ],
+            "Points (with label)": [
+                "Puntos (con etiqueta)"
+            ],
+            "Number only": [
+                "S\u00f3lo el n\u00famero"
+            ],
+            "Money value": [
+                "Valor en dinero"
             ],
             "Points balance \u2014 shows the logged-in customer\u2019s balance here.": [
                 "Saldo de puntos \u2014 muestra aqu\u00ed el saldo del cliente con sesi\u00f3n iniciada."
             ],
             "Show points label": [
                 "Mostrar etiqueta de puntos"
+            ],
+            "Empty = the store\u2019s points label.": [
+                "Vac\u00edo = la etiqueta de puntos de la tienda."
             ]
         }
     }

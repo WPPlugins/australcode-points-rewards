@@ -604,6 +604,9 @@ final class CustomersPage {
 			do_action( 'acrwd_customers_bulk_toolbar' );
 		}
 
+		// H3 de la familia: entre 601 y 1000 px la tabla pide su ancho y se desplaza DENTRO de
+		// `.acds-table-scroll` (sombra lateral y teclado), no dentro de la tarjeta entera.
+		echo '<div class="acds-table-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Customers', 'australcode-points-rewards' ) . '">';
 		echo '<table class="acds-tbl acds-table-cards acrwd-tbl-fixed"><thead><tr>';
 		do_action( 'acrwd_customers_head_check' );
 		// Las clases `acrwd-col-*` son el ancla de los anchos que `table-layout: fixed`
@@ -623,7 +626,7 @@ final class CustomersPage {
 			$this->render_row( $balance, isset( $blocked_ids[ $balance->user_id ] ) );
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 		$this->render_list_pagination( $paged, $pages );
 		if ( $bulk ) {
 			echo '</form>';

@@ -58,6 +58,15 @@ final class WalletService {
 	}
 
 	/**
+	 * Si el usuario canjea por los roles del programa (`redemption_roles`, filtro `acrwd_user_can_redeem`;
+	 * vacío = todos). La misma pregunta que `RedemptionService::role_can_redeem()`, publicada acá para el
+	 * canje por recompensas (Pro), que sólo depende de la billetera (wp-auditor/A-04).
+	 */
+	public function role_can_redeem( int $user_id ): bool {
+		return null === $this->roles || $this->roles->can_redeem( $user_id );
+	}
+
+	/**
 	 * Whether the customer is blocked (B6). The blocked customer stops earning automatic
 	 * points and stops redeeming; a manual admin adjustment still applies.
 	 *
@@ -341,6 +350,38 @@ final class WalletService {
 			}
 		}
 		return $total;
+	}
+
+	/**
+	 * Quién recibió el premio de un pedido: el `user_id` de sus filas Earn activas, o 0 si no tiene.
+	 *
+	 * 🔴 wp-auditor/A-12 (1.6.0). Las reversas cobraban al cliente ACTUAL del pedido (`customer_id`): si
+	 * un admin le cambió el cliente a un pedido ya premiado, cancelarlo o reembolsarlo le quitaba los
+	 * puntos al nuevo (saldo negativo) y el que los recibió se los quedaba. El ledger dice a quién se le
+	 * acreditó; las reversas van contra ése. Un pedido tiene un solo premiado: reabrirlo (`maybe_reopen`)
+	 * cierra las filas del ciclo anterior antes de premiar al cliente vigente.
+	 */
+	/**
+	 * Who paid an order with points: the user of the order's Redeem entry, or 0 if none. The
+	 * order's customer can change after checkout (an admin reassigns it), and the points a
+	 * cancellation or refund gives back belong to whoever spent them (wp-auditor/A-12, canje).
+	 */
+	public function redeemer_for_order( int $order_id ): int {
+		foreach ( $this->transactions->active_for_order( $order_id ) as $entry ) {
+			if ( TransactionType::Redeem === $entry->type && $entry->points_delta < 0 && $entry->user_id > 0 ) {
+				return $entry->user_id;
+			}
+		}
+		return 0;
+	}
+
+	public function earner_for_order( int $order_id ): int {
+		foreach ( $this->transactions->active_for_order( $order_id ) as $entry ) {
+			if ( TransactionType::Earn === $entry->type && $entry->points_delta > 0 && $entry->user_id > 0 ) {
+				return $entry->user_id;
+			}
+		}
+		return 0;
 	}
 
 	/**

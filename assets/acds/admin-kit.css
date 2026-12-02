@@ -1,5 +1,5 @@
 /* ============================================================
-   Australcode Admin Kit v1.1.91 — GENERADO por build-kit.sh
+   Australcode Admin Kit v1.2.2 — GENERADO por build-kit.sh
    NO editar a mano: editar el DS (assets/css/) o extras.css y
    regenerar. Fuente: design/ (hub skills).
    Identidad: Verde Austral (la identidad Verde Austral) — brand record:
@@ -267,6 +267,17 @@
   --acds-radius-md:   6px;
   --acds-radius-lg:   8px;
   --acds-radius-pill: 999px;
+
+  /* -----------------------------------------------------------
+     10b. ALTURA DE CONTROL — una sola para la familia (1.2.0).
+     Campo, select y botón miden lo mismo en una fila: antes el input del kit medía 32,
+     el botón del kit 28 y el campo/botón de WP 7 40 (medido sobre forms.css y
+     buttons.css de WP 7.0.3), así que un campo con su botón al lado nunca calzaba
+     (captura del token de Bsale, 2026-12-02). sm y lg se mueven juntos también.
+     ----------------------------------------------------------- */
+  --acds-control-h:    32px;
+  --acds-control-h-sm: 26px;
+  --acds-control-h-lg: 36px;
 
   /* -----------------------------------------------------------
      11. ELEVATION
@@ -600,7 +611,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 28px;
+  height: var(--acds-control-h);
   padding: 0 12px;
   font-family: var(--acds-font-sans);
   font-size: var(--acds-fs-13);
@@ -668,8 +679,8 @@
 }
 
 /* Sizes */
-.acds-btn--sm  { height: 24px; padding: 0 10px; font-size: var(--acds-fs-12); border-radius: var(--acds-radius-xs); }
-.acds-btn--lg  { height: 36px; padding: 0 16px; font-size: var(--acds-fs-14); }
+.acds-btn--sm  { height: var(--acds-control-h-sm); padding: 0 10px; font-size: var(--acds-fs-12); border-radius: var(--acds-radius-xs); }
+.acds-btn--lg  { height: var(--acds-control-h-lg); padding: 0 16px; font-size: var(--acds-fs-14); }
 
 /* Loading state — canónico Australcode (H-003 audit 2026-05-25).
 
@@ -783,11 +794,11 @@
 
 /* Icon-only */
 .acds-btn--icon {
-  width: 28px;
+  width: var(--acds-control-h);
   padding: 0;
 }
-.acds-btn--icon.acds-btn--sm { width: 24px; }
-.acds-btn--icon.acds-btn--lg { width: 36px; }
+.acds-btn--icon.acds-btn--sm { width: var(--acds-control-h-sm); }
+.acds-btn--icon.acds-btn--lg { width: var(--acds-control-h-lg); }
 
 /* -------------------------------------------------------------
    FORM CONTROLS — .acds-input, .acds-select, .acds-textarea
@@ -795,9 +806,10 @@
 .acds-input,
 .acds-select,
 .acds-textarea {
+  box-sizing: border-box;   /* 1.2.0: con width:100% + padding + borde salía de la tarjeta (Email Marketing) */
   display: block;
   width: 100%;
-  height: 32px;
+  height: var(--acds-control-h);
   padding: 0 10px;
   font-family: var(--acds-font-sans);
   font-size: var(--acds-fs-13);
@@ -887,8 +899,8 @@ select.acds-select:focus {
 .acds-input--mono { font-family: var(--acds-font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Sizes */
-.acds-input--sm, .acds-select--sm { height: 26px; font-size: var(--acds-fs-12); padding: 0 8px; }
-.acds-input--lg, .acds-select--lg { height: 36px; font-size: var(--acds-fs-14); }
+.acds-input--sm, .acds-select--sm { height: var(--acds-control-h-sm); min-height: var(--acds-control-h-sm); font-size: var(--acds-fs-12); padding: 0 8px; }
+.acds-input--lg, .acds-select--lg { height: var(--acds-control-h-lg); min-height: var(--acds-control-h-lg); font-size: var(--acds-fs-14); }
 
 /* Validation states */
 .acds-input[aria-invalid="true"],
@@ -959,12 +971,16 @@ select.acds-select:focus {
 
 .acds-field-row {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  /* `minmax(0, 1fr)` y `min-width: 0` en los hijos (1.2.1): con `1fr` pelado la columna crecía
+     hasta la opción más larga de un select con `width:auto` (281 px en una tarjeta de 243 a 375,
+     medido por Points and Rewards). */
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 12px 24px;
   align-items: start;
   padding: 12px 0;
   border-bottom: 1px solid var(--acds-border-subtle);
 }
+.acds-field-row > * { min-width: 0; }
 .acds-field-row:last-child { border-bottom: none; }
 .acds-field-row__label {
   font-size: var(--acds-fs-13);
@@ -980,7 +996,7 @@ select.acds-select:focus {
 
 @media (max-width: 767px) {
   .acds-field-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .acds-field-row__label { padding-top: 0; }
@@ -2396,11 +2412,16 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
    B.2 Upgrade CTA contextual — upsell sobrio (AC-1, nuevo)
    Página dedicada / sección — NUNCA admin notices globales.
    ------------------------------------------------------------ */
+/* 1.2.0 — la caja deja de ser un bloque lila con viñetas del navegador (Back in Stock,
+   2026-12-02: «se ve fuera del sistema visual»): es una tarjeta más de la familia, con el
+   acento Pro sólo en el borde izquierdo, como `.acds-pro-gate`. */
 .acds-upgrade {
   padding: var(--acds-sp-6) var(--acds-sp-7);
-  border: 1px solid var(--acds-pro-border);
-  border-radius: var(--acds-radius-md);
-  background: var(--acds-pro-bg);
+  border: 1px solid var(--acds-border-subtle);
+  border-left: 3px solid var(--acds-pro-fg);
+  border-radius: var(--acds-radius-lg);
+  background: var(--acds-bg-surface);
+  box-shadow: var(--acds-shadow-xs);
 }
 .acds-upgrade__title {
   display: flex;
@@ -2423,8 +2444,28 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
    «lista sin marcador» en 3 ciclos sin encontrarle la causa. La sangría pasa de `margin` a
    `padding-left` porque es lo que core pone en 0; dejarla en margin re-abre el mismo hueco
    ante cualquier tema de admin que también resetee margin. */
-.acds-upgrade__body ul { margin: var(--acds-sp-2) 0 0 0; padding-left: var(--acds-sp-5); list-style: disc outside; }
-.acds-upgrade__body li { margin-bottom: var(--acds-sp-1); }
+/* 1.2.0: lista con check de la marca en vez de la viñeta del navegador (la sangría sigue en
+   `padding-left`, por el reset de core de arriba). */
+.acds-upgrade__body ul { display: grid; gap: var(--acds-sp-3); margin: var(--acds-sp-3) 0 0 0; padding: 0; list-style: none; }
+.acds-upgrade__body li { position: relative; margin: 0; padding-left: 24px; line-height: var(--acds-lh-normal); }
+.acds-upgrade__body li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  width: 16px;
+  height: 16px;
+  background-color: var(--acds-accent-fg);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 8.5l3 3 6-7'/></svg>") center / 16px no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 8.5l3 3 6-7'/></svg>") center / 16px no-repeat;
+}
+/* Comparación Free · Pro (estado Free, cuando el plugin pasa las dos listas). */
+.acds-upgrade__compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--acds-sp-5); margin-top: var(--acds-sp-4); }
+.acds-upgrade__col { padding: var(--acds-sp-5) var(--acds-sp-6); border: 1px solid var(--acds-border-subtle); border-radius: var(--acds-radius-md); background: var(--acds-bg-app); min-width: 0; }
+.acds-upgrade__col--pro { border-color: var(--acds-pro-border); background: var(--acds-pro-bg); }
+.acds-upgrade__col-title { font-weight: var(--acds-fw-semibold); color: var(--acds-fg-strong); }
+.acds-upgrade__col ul { margin-top: var(--acds-sp-3); }
+.acds-upgrade__support { margin: var(--acds-sp-6) 0 0; font-size: var(--acds-fs-13); color: var(--acds-fg-muted); }
 
 /* pill PRO — marca features gateadas inline */
 .acds-pro-pill {
@@ -2783,7 +2824,9 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
    funciona. Con el scope, `.acds-root .acds-select` (0,2,0) → `none`.
    Sin `!important`: la especificidad alcanza, y un `!important` acá le quitaría
    al consumidor la posibilidad de fijar su propio ancho. */
-.acds-root .acds-select { max-width: none; }
+/* 1.2.1: `100%` y no `none`. Quita igual el tope de 25rem de core, pero un select con
+   `width:auto` y una opción larga ya no sale de su columna (Points and Rewards, 375 px). */
+.acds-root .acds-select { max-width: 100%; }
 /* el `<select>` deshabilitado pierde las TRES declaraciones del bloque
    `:disabled` del kit, más la `opacity` de la hoja UA. Dos portadores distintos y
    hay que vencerlos a los dos, o el remedio deja el contraste peor de lo que
@@ -2818,6 +2861,10 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
 .acds-root .acds-select:disabled {
   opacity: 1;
   background-color: var( --acds-bg-sunken );
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b7384' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4.5l3 3 3-3'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
   color: var( --acds-fg-muted );
   cursor: not-allowed;
 }
@@ -3075,6 +3122,7 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
 @media screen and (max-width: 600px) {
   .acds-root .wp-list-table:not(:has(.column-primary)),
   .acds-root .widefat:not(.wp-list-table) {
+    position: relative;
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -3250,6 +3298,10 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
     border-bottom: 1px solid var(--acds-border-subtle);
   }
   .acds-root table.acds-table-cards td:last-child { border-bottom: 0; }
+  /* 1.2.1: una celda con dos o más hijos en línea (badge, contexto, mensaje, chip «×N») parte
+     línea en vez de empujar el último fuera de la tarjeta (Bsale, Logs, 375 px). Sólo con 2+
+     hijos: la celda de label + un valor sigue igual, con el label que encoge (ver abajo). */
+  .acds-root table.acds-table-cards td:has(> :nth-child(2)) { flex-wrap: wrap; gap: 4px 8px; }
 
   /* Label desde data-label: misma jerarquía que el ::before de el scroll de tablas markup-manual. */
   .acds-root table.acds-table-cards td[data-label]::before {
@@ -3288,7 +3340,7 @@ a[class*="acds-"]:not(:where([class*="acds-btn"])):active {
      contiene scrollea en X en vez de romper el layout de la página. Scopeado con
      :has() para no convertir TODA surface a ≤600px en scroll-container (overflow-x:auto
      fuerza overflow-y:auto por spec → cliparía popovers/dropdowns intencionales). */
-  .acds-root .acds-surface:has(table.acds-table-cards) { overflow-x: auto; }
+  .acds-root .acds-surface:has(table.acds-table-cards) { position: relative; overflow-x: auto; }
 }
 
 /* ============================================================
@@ -3680,15 +3732,19 @@ input[type="url"].acds-input,
 input[type="search"].acds-input,
 input[type="tel"].acds-input,
 input[type="date"].acds-input,
+input[type="time"].acds-input,
+input[type="datetime-local"].acds-input,
+input[type="month"].acds-input,
+input[type="week"].acds-input,
 textarea.acds-textarea,
 select.acds-select {
-  height: 32px;
-  min-height: 32px;
+  height: var(--acds-control-h);
+  min-height: var(--acds-control-h);
   padding: 0 10px;
   font-size: var(--acds-fs-13);
   line-height: 1.4;
   color: var(--acds-fg-default);
-  background: var(--acds-bg-surface);
+  background-color: var(--acds-bg-surface);
   border: 1px solid var(--acds-border-default);
   border-radius: var(--acds-radius-sm);
   box-shadow: var(--acds-shadow-xs);
@@ -3703,10 +3759,18 @@ textarea.acds-textarea { height: auto; min-height: 80px; padding: 8px 10px; }
    <select> a 14px. */
 select.acds-select,
 .wp-core-ui select.acds-select {
-  padding: 0 24px 0 10px;
+  /* La flecha se repone ENTERA (imagen, repeat, posición, tamaño): `.wp-core-ui select` de core
+     trae su propia flecha con `background` shorthand y, si cualquier regla del medio usa el
+     shorthand, el select queda sin flecha o, deshabilitado, con la de core repetida de punta a
+     punta (medido por el hilo de Product Reviews en wp-admin 7.1, 2026-12-02). */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b7384' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4.5l3 3 3-3'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  padding: 0 28px 0 10px;
   font-size: var(--acds-fs-13);
   line-height: 1.4;
-  min-height: 32px;
+  min-height: var(--acds-control-h);
   border-color: var(--acds-border-default);
   border-radius: var(--acds-radius-sm);
   box-shadow: var(--acds-shadow-xs);
@@ -3721,6 +3785,10 @@ input[type="url"].acds-input:hover:not(:disabled),
 input[type="search"].acds-input:hover:not(:disabled),
 input[type="tel"].acds-input:hover:not(:disabled),
 input[type="date"].acds-input:hover:not(:disabled),
+input[type="time"].acds-input:hover:not(:disabled),
+input[type="datetime-local"].acds-input:hover:not(:disabled),
+input[type="month"].acds-input:hover:not(:disabled),
+input[type="week"].acds-input:hover:not(:disabled),
 textarea.acds-textarea:hover:not(:disabled),
 select.acds-select:hover:not(:disabled),
 .wp-core-ui select.acds-select:hover:not(:disabled) {
@@ -3729,6 +3797,10 @@ select.acds-select:hover:not(:disabled),
 
 input[type="tel"].acds-input:focus,
 input[type="date"].acds-input:focus,
+input[type="time"].acds-input:focus,
+input[type="datetime-local"].acds-input:focus,
+input[type="month"].acds-input:focus,
+input[type="week"].acds-input:focus,
 .wp-core-ui select.acds-select:focus {
   outline: 2px solid transparent;
   border-color: var(--acds-border-focus);
@@ -3743,3 +3815,329 @@ input[type="date"].acds-input:focus,
   font-weight: var(--acds-fw-semibold);
   color: var(--acds-fg-strong);
 }
+
+/* ============================================================
+   RED DE SEGURIDAD DE LA FAMILIA (1.2.0, 2026-12-02)
+   Lo que el kit garantiza dentro de `.acds-root` aunque el plugin no use sus clases.
+   Origen: las capturas de Rey del 2026-12-02 — una tabla de selects que salía de la
+   tarjeta y de la pantalla (acimg, Ajustes de modo), un campo de 40 junto a un botón de
+   28 (acbsl, token), campos de alto distinto en una misma fila. Medido en el arnés con el
+   CSS de WP 7.0.3: input del kit 32 · input sin clase 40 · select sin clase 40–42 ·
+   `.acds-btn` 28 · `.button` de WP 40; tablas de 1308px dentro de una tarjeta de 860.
+
+   Regla de cascada de todo el bloque: los selectores van con `:where(.acds-root)`, o sea con
+   la MISMA especificidad que la regla de core que reemplazan —(0,1,1) para
+   `input[type=…]`/`select`, (0,2,0) para `.wp-core-ui .button`— y ganan sólo por orden de
+   carga (el kit se encola después de forms.css y buttons.css). Así el CSS propio del
+   plugin que ya fijaba algo con una clase sigue ganando: la red tapa huecos, no pisa
+   decisiones. Sin `!important`.
+   ============================================================ */
+
+/* ── 1. Campos sin clase del kit: mismo alto, padding y tokens que `.acds-input` ──
+   `:where(:not(...))` deja fuera, sin sumar especificidad, los que ya tienen receta
+   propia (kit, color picker de WP) y el `small-text` de WP, que es un número corto. */
+:where(.acds-root) :is(input[type="text"], input[type="password"], input[type="email"],
+  input[type="url"], input[type="search"], input[type="tel"], input[type="number"],
+  input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"],
+  input[type="week"]):where(:not(.acds-input, .wp-color-picker)) {
+  box-sizing: border-box;
+  height: var(--acds-control-h);
+  min-height: var(--acds-control-h);
+  max-width: 100%;
+  padding: 0 10px;
+  font-size: var(--acds-fs-13);
+  line-height: 1.4;
+  color: var(--acds-fg-default);
+  background-color: var(--acds-bg-surface);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  box-shadow: var(--acds-shadow-xs);
+}
+/* Dos ramas: `select` (0,0,1) empata con el de forms.css y `.wp-core-ui … select` (0,1,1)
+   con el `.wp-core-ui select` de core, que es el que fija 40px y 14px. */
+:where(.acds-root) select:where(:not(.acds-select, [multiple], [size])),
+.wp-core-ui :where(.acds-root) select:where(:not(.acds-select, [multiple], [size])) {
+  box-sizing: border-box;
+  height: var(--acds-control-h);
+  min-height: var(--acds-control-h);
+  max-width: 100%;
+  padding: 0 28px 0 10px;
+  font-size: var(--acds-fs-13);
+  line-height: calc(var(--acds-control-h) - 2px);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b7384' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4.5l3 3 3-3'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  color: var(--acds-fg-default);
+  background-color: var(--acds-bg-surface);
+  border-color: var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  box-shadow: var(--acds-shadow-xs);
+}
+:where(.acds-root) textarea:where(:not(.acds-textarea)) {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 8px 10px;
+  font-size: var(--acds-fs-13);
+  line-height: 1.5;
+  color: var(--acds-fg-default);
+  background-color: var(--acds-bg-surface);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  box-shadow: var(--acds-shadow-xs);
+}
+:where(.acds-root) :is(input, select, textarea):where(:not(.acds-input, .acds-select, .acds-textarea, [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):hover:not(:disabled) {
+  border-color: var(--acds-border-strong);
+}
+/* El foco de core (0,2,1) pinta el azul de WP: se iguala la especificidad y gana el aro de la marca. */
+/* `:is(input[type], …)` y no `:is(input, …)`: el `[type]` sube la rama a (0,2,1) con el
+   `:focus`, que es lo que trae `input[type="text"]:focus` de core. */
+:where(.acds-root) :is(input[type], select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):focus,
+.wp-core-ui :where(.acds-root) select:focus {
+  outline: 2px solid transparent;
+  border-color: var(--acds-border-focus);
+  box-shadow: var(--acds-shadow-focus);
+}
+:where(.acds-root) :is(input[type], select, textarea):where(:not([type="checkbox"], [type="radio"])):disabled,
+.wp-core-ui :where(.acds-root) select:disabled {
+  opacity: 1;
+  background-color: var(--acds-bg-sunken);
+  color: var(--acds-fg-muted);
+  cursor: not-allowed;
+}
+:where(.acds-root) :is(input, textarea)::placeholder { color: var(--acds-fg-subtle); opacity: 1; }
+/* `.small-text` de WP es un número de 2–3 cifras a 50px: con 10px por lado no entra. */
+:where(.acds-root) input.small-text { padding: 0 6px; }
+
+/* ── 2. Botones de WP: el mismo alto que el campo de al lado ──
+   `.wp-core-ui .button` mide 40 en WP 7 y 30 en WP 6: con la variable, el botón calza con
+   el campo en las dos. `.button-hero` queda fuera (es un CTA de onboarding deliberado). */
+.wp-core-ui :where(.acds-root) .button:where(:not(.button-hero, .button-link, .button-link-delete)) {
+  min-height: var(--acds-control-h);
+  height: auto;
+  padding: 0 12px;
+  font-size: var(--acds-fs-13);
+  line-height: calc(var(--acds-control-h) - 2px);
+  border-radius: var(--acds-radius-sm);
+}
+.wp-core-ui :where(.acds-root) .button.button-small {
+  min-height: var(--acds-control-h-sm);
+  padding: 0 8px;
+  font-size: var(--acds-fs-12);
+  line-height: calc(var(--acds-control-h-sm) - 2px);
+}
+.wp-core-ui :where(.acds-root) .button.button-large {
+  min-height: var(--acds-control-h-lg);
+  padding: 0 16px;
+  line-height: calc(var(--acds-control-h-lg) - 2px);
+}
+/* Un dashicon dentro de un `.button` se centra en la línea en vez de caer 4px. */
+:where(.acds-root) .button .dashicons { vertical-align: middle; margin-top: -2px; }
+
+/* ── 3. Nada sale de la tarjeta ──
+   (a) La tarjeta y su cuerpo pueden encoger en un grid/flex (sin `min-width:0` un item
+   nace con `min-width:auto` y el contenido largo lo empuja fuera).
+   (b) Un control solo en su celda ocupa la celda y puede encoger: con `width:100%`
+   su aporte al min-content de la tabla deja de ser el ancho de su opción más larga, que
+   era lo que llevaba la tabla de selects a 1308px dentro de una tarjeta de 860.
+   (c) Lo que no parte (URL, código) parte donde pueda; imágenes y `pre` no desbordan. */
+.acds-surface, .acds-surface__body, .acds-card { min-width: 0; max-width: 100%; }
+.acds-root :is(td, th):not(.acds-table-scroll *) > :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="hidden"])):only-child,
+.acds-root :is(td, th):not(.acds-table-scroll *) > :only-child > :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="hidden"])):only-child {
+  width: 100%;
+  min-width: 96px;   /* encoge, pero no hasta «H⌄» (medido a 900: sin piso quedaban 40px) */
+}
+.acds-root :is(p, li, dd, td, th, .description, .acds-help) { overflow-wrap: break-word; }
+.acds-root :is(p, li, .description, .acds-help) code { overflow-wrap: anywhere; }
+.acds-root :is(img, video, iframe) { max-width: 100%; }
+.acds-root img { height: auto; }
+.acds-root pre { max-width: 100%; overflow-x: auto; }
+
+/* (d) Tabla ancha: el plugin la envuelve y la tabla se desplaza DENTRO de la tarjeta.
+   `<div class="acds-table-scroll" tabindex="0" role="region" aria-label="…">` + la tabla.
+   El tabindex deja desplazarla con el teclado (WCAG 2.1.1). La sombra lateral avisa que
+   hay más columnas, y desaparece al llegar al borde (técnica de fondos con `local`). */
+.acds-table-scroll {
+  /* `relative` (1.2.1): un hijo `absolute` (el `.screen-reader-text` que WooCommerce pone en el
+     precio) se ubica contra el primer ancestro posicionado; con el contenedor `static` escapaba
+     del recorte y llevaba el documento a 614 px de ancho a 375 (Wishlist, Resumen). */
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background:
+    linear-gradient(to right, var(--acds-bg-surface) 30%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--acds-bg-surface) 30%, transparent) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(10, 12, 17, 0.12), transparent) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(10, 12, 17, 0.12), transparent) right center / 10px 100% no-repeat scroll;
+}
+.acds-table-scroll:focus-visible { outline: 2px solid var(--acds-border-focus); outline-offset: 2px; }
+.acds-table-scroll > table { min-width: 100%; margin: 0; }
+.acds-table-scroll > table :is(td, th) { white-space: nowrap; }
+.acds-table-scroll > table :is(td, th) select { min-width: 140px; }
+
+/* (e) `.form-table` de WP en pantalla angosta: label arriba, campo abajo. Core lo hace
+   recién a 782px y deja el `th` de 200px fijo hasta ahí, así que en una tarjeta de 600 la
+   tabla desborda. */
+@media screen and (max-width: 960px) {
+  .acds-root .form-table,
+  .acds-root .form-table > tbody,
+  .acds-root .form-table > tbody > tr,
+  .acds-root .form-table > tbody > tr > :is(th, td) { display: block; width: auto; }
+  .acds-root .form-table > tbody > tr > th { padding: var(--acds-sp-5) 0 var(--acds-sp-2); }
+  .acds-root .form-table > tbody > tr > td { padding: 0 0 var(--acds-sp-5); }
+}
+
+/* ── 4. Filas de control: campo + botón alineados ──
+   `<div class="acds-control-row">` con un campo y uno o más botones: el campo crece, los
+   botones no, todo a la misma altura, y en pantalla angosta los botones bajan. */
+.acds-control-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--acds-sp-3); max-width: 100%; }
+.acds-control-row > :is(input, select, .acds-input, .acds-select) { flex: 1 1 220px; min-width: 0; width: auto; }
+.acds-control-row > :is(button, .button, .acds-btn, a.acds-btn) { flex: 0 0 auto; }
+
+/* (f) Pantalla angosta (≤782, el corte de WP): una tabla suelta en una tarjeta que el plugin no envolvió ni
+   pasó a tarjetas se desplaza dentro de ella en vez de empujar la página entera de costado
+   (medido a 375: tablas de 506 y 593px en una tarjeta de 343). Sólo en pantalla
+   angosta, donde una tabla de 3+ columnas ya llena el ancho, así que perder el 100% de
+   ancho de una tabla corta casi no se nota. Quedan fuera las que ya tienen su receta. */
+@media screen and (max-width: 782px) {
+  .acds-root :is(.acds-surface, .acds-surface__body, .acds-card) > table:not(.wp-list-table, .acds-table-cards, .form-table) {
+    position: relative; /* ver .acds-table-scroll */
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* ── 5. Táctil: en pantalla angosta todo control sube a 40px ──
+   WP 7 ya lleva sus campos a 40 bajo 782px (forms.css, bloque móvil) y el `.form-table td
+   select` (0,1,2) le gana a la red; mover la variable deja campo, select y botón parejos
+   también ahí, con el blanco táctil que WP eligió. */
+@media screen and (max-width: 782px) {
+  .acds-root {
+    --acds-control-h:    40px;
+    --acds-control-h-sm: 32px;
+    --acds-control-h-lg: 44px;
+  }
+}
+
+/* ── 6. Pro-gate en línea: una sola feature, legible (1.2.0) ──
+   El pro-gate de arriba es para un TEASER (una tabla o un panel que se ve fantasma detrás del
+   CTA). Usado para una sola feature —título + una frase— el texto ES el mensaje, y el patrón
+   lo borra: `opacity .55` lo deja en 2,56:1 y el CTA centrado se le imprime encima (Email
+   Marketing, «Resend to non-openers» en el compositor y el informe de campaña, 2026-12-02).
+   `.acds-pro-gate--inline`: el texto a contraste pleno, el CTA al lado (debajo en angosto), sin
+   scrim ni alto mínimo. Sigue sin ser clickeable lo que está en `__body`. */
+.acds-pro-gate.acds-pro-gate--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--acds-sp-4) var(--acds-sp-6);
+  min-block-size: 0;
+}
+.acds-pro-gate--inline > .acds-pro-gate__body {
+  flex: 1 1 260px;
+  min-width: 0;
+  opacity: 1;
+  color: var(--acds-fg-default);
+}
+.acds-pro-gate--inline > .acds-pro-gate__body :is(p, .acds-small) { color: var(--acds-fg-muted); margin: 2px 0 0; }
+.acds-pro-gate--inline > .acds-pro-gate__cta {
+  position: static;
+  transform: none;
+  inset: auto;
+  flex: 0 0 auto;
+  flex-direction: row;
+  padding: 0;
+  background: none;
+  text-align: start;
+}
+
+/* ── 7. box-sizing en todo el scope (1.2.0) ──
+   Email Marketing, 2026-12-02: un `.acds-input` a `width:100%` con su padding y borde salía
+   de la tarjeta (el kit sólo declaraba `border-box` en `.acds-btn` y el savebar, y el input
+   del kit no lo traía). `:where()` = especificidad 0: cualquier regla del plugin lo pisa. */
+:where(.acds-root, .acds-root *, .acds-root *::before, .acds-root *::after) { box-sizing: border-box; }
+
+/* ── 8. Fila de tarjetas parejas (1.2.0) ──
+   Email Marketing, 2026-12-02: tres tarjetas de opción en fila, la que lleva el badge
+   «Recommended» más alta y desfasada hacia arriba. `.acds-card-grid`: columnas iguales, las
+   tarjetas estiran al alto de la más alta y el badge va en su propia línea arriba del título
+   (`.acds-card__eyebrow`) o en línea sin mover la base del título. */
+.acds-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--acds-sp-5);
+  align-items: stretch;
+}
+/* La causa medida del desfase: el ritmo vertical `.acds-card + .acds-card { margin-top }` (más
+   arriba) también se aplica DENTRO de un grid o flex, así que la 2.ª y 3.ª tarjeta de una fila
+   bajan ese margen y la 1.ª no. Dentro de los contenedores de fila del kit se anula, con la
+   misma especificidad (0,2,0) y después en el archivo. Un contenedor de fila propio del plugin
+   hace lo mismo con su clase, o usa `.acds-card-grid`. */
+.acds-root :is(.acds-card-grid, .acds-grid, .acds-family, .acds-field-row) > * { margin-block: 0; }
+/* Y en las filas del PLUGIN que se reconocen desde afuera: una clase con «grid» o «cols», o un
+   `display:grid|flex` en línea. Especificidad (0,2,0), igual que el ritmo vertical; gana por
+   orden. Una fila propia con otro nombre la arregla el plugin (`margin-block: 0` en sus hijos). */
+:where(.acds-root) :is([class*="grid"], [class*="-cols"], [style*="display:grid"], [style*="display: grid"], [style*="display:flex"], [style*="display: flex"]) > :is(.acds-card, .acds-surface) { margin-block: 0; }
+.acds-card-grid > * { min-width: 0; height: 100%; }
+.acds-card-grid > * > :first-child { margin-top: 0; }
+.acds-root :is(h2, h3, h4, .acds-surface__title, .acds-card__title) > .acds-badge { vertical-align: middle; margin-inline-start: var(--acds-sp-3); }
+.acds-card__eyebrow { display: block; margin: 0 0 var(--acds-sp-3); }
+
+/* ── 9. Buscadores select2/selectWoo de WooCommerce (1.2.1) ──
+   `wc-product-search`, `wc-customer-search` y `wc-taxonomy-term-search` pintan un select2: 40 px,
+   borde #7e8993 y radio 2 px, de otra familia que el `.acds-input` de al lado. WooCommerce encola su
+   admin.css DESPUÉS del kit y gana con `.wc-wp-version-gte-70 .select2-container
+   .select2-selection--multiple` (0,3,0); por eso estas reglas van con `body .acds-root` delante
+   (0,3,1 en adelante) y son la única parte de la red que no empata con la regla que reemplaza. Un
+   plugin que quiera otra cosa la escribe con `body .{su-página}` y carga después. El desplegable
+   (`.select2-dropdown`) vive colgado de <body>, fuera del scope: no se toca. Origen: Promo Calendar,
+   medido en WP 7.1.5 + WC 11.2.1 (2026-12-02). */
+body .acds-root .select2-container--default .select2-selection--single,
+body .acds-root .select2-container--default .select2-selection--multiple {
+  box-sizing: border-box;
+  min-height: var(--acds-control-h);
+  border: 1px solid var(--acds-border-default);
+  border-radius: var(--acds-radius-sm);
+  background-color: var(--acds-bg-surface);
+  box-shadow: var(--acds-shadow-xs);
+}
+body .acds-root .select2-container--default .select2-selection--single { height: var(--acds-control-h); }
+body .acds-root .select2-container--default .select2-selection--single .select2-selection__rendered {
+  padding: 0 28px 0 10px;
+  line-height: calc(var(--acds-control-h) - 2px);
+  font-size: var(--acds-fs-13);
+  color: var(--acds-fg-default);
+}
+body .acds-root .select2-container--default .select2-selection--single .select2-selection__arrow { height: calc(var(--acds-control-h) - 2px); }
+body .acds-root .select2-container--default .select2-selection--multiple {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px;
+}
+body .acds-root .select2-container--default .select2-selection--multiple .select2-selection__rendered { display: contents; }
+body .acds-root .select2-container--default .select2-selection--multiple .select2-selection__choice { margin: 0; padding: 0 6px; line-height: 22px; }
+body .acds-root .select2-container .select2-search--inline { flex: 1 1 4rem; min-width: 0; margin: 0; } /* el `li { margin-bottom: 6px }` de common.css lo subía a 38 */
+body .acds-root .select2-selection__rendered:has(.select2-selection__choice) .select2-search--inline { flex-basis: 1.5rem; }
+body .acds-root .select2-container .select2-search--inline .select2-search__field {
+  height: 24px; min-height: 0; margin: 0; padding: 0 4px; line-height: 24px; font-size: var(--acds-fs-13);
+  /* 1.2.2: el admin.css de WooCommerce le da `min-width: 150px`. Con el li en `min-width: 0`, el li
+     encogía y el campo seguía en 150, fuera de la tarjeta (Product Reviews, países, 375 px:
+     scrollWidth 413). */
+  min-width: 0;
+  max-width: 100%;
+  /* Y selectWoo mide el `.select2-selection__rendered` (que aquí es `display: contents`, 0 px) y le
+     pone `width: 0px` EN LÍNEA al campo: quedaba en 150 y cortaba el placeholder («Busca por nombre
+     o SK», Wishlist, 1440). El li ya reparte el ancho con flex; el campo lo llena. Es el único
+     `!important` de la red: contra un estilo en línea no hay otra forma. */
+  width: 100% !important;
+}
+body .acds-root .select2-container--default:hover .select2-selection { border-color: var(--acds-border-strong); }
+body .acds-root .select2-container--default:is(.select2-container--focus, .select2-container--open) .select2-selection {
+  outline: 2px solid transparent;
+  border-color: var(--acds-border-focus);
+  box-shadow: var(--acds-shadow-focus);
+}
+body .acds-root .select2-container { max-width: 100%; }

@@ -296,6 +296,11 @@ final class RedemptionService {
 		return $owed - $this->wallet->redemption_returned_for_order( $order_id );
 	}
 
+	/** Who spent the points of an order's redemption (see WalletService::redeemer_for_order()). */
+	public function redeemer_for_order( int $order_id ): int {
+		return $this->wallet->redeemer_for_order( $order_id );
+	}
+
 	public function pending_redemption_refund( int $order_id, int $redeemed, float $kept_ratio ): int {
 		if ( $redeemed <= 0 ) {
 			return 0;

@@ -149,7 +149,7 @@ final class AdminMenu {
 
 		$totals   = $this->balances->totals();
 		$settings = $this->settings->get();
-		$plural   = $settings->points_label_plural;
+		$plural   = $settings->plural_label();
 		// El estado de la licencia lo dice la superficie de upgrade (wp-auditor/A-26): este archivo
 		// es core y no consulta la licencia.
 		$license     = $this->upgrade->license_label();
@@ -423,6 +423,9 @@ final class AdminMenu {
 				. esc_html__( 'No customers with points yet', 'australcode-points-rewards' ) . '</p>';
 			echo '<p class="acds-empty__body">' . esc_html__( 'Top earners appear here once customers start collecting points.', 'australcode-points-rewards' ) . '</p></div></div>';
 		} else {
+			// H3 de la familia: entre 601 y 1000 px la tabla pide su ancho y se desplaza DENTRO de
+			// `.acds-table-scroll` (sombra lateral y teclado), no dentro de la tarjeta entera.
+			echo '<div class="acds-table-scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Top earners', 'australcode-points-rewards' ) . '">';
 			echo '<table class="acds-tbl acds-table-cards acrwd-tbl-fixed"><thead><tr>';
 			echo '<th>' . esc_html__( 'Customer', 'australcode-points-rewards' ) . '</th>';
 			echo '<th>' . esc_html__( 'Balance', 'australcode-points-rewards' ) . '</th>';
@@ -431,7 +434,7 @@ final class AdminMenu {
 			foreach ( $top as $balance ) {
 				$this->earner_row( $balance );
 			}
-			echo '</tbody></table>';
+			echo '</tbody></table></div>';
 		}
 		echo '</div>';
 	}

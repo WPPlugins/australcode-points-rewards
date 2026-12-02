@@ -24,11 +24,13 @@ defined( 'ABSPATH' ) || exit;
  * - tienda/T-07: el `aria-label` tapaba el texto visible; el nombre accesible es el saldo más un
  *   texto para lector de pantalla.
  * - tienda/T-05 · T-25: texto sobre el relleno con su par de contraste y aro propio (frontend.css).
+ *   Desde 1.6.0 las reglas del widget viven en `frontend-widget.css`, autosuficiente (sin kit ni
+ *   frontend.css: peso) y encolada sólo donde se pinta.
  * - ui/U-12: el valor en dinero del saldo.
  * - wp-ui-auditor/U-23 (W6): «1,940 points $19» — el monto suelto se leía como un precio; ahora
  *   lleva el mismo conector que la ficha: «1,940 points (worth $19)».
  * - wp-ui-auditor/U-26 (W6): a ≤ 600 px, en la ficha, tapaba el mensaje de puntos o el título del
- *   primer pantallazo. En la ficha lleva `acrwd-widget--pdp`, y frontend.css lo esconde a ≤ 600 px
+ *   primer pantallazo. En la ficha lleva `acrwd-widget--pdp`, y `frontend-widget.css` lo esconde a ≤ 600 px
  *   (el viewport no se conoce en el servidor); el mensaje de puntos de la ficha ya dice lo suyo.
  */
 final class FloatingWidget {
@@ -80,6 +82,7 @@ final class FloatingWidget {
 		if ( '' === $html ) {
 			return;
 		}
+		FrontendAssets::ensure_widget();
 		$this->enqueue_script();
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plantilla escapada; SurfaceRenderer re-escapa lo filtrado.
 	}
@@ -89,7 +92,7 @@ final class FloatingWidget {
 	 */
 	private function data( Settings $settings ): array {
 		$balance = $this->wallet->get_balance( get_current_user_id() )->points_balance;
-		$label   = 1 === $balance ? $settings->points_label_singular : $settings->points_label_plural;
+		$label   = 1 === $balance ? $settings->singular_label() : $settings->plural_label();
 		// Deep-link to the Rewards tab (same filterable slug as MyAccountRewards).
 		$endpoint = (string) apply_filters( 'acrwd_account_endpoint', MyAccountRewards::ENDPOINT );
 		$url      = function_exists( 'wc_get_account_endpoint_url' )

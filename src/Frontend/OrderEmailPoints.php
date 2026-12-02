@@ -63,7 +63,7 @@ final class OrderEmailPoints {
 			return;
 		}
 		$balance = $this->wallet->get_balance( $user_id )->points_balance;
-		$label   = 1 === $balance ? $settings->points_label_singular : $settings->points_label_plural;
+		$label   = 1 === $balance ? $settings->singular_label() : $settings->plural_label();
 		// Lo que ESTE pedido dejó, neto de reembolsos parciales (la API de lectura de W1).
 		$earned = (int) apply_filters( 'acrwd_order_earned_points', 0, $order );
 

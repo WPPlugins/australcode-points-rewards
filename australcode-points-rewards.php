@@ -3,8 +3,8 @@
 /**
  * Plugin Name:       Australcode Loyalty Program, Points and Rewards for WooCommerce
  * Plugin URI:        https://australcode.io/points-rewards/
- * Description:       Loyalty points and rewards for WooCommerce: earn on purchases with per-product, per-category and per-role rules, redeem points for cart discounts, a My Account rewards area, a floating widget, shortcodes/blocks and dark mode. Pro adds VIP tiers, time-boxed campaigns, signup/daily-login/first-order/review/birthday bonuses, two-sided referrals and points expiration.
- * Version:           1.5.6
+ * Description:       Loyalty points and rewards for WooCommerce: earn on purchases with per-product, per-category and per-role rules, redeem points for cart discounts, a My Account rewards area, a floating widget, shortcodes/blocks and a color scheme that follows the theme (or forced light or dark). Pro adds VIP tiers, time-boxed campaigns, signup/daily-login/first-order/review/birthday bonuses, two-sided referrals and points expiration.
+ * Version:           1.6.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Australcode
@@ -79,7 +79,7 @@ if ( function_exists( 'acrwd_fs' ) ) {
  * can load both main files for an instant; without the guard the second define()
  * emits "already defined" warnings.
  */
-defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.5.6' );
+defined( 'ACRWD_VERSION' ) || define( 'ACRWD_VERSION', '1.6.0' );
 defined( 'ACRWD_FILE' ) || define( 'ACRWD_FILE', __FILE__ );
 defined( 'ACRWD_PATH' ) || define( 'ACRWD_PATH', plugin_dir_path( __FILE__ ) );
 defined( 'ACRWD_URL' ) || define( 'ACRWD_URL', plugin_dir_url( __FILE__ ) );
@@ -158,6 +158,11 @@ if ( !function_exists( 'acrwd_fs' ) ) {
                 $acrwd_fs = null;
                 return $acrwd_fs;
             }
+            // P2 de la familia: el SDK lee tres options sin autoload, una consulta cada una (y las que
+            // no existen se vuelven a pedir en cada request). Precargadas, son una sola consulta.
+            if ( function_exists( 'wp_prime_option_caches' ) ) {
+                wp_prime_option_caches( array('fs_storage_logger', 'fs_clone_management', 'fs_cache_31688') );
+            }
             $acrwd_fs = fs_dynamic_init( array(
                 'id'                  => '31688',
                 'slug'                => 'australcode-points-rewards',
@@ -174,7 +179,8 @@ if ( !function_exists( 'acrwd_fs' ) ) {
                 'menu'                => array(
                     'slug'    => 'acrwd',
                     'pricing' => false,
-                    'support' => true,
+                    'contact' => false,
+                    'support' => false,
                 ),
                 'is_live'             => true,
             ) );

@@ -58,7 +58,47 @@ final class CartPointsNotice {
 		'checkout-inline' => array( 'acrwd-points-message acrwd-checkout-redeem acrwd-checkout-redeem--inline', false ),
 	);
 
+	/**
+	 * Los atributos del contrato que entiende el control del carrito y del checkout cuando lo pinta
+	 * `[acrwd_redeem]` (surface_html()): los comunes y los propios del canje, con su default (lo que
+	 * vale el default no viaja en `data-atts`).
+	 */
+	private const PRESENTATION_ATTS = array(
+		'class'         => '',
+		'variant'       => '',
+		'align'         => '',
+		'accent'        => '',
+		'icon'          => '',
+		'title'         => '',
+		'heading_level' => '2',
+		'button_text'   => '',
+		'layout'        => 'row',
+	);
+
 	private readonly RedemptionSession $session;
+
+	/**
+	 * El registro del canje de ESTA request: ya se pintó un control (automático o explícito). Nunca salen
+	 * dos en la misma página (visto en Bricks v2: la posición de fábrica más el elemento «Redeem Points»).
+	 * De instancia: el contenedor comparte la instancia en la request. Una respuesta AJAX es otra request
+	 * y pinta su control sin mirar esto. Un proceso que sirve VARIAS renderizaciones (la suite de
+	 * integración, medido: 6 tests en rojo en cadena) llama a reset_request_state() entre una y otra.
+	 */
+	private bool $control_printed = false;
+
+	/** @var array<string,bool> Si la página del carrito o del checkout trae un canje explícito (memo). */
+	private array $explicit = array();
+
+	/**
+	 * Olvida lo que esta instancia anotó de la request en curso (el control ya pintado y el memo de la
+	 * página). En una request normal no hace falta: lo usa un proceso que renderiza varias páginas.
+	 *
+	 * @internal
+	 */
+	public function reset_request_state(): void {
+		$this->control_printed = false;
+		$this->explicit        = array();
+	}
 
 	/**
 	 * El cuarto argumento sigue siendo RedemptionCartHook (la firma que ya usan los tests y el
@@ -73,6 +113,7 @@ final class CartPointsNotice {
 		private readonly ?EarningCalculator $calculator = null,
 		private readonly ?RoleEarningResolver $roles = null,
 		private readonly ?EarningOverrideResolver $overrides = null,
+		private readonly SurfaceRenderer $surface = new SurfaceRenderer(),
 	) {
 		$this->session = $session ?? new RedemptionSession( $redemption, $cart_hook );
 	}
@@ -228,7 +269,7 @@ final class CartPointsNotice {
 			'balance'         => $balance,
 			'max'             => $max,
 			'amount'          => $this->redemption->points_to_amount( $max ),
-			'label'           => 1 === $balance ? $settings->points_label_singular : $settings->points_label_plural,
+			'label'           => 1 === $balance ? $settings->singular_label() : $settings->plural_label(),
 			// True only in the FU-102 escape hatch: the entry precondition no longer holds
 			// but there is applied state to undo. The renderer must offer Remove ONLY —
 			// showing Apply/Update here would build the button the server now rejects.
@@ -246,7 +287,7 @@ final class CartPointsNotice {
 
 	/** La etiqueta propia de los puntos, en plural (la usa también el control de Bloques). */
 	public function points_label_plural(): string {
-		return $this->settings->get()->points_label_plural;
+		return $this->settings->get()->plural_label();
 	}
 
 	/**
@@ -258,7 +299,61 @@ final class CartPointsNotice {
 	}
 
 	public function render_cart_notice(): void {
-		$this->render_redeem_control( 'cart' );
+		$this->render_automatic( 'cart' );
+	}
+
+	/**
+	 * Un control de los hooks de WooCommerce (la posición de Ajustes), salvo que la página ya tenga uno.
+	 *
+	 * QUIÉN GANA (defecto 5 de 1.6.0: dos controles de canje en el checkout de Bricks v2). El explícito
+	 * del comerciante —`[acrwd_redeem]`, su bloque o el elemento de Bricks— gana al automático:
+	 * - si está en el contenido de la página del carrito o del checkout (shortcode, bloque o datos de
+	 *   Bricks de esa página: ahí guarda Bricks v2 sus estados), el automático no se pinta aunque su hook
+	 *   corra antes en el HTML, y tampoco en el refresco AJAX del checkout (`update_order_review`), que
+	 *   vuelve a disparar `woocommerce_review_order_before_payment`;
+	 * - si el explícito vive donde eso no se ve (una plantilla del tema, un área de widgets) y el
+	 *   automático ya se imprimió, el explícito NO se pinta: el primero que sale gana. Para tener el
+	 *   control donde está el elemento, la posición del carrito o del checkout va en «Nowhere».
+	 */
+	private function render_automatic( string $surface ): void {
+		if ( $this->control_printed || $this->explicit_on_page( 'cart' === $surface ? 'cart' : 'checkout' ) ) {
+			return;
+		}
+		ob_start();
+		$this->render_redeem_control( $surface );
+		$html = (string) ob_get_clean();
+		if ( '' !== $html ) {
+			$this->control_printed = true;
+			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- print_control() escapa cada pieza.
+		}
+	}
+
+	/**
+	 * Si la página del carrito o del checkout de WooCommerce trae `[acrwd_redeem]`, su bloque o el elemento
+	 * «Redeem Points» de Bricks en su contenido. Se mira la PÁGINA configurada en WooCommerce y no la
+	 * consulta actual, porque el refresco AJAX del checkout no tiene consulta.
+	 *
+	 * @param string $context `cart` o `checkout`.
+	 */
+	private function explicit_on_page( string $context ): bool {
+		if ( isset( $this->explicit[ $context ] ) ) {
+			return $this->explicit[ $context ];
+		}
+		$found = false;
+		$page  = function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( $context ) : 0;
+		if ( $page > 0 ) {
+			$content = (string) get_post_field( 'post_content', $page );
+			$found   = has_shortcode( $content, 'acrwd_redeem' ) || has_block( 'acrwd/redeem', $content );
+			if ( ! $found && defined( 'BRICKS_DB_PAGE_CONTENT' ) ) {
+				// Bricks guarda la página (y los estados de su carrito y checkout v2) como un arreglo plano de
+				// elementos: el del plugin se llama `acrwd-redeem`; un shortcode en un texto, `acrwd_redeem`.
+				$bricks = get_post_meta( $page, (string) constant( 'BRICKS_DB_PAGE_CONTENT' ), true );
+				$json   = is_array( $bricks ) ? (string) wp_json_encode( $bricks ) : '';
+				$found  = str_contains( $json, '"acrwd-redeem"' ) || str_contains( $json, 'acrwd_redeem' );
+			}
+		}
+		$this->explicit[ $context ] = $found;
+		return $found;
 	}
 
 	/**
@@ -300,7 +395,7 @@ final class CartPointsNotice {
 			$template,
 			array(
 				'{points}'       => esc_html( number_format_i18n( $applied ) ),
-				'{points_label}' => esc_html( 1 === $applied ? $settings->points_label_singular : $settings->points_label_plural ),
+				'{points_label}' => esc_html( 1 === $applied ? $settings->singular_label() : $settings->plural_label() ),
 			)
 		);
 	}
@@ -316,7 +411,7 @@ final class CartPointsNotice {
 	 * por construcción) y no `woocommerce-info`: Storefront lo pinta blanco sobre #3d9cd2 (3,0:1).
 	 */
 	public function render_checkout_control(): void {
-		$this->render_redeem_control( 'checkout' );
+		$this->render_automatic( 'checkout' );
 	}
 
 	/**
@@ -326,7 +421,7 @@ final class CartPointsNotice {
 	 * ya trae su propio pliegue.
 	 */
 	public function render_checkout_inline_control(): void {
-		$this->render_redeem_control( 'checkout-inline' );
+		$this->render_automatic( 'checkout-inline' );
 	}
 
 	/**
@@ -348,9 +443,16 @@ final class CartPointsNotice {
 			self::set_cart_cookies();
 		}
 
-		ob_start();
-		$this->render_redeem_control( $surface, $result );
-		$html = (string) ob_get_clean();
+		// El control que pintó `[acrwd_redeem]` (surface_html()) trae sus atributos en `data-atts`: la
+		// respuesta es el MISMO control, con su raíz, su título y su botón.
+		$atts = isset( $_POST['atts'] ) ? json_decode( sanitize_text_field( wp_unslash( $_POST['atts'] ) ), true ) : null;
+		if ( is_array( $atts ) && 'checkout' !== $surface ) {
+			$html = $this->surface_html( $surface, self::presentation_atts( $atts ) + SurfaceRenderer::COMMON, $result );
+		} else {
+			ob_start();
+			$this->render_redeem_control( $surface, $result );
+			$html = (string) ob_get_clean();
+		}
 
 		wp_send_json_success(
 			array(
@@ -399,7 +501,11 @@ final class CartPointsNotice {
 		wp_enqueue_script( self::INLINE_HANDLE, ACRWD_URL . 'assets/redeem-inline.js', array(), ACRWD_VERSION, true );
 	}
 
-	/** El disparador del checkout plegado (0,4 KB inline: sin archivo, el checkout clásico ya exige JS). */
+	/**
+	 * El disparador del checkout plegado (0,4 KB inline: sin archivo, el checkout clásico ya exige JS).
+	 * En fase de CAPTURA: el scroll suave de OceanWP para enlaces con ancla corta el clic antes de que
+	 * llegue a `document` en burbuja y «Use points» no abría nada (medido en la foto Antes y Después).
+	 */
 	private function enqueue_fold_script(): void {
 		if ( wp_script_is( self::FOLD_HANDLE, 'enqueued' ) ) {
 			return;
@@ -410,14 +516,14 @@ final class CartPointsNotice {
 			self::FOLD_HANDLE,
 			'(function(){function f(e){return e.target.closest&&e.target.closest(".acrwd-redeem-toggle");}'
 			. 'document.addEventListener("click",function(e){var t=f(e);if(!t)return;e.preventDefault();var p=document.getElementById(t.getAttribute("aria-controls"));if(!p)return;'
-			. 'var o=p.hidden;p.hidden=!o;t.setAttribute("aria-expanded",o?"true":"false");if(o){var i=p.querySelector("input:not([type=hidden])");if(i)i.focus();}});'
-			. 'document.addEventListener("keydown",function(e){if(" "!==e.key)return;var t=f(e);if(t){e.preventDefault();t.click();}});})();'
+			. 'var o=p.hidden;p.hidden=!o;t.setAttribute("aria-expanded",o?"true":"false");if(o){var i=p.querySelector("input:not([type=hidden])");if(i)i.focus();}},true);'
+			. 'document.addEventListener("keydown",function(e){if(" "!==e.key)return;var t=f(e);if(t){e.preventDefault();t.click();}},true);})();'
 		);
 	}
 
 	/**
 	 * Cuántos puntos ganaría este carrito, o 0 cuando no corresponde prometer nada (invitado —el
-	 * invitado no gana—, earning apagado, carrito vacío).
+	 * invitado no gana—, earning apagado, carrito vacío, cliente bloqueado o rol que no gana).
 	 *
 	 * 🔴 tienda/T-04 (la parte de W4, traspaso de W3). Era un PARCHE que sumaba
 	 * `points_for_amount()` por línea y prometía de menos (sin el multiplicador por rol). Ahora es la
@@ -432,6 +538,11 @@ final class CartPointsNotice {
 			return 0;
 		}
 		$user_id = get_current_user_id();
+		// A-07 (1.6.0): un cliente bloqueado o con un rol que no gana (`earning_roles`) recibe 0 al pagar;
+		// no se le promete nada.
+		if ( $this->wallet->is_blocked( $user_id ) || ! $this->wallet->role_can_earn( $user_id ) ) {
+			return 0;
+		}
 		return self::estimate_multiplier( $this->calculator->points_for_cart( $cart, $user_id ), $user_id );
 	}
 
@@ -468,21 +579,47 @@ final class CartPointsNotice {
 	 * @param int[] $product_ids Productos de la estimación, para nombrar su override (coord/V-02).
 	 */
 	public static function multipliers_text( int $user_id, array $product_ids = array() ): string {
-		if ( $user_id <= 0 ) {
-			return '';
-		}
-		$labels = apply_filters( 'acrwd_estimate_multiplier_labels', array(), $user_id, array_map( 'intval', $product_ids ) );
-		$labels = array_values(
-			array_filter(
-				array_map( static fn ( $l ): string => is_scalar( $l ) ? trim( (string) $l ) : '', is_array( $labels ) ? $labels : array() ),
-				static fn ( string $l ): bool => '' !== $l
-			)
-		);
+		$labels = self::multiplier_labels( $user_id, $product_ids );
 		if ( array() === $labels ) {
 			return '';
 		}
 		/* translators: %s: the multipliers included in the estimate, e.g. "Silver 1.25× · Loyalty month 1.5×". */
 		return sprintf( __( 'Includes %s', 'australcode-points-rewards' ), implode( ' · ', $labels ) );
+	}
+
+	/**
+	 * La misma línea en HTML, cada multiplicador en su `<span class="acrwd-points-part">` (U-09: en la fila
+	 * «Points» de los totales clásicos una parte no se corta entre «Silver» y «1.25×»). Ya escapada.
+	 *
+	 * @param int[] $product_ids
+	 */
+	public static function multipliers_html( int $user_id, array $product_ids = array() ): string {
+		$labels = self::multiplier_labels( $user_id, $product_ids );
+		if ( array() === $labels ) {
+			return '';
+		}
+		$spans = array_map( static fn ( string $l ): string => '<span class="acrwd-points-part">' . esc_html( $l ) . '</span>', $labels );
+		/* translators: %s: the multipliers included in the estimate, e.g. "Silver 1.25× · Loyalty month 1.5×". */
+		return sprintf( esc_html__( 'Includes %s', 'australcode-points-rewards' ), implode( ' · ', $spans ) );
+	}
+
+	/**
+	 * Las etiquetas de los multiplicadores de una estimación, limpias (acrwd_estimate_multiplier_labels).
+	 *
+	 * @param int[] $product_ids
+	 * @return string[]
+	 */
+	private static function multiplier_labels( int $user_id, array $product_ids ): array {
+		if ( $user_id <= 0 ) {
+			return array();
+		}
+		$labels = apply_filters( 'acrwd_estimate_multiplier_labels', array(), $user_id, array_map( 'intval', $product_ids ) );
+		return array_values(
+			array_filter(
+				array_map( static fn ( $l ): string => is_scalar( $l ) ? trim( (string) $l ) : '', is_array( $labels ) ? $labels : array() ),
+				static fn ( string $l ): bool => '' !== $l
+			)
+		);
 	}
 
 	/**
@@ -572,7 +709,7 @@ final class CartPointsNotice {
 			$template,
 			array(
 				'{points}'       => esc_html( number_format_i18n( $points ) ),
-				'{points_label}' => esc_html( 1 === $points ? $settings->points_label_singular : $settings->points_label_plural ),
+				'{points_label}' => esc_html( 1 === $points ? $settings->singular_label() : $settings->plural_label() ),
 			)
 		);
 	}
@@ -581,14 +718,49 @@ final class CartPointsNotice {
 	 * `[acrwd_earn_line]`: «ganarás X puntos» del carrito actual como párrafo, o nada cuando no
 	 * corresponde prometer (invitado, carrito vacío, earning apagado). Dentro de un fragmento que
 	 * WooCommerce refresca, la cifra sigue al total.
+	 *
+	 * Pasa por SurfaceRenderer (superficie `earn-line`, 1.6.0): los hooks del §1 y los atributos
+	 * comunes la alcanzan. `text` es la frase de ESTA instancia, con `{points}`, `{points_label}` y
+	 * `{value}` (el monto pelado); sin él, el wording de siempre (`earn_line`).
+	 *
+	 * @param array<string,mixed>|string $atts
 	 */
-	public function earn_line_shortcode(): string {
+	public function earn_line_shortcode( $atts = array() ): string {
+		$atts = shortcode_atts(
+			array( 'text' => '' ) + SurfaceRenderer::COMMON,
+			is_array( $atts ) ? $atts : array(),
+			'acrwd_earn_line'
+		);
 		$points = $this->earn_estimate();
 		if ( $points <= 0 ) {
 			return '';
 		}
-		FrontendAssets::ensure();
-		return '<p class="acfk acrwd-scope acrwd-earn-line">' . wp_kses_post( $this->earn_text( $points ) ) . '</p>';
+		return $this->surface->render(
+			'earn-line',
+			$atts,
+			fn ( array $a ): array => array(
+				'points'  => $points,
+				'message' => $this->earn_line_message( $points, is_string( $a['text'] ?? null ) ? $a['text'] : '' ),
+			),
+			array( 'acfk', 'acrwd-scope', 'acrwd-earn-line' ),
+			array( SurfaceRenderer::class, 'print_paragraph' )
+		);
+	}
+
+	/** La frase de la línea: el `text` de la instancia con sus marcadores, o earn_text(). */
+	private function earn_line_message( int $points, string $text ): string {
+		if ( '' === trim( $text ) ) {
+			return $this->earn_text( $points );
+		}
+		$settings = $this->settings->get();
+		return SurfaceRenderer::message(
+			$text,
+			array(
+				'{points}'       => esc_html( number_format_i18n( $points ) ),
+				'{points_label}' => esc_html( 1 === $points ? $settings->singular_label() : $settings->plural_label() ),
+				'{value}'        => ProductPointsHook::money( $settings, $this->redemption, $points ),
+			)
+		);
 	}
 
 	/**
@@ -601,11 +773,11 @@ final class CartPointsNotice {
 			return;
 		}
 		$settings = $this->settings->get();
-		$label    = $settings->points_label_plural;
+		$label    = $settings->plural_label();
 		$heading  = HistoryPresenter::capitalize( $label );
-		$parts    = self::multipliers_text( get_current_user_id(), self::cart_product_ids() );
-		$parts    = '' !== $parts ? '<br><span class="acrwd-points-parts">' . esc_html( $parts ) . '</span>' : '';
-		echo '<tr class="acrwd-earn-line"><th>' . esc_html( $heading ) . '</th><td data-title="' . esc_attr( $heading ) . '">' . wp_kses_post( $this->earn_text( $points ) ) . $parts . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $parts se armó con esc_html.
+		$parts    = self::multipliers_html( get_current_user_id(), self::cart_product_ids() );
+		$parts    = '' !== $parts ? '<br><span class="acrwd-points-parts">' . $parts . '</span>' : '';
+		echo '<tr class="acrwd-earn-line"><th>' . esc_html( $heading ) . '</th><td data-title="' . esc_attr( $heading ) . '">' . wp_kses_post( $this->earn_text( $points ) ) . $parts . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- multipliers_html() escapa cada pieza.
 	}
 
 	/**
@@ -616,13 +788,119 @@ final class CartPointsNotice {
 	 * @param array{type:string,text:string}|null $notice El acuse a mostrar adentro (respuesta AJAX).
 	 */
 	private function render_redeem_control( string $surface, ?array $notice = null ): void {
+		$this->print_control( $surface, $this->redeemable_summary(), $notice );
+	}
+
+	/**
+	 * Dónde está `[acrwd_redeem]` (o su bloque, o su elemento de Bricks), para pintar el control que
+	 * corresponde ahí (1.6.0, fase 2b): `checkout-inline` en el checkout —que ya es un `<form>`,
+	 * también el de Bricks v2: una tarjeta con su propio `<form>` quedaba anidada—, `cart` en el
+	 * carrito, o '' en el resto (Mi cuenta, una página suelta: la tarjeta con su formulario).
+	 *
+	 * La página de gracias es parte del checkout para WooCommerce, pero ahí no hay carrito ni form.
+	 */
+	public static function redeem_context(): string {
+		if ( function_exists( 'is_checkout' ) && is_checkout() && ! ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
+			return 'checkout-inline';
+		}
+		if ( function_exists( 'is_cart' ) && is_cart() ) {
+			return 'cart';
+		}
+		return '';
+	}
+
+	/**
+	 * El control del carrito o el del checkout «junto al pago» (sin `<form>`, por AJAX) como la
+	 * superficie `redeem` de un shortcode, bloque o elemento de Bricks: el MISMO render y la misma
+	 * escritura que los hooks de WooCommerce, más los atributos del contrato (`class`, `variant`,
+	 * `align`, `accent`, `icon` en la raíz; `title` y `heading_level` como título; `button_text`;
+	 * `layout`) y los hooks del §1. Los atributos viajan en `data-atts` para que la respuesta AJAX
+	 * pinte el mismo control (handle_ajax()).
+	 *
+	 * @param string                              $surface `cart` o `checkout-inline`.
+	 * @param array<string,mixed>                 $atts    Los del shortcode (`shortcode_atts()` ya corrió).
+	 * @param array{type:string,text:string}|null $notice  El acuse (respuesta AJAX).
+	 */
+	public function surface_html( string $surface, array $atts, ?array $notice = null ): string {
+		$surface = 'checkout-inline' === $surface ? 'checkout-inline' : 'cart';
+		// Ya hay un control en la página (el automático se imprimió antes, u otro explícito): nunca dos
+		// (render_automatic() dice quién gana). La respuesta AJAX trae su acuse y siempre se pinta.
+		if ( $this->control_printed && null === $notice ) {
+			return '';
+		}
+		$summary = null;
+		$html    = $this->surface->render(
+			'redeem',
+			$atts,
+			function () use ( &$summary, $notice, $surface ): ?array {
+				$summary = $this->redeemable_summary();
+				return null === $summary && null === $notice ? null : array( 'context' => $surface );
+			},
+			array_merge( array( 'acfk', 'acrwd-scope', 'acfk-stack' ), explode( ' ', self::SURFACES[ $surface ][0] ) ),
+			function ( array $vars ) use ( &$summary, $notice, $surface, $atts ): void {
+				$a     = is_array( $vars['atts'] ?? null ) ? $vars['atts'] : array();
+				$level = max( 2, min( 4, absint( $a['heading_level'] ?? 2 ) ) );
+				$this->print_control(
+					$surface,
+					$summary,
+					$notice,
+					array(
+						'classes'     => (string) $vars['classes'],
+						'style'       => (string) ( $vars['style'] ?? '' ),
+						'icon'        => (string) ( $vars['icon'] ?? '' ),
+						'heading'     => SurfaceRenderer::plain( $a['title'] ?? '' ),
+						'heading_tag' => 'h' . $level,
+						'apply'       => SurfaceRenderer::plain( $a['button_text'] ?? '' ),
+						'stacked'     => 'stacked' === SurfaceRenderer::enum( $a['layout'] ?? 'row', array( 'stacked' ) ),
+						'atts'        => self::presentation_atts( $atts ),
+					)
+				);
+			}
+		);
+		if ( '' !== $html ) {
+			$this->control_printed = true;
+		}
+		return $html;
+	}
+
+	/**
+	 * Los atributos de presentación no vacíos, como texto: lo que viaja en `data-atts` y vuelve en
+	 * el AJAX. Se vuelven a validar al pintar (SurfaceRenderer y `plain()`), así que un `data-atts`
+	 * editado a mano no saca nada que el shortcode no pudiera sacar.
+	 *
+	 * @param array<mixed> $atts
+	 * @return array<string,string>
+	 */
+	public static function presentation_atts( array $atts ): array {
+		$out = array();
+		foreach ( self::PRESENTATION_ATTS as $key => $default ) {
+			$value = $atts[ $key ] ?? '';
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) && $default !== (string) $value ) {
+				$out[ $key ] = (string) $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * El control, con la raíz de siempre (los hooks de WooCommerce) o con la de una superficie
+	 * (surface_html()): sus clases, su `style`, su icono, su título y el texto de su botón.
+	 *
+	 * @param string                                                                                                       $surface Una clave de `SURFACES`.
+	 * @param array{balance:int,max:int,amount:float,label:string,stranded:bool,stranded_points:int,min_points:int}|null $summary redeemable_summary().
+	 * @param array{type:string,text:string}|null                                                                          $notice  El acuse (respuesta AJAX).
+	 * @param array<string,mixed>                                                                                          $root    La raíz de una superficie; vacío = la de siempre.
+	 */
+	private function print_control( string $surface, ?array $summary, ?array $notice, array $root = array() ): void {
 		[ $wrapper_class, $fold ] = self::SURFACES[ $surface ] ?? self::SURFACES['cart'];
-		$summary                  = $this->redeemable_summary();
+		$classes                  = is_string( $root['classes'] ?? null ) ? $root['classes'] : '';
+		$base                     = '' !== $classes ? $classes : 'acfk acrwd-scope acfk-stack ' . $wrapper_class;
+		$atts                     = is_array( $root['atts'] ?? null ) ? self::presentation_atts( $root['atts'] ) : array();
 		if ( null === $summary ) {
 			// Sin nada que canjear, el control desaparece; pero si la respuesta trae un acuse (se
 			// quitó el canje y ya no hay saldo, por ejemplo) se deja el acuse en su lugar.
 			if ( null !== $notice ) {
-				echo '<div class="acfk acrwd-scope acfk-stack ' . esc_attr( $wrapper_class ) . '" ' . $this->box_attrs( $surface ) . '>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- box_attrs() escapa.
+				echo '<div class="' . esc_attr( $base ) . '"' . self::style_attr( $root ) . ' ' . $this->box_attrs( $surface, $atts ) . '>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- style_attr() y box_attrs() escapan.
 					. $this->notice_html( $notice ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notice_html() escapa.
 				$this->enqueue_inline_script();
 			}
@@ -636,7 +914,8 @@ final class CartPointsNotice {
 		// while a redemption was already applied. Offer the way out and nothing else —
 		// the input and Apply/Update would post a value quote() now rejects.
 		if ( ! empty( $summary['stranded'] ) ) {
-			echo '<div class="acfk acrwd-scope acfk-msg acfk-msg--error ' . esc_attr( $wrapper_class ) . '" ' . $this->box_attrs( $surface ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- box_attrs() escapa.
+			$stranded = '' !== $classes ? $classes . ' acfk-msg acfk-msg--error' : 'acfk acrwd-scope acfk-msg acfk-msg--error ' . $wrapper_class;
+			echo '<div class="' . esc_attr( $stranded ) . '"' . self::style_attr( $root ) . ' ' . $this->box_attrs( $surface, $atts ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- style_attr() y box_attrs() escapan.
 			printf(
 				'<p>%s</p>',
 				esc_html(
@@ -667,28 +946,39 @@ final class CartPointsNotice {
 		// `acfk acrwd-scope` = Frontend Kit marker (frontend-kit.md). En el carrito, sin `acfk-msg`: es
 		// una sección del panel de totales, no un aviso (ui/U-11). En el checkout clásico SÍ es un
 		// aviso, plegado: la línea con la oferta y el disparador, y el formulario en su panel (U-21).
-		echo '<div class="acfk acrwd-scope acfk-stack ' . esc_attr( $wrapper_class ) . '" ' . $this->box_attrs( $surface ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- box_attrs() escapa.
+		echo '<div class="' . esc_attr( $base ) . '"' . self::style_attr( $root ) . ' ' . $this->box_attrs( $surface, $atts ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- style_attr() y box_attrs() escapan.
 		if ( null !== $notice ) {
 			echo $this->notice_html( $notice ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notice_html() escapa.
+		}
+		// El título y el icono de una superficie (`title`, `heading_level`, `icon`); sin título, el
+		// icono va al comienzo de la oferta. El SVG es el fijo de SurfaceRenderer::icon_svg().
+		$icon    = is_string( $root['icon'] ?? null ) ? $root['icon'] : '';
+		$heading = is_string( $root['heading'] ?? null ) ? $root['heading'] : '';
+		if ( '' !== $heading ) {
+			$tag = in_array( $root['heading_tag'] ?? '', array( 'h2', 'h3', 'h4' ), true ) ? (string) $root['heading_tag'] : 'h2';
+			echo '<' . esc_html( $tag ) . ' class="acfk-card__title">' . $icon . esc_html( $heading ) . '</' . esc_html( $tag ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $icon es el SVG fijo de SurfaceRenderer::icon_svg().
+			$icon = '';
 		}
 		if ( $fold ) {
 			$panel_id = wp_unique_id( 'acrwd-checkout-redeem-' );
 			/* translators: %s: points label (plural), e.g. "points". */
-			$toggle = $applied > 0 ? __( 'Change', 'australcode-points-rewards' ) : sprintf( __( 'Use %s', 'australcode-points-rewards' ), $this->settings->get()->points_label_plural );
-			echo '<p class="acfk-msg">' . wp_kses_post( $applied > 0 ? $this->applied_html( $applied ) : $message )
+			$toggle = $applied > 0 ? __( 'Change', 'australcode-points-rewards' ) : sprintf( __( 'Use %s', 'australcode-points-rewards' ), $this->settings->get()->plural_label() );
+			echo '<p class="acfk-msg">' . $icon . wp_kses_post( $applied > 0 ? $this->applied_html( $applied ) : $message ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $icon es el SVG fijo de SurfaceRenderer::icon_svg().
 				. ' <a href="#' . esc_attr( $panel_id ) . '" class="acrwd-redeem-toggle" role="button" aria-controls="' . esc_attr( $panel_id ) . '" aria-expanded="false">' . esc_html( $toggle ) . '</a></p>';
 			echo '<div id="' . esc_attr( $panel_id ) . '" class="acrwd-redeem-panel" hidden>';
 			$this->enqueue_fold_script();
 		} else {
-			echo '<p>' . wp_kses_post( $message ) . '</p>';
+			echo '<p>' . $icon . wp_kses_post( $message ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $icon es el SVG fijo de SurfaceRenderer::icon_svg().
 		}
-		$this->open_form( $inline );
-		$label = $this->settings->get()->points_label_plural;
-		/* translators: %s: points label (plural), capitalized, e.g. "Points". */
-		$input_label = sprintf( __( '%s to use', 'australcode-points-rewards' ), HistoryPresenter::capitalize( $label ) );
+		$this->open_form( $inline, ! empty( $root['stacked'] ) );
+		$label = $this->settings->get()->plural_label();
+		/* translators: %s: points label (plural), e.g. "points". The sentence is capitalized after the substitution. */
+		$input_label = HistoryPresenter::capitalize( sprintf( __( '%s to use', 'australcode-points-rewards' ), $label ) );
+		$propio      = is_string( $root['apply'] ?? null ) ? $root['apply'] : '';
 		/* translators: %s: points label (plural), e.g. "points". */
-		$apply = sprintf( __( 'Apply %s', 'australcode-points-rewards' ), $label );
+		$apply = '' !== $propio ? $propio : sprintf( __( 'Apply %s', 'australcode-points-rewards' ), $label );
 		if ( $applied > 0 ) {
+			// Con puntos ya aplicados el botón actualiza: `button_text` es el texto de aplicar.
 			$apply = __( 'Update', 'australcode-points-rewards' );
 		}
 		$type = $inline ? 'button' : 'submit';
@@ -708,34 +998,54 @@ final class CartPointsNotice {
 	}
 
 	/**
+	 * El `style` de la raíz de una superficie (el atributo `accent`), ya escapado, o ''.
+	 *
+	 * @param array<string,mixed> $root
+	 */
+	private static function style_attr( array $root ): string {
+		$style = is_string( $root['style'] ?? null ) ? $root['style'] : '';
+		return '' !== $style ? ' style="' . esc_attr( $style ) . '"' : '';
+	}
+
+	/**
 	 * Abre el contenedor de los campos: un <form> que postea a la misma página (PRG) o, adentro del
 	 * checkout, un <div> que sólo maneja el script.
+	 *
+	 * @param bool $stacked `layout="stacked"` de una superficie: campo y botón en columna.
 	 */
-	private function open_form( bool $inline ): void {
+	private function open_form( bool $inline, bool $stacked = false ): void {
+		$clase = 'acfk-row acrwd-redeem-form' . ( $stacked ? ' acrwd-l-stacked' : '' );
 		if ( $inline ) {
-			echo '<div class="acfk-row acrwd-redeem-form" data-acrwd-inline>';
+			echo '<div class="' . esc_attr( $clase ) . '" data-acrwd-inline>';
 			return;
 		}
-		echo '<form method="post" class="acfk-row acrwd-redeem-form">';
+		echo '<form method="post" class="' . esc_attr( $clase ) . '">';
 		wp_nonce_field( 'acrwd_apply_redemption' );
 		echo '<input type="hidden" name="acrwd_action" value="apply_redemption" />';
 	}
 
-	/** Los atributos del contenedor que lee el script del canje sin recarga (ya escapados). */
-	private function box_attrs( string $surface ): string {
+	/**
+	 * Los atributos del contenedor que lee el script del canje sin recarga (ya escapados).
+	 *
+	 * @param array<string,string> $atts Los de una superficie (surface_html()), que el AJAX devuelve.
+	 */
+	private function box_attrs( string $surface, array $atts = array() ): string {
 		$ajax  = class_exists( '\\WC_AJAX' ) ? \WC_AJAX::get_endpoint( self::AJAX_ACTION ) : '';
 		$error = wp_specialchars_decode( $this->rejection_message( '' ), ENT_QUOTES );
-		return 'data-acrwd-redeem="' . esc_attr( $surface ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'acrwd_apply_redemption' ) ) . '" data-ajax="' . esc_url( $ajax ) . '" data-error="' . esc_attr( $error ) . '"';
+		$extra = array() !== $atts ? ' data-atts="' . esc_attr( (string) wp_json_encode( $atts ) ) . '"' : '';
+		return 'data-acrwd-redeem="' . esc_attr( $surface ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'acrwd_apply_redemption' ) ) . '" data-ajax="' . esc_url( $ajax ) . '" data-error="' . esc_attr( $error ) . '"' . $extra;
 	}
 
 	/**
-	 * El acuse del canje adentro del control (lo anuncia un lector de pantalla).
+	 * El acuse VISIBLE del canje adentro del control. No lleva `role`: lo anuncia la región viva propia
+	 * de `redeem-inline.js`, que existe antes de que cambie su texto (una región que se inserta ya llena
+	 * no se anuncia, y ésta además la reemplaza el refresco de WooCommerce: defecto 2 de 1.6.0).
 	 *
 	 * @param array{type:string,text:string} $notice
 	 */
 	private function notice_html( array $notice ): string {
-		$tipo = 'error' === $notice['type'] ? ' acfk-msg--error' : '';
-		return '<p class="acfk-msg acrwd-redeem-notice' . esc_attr( $tipo ) . '" role="status">' . wp_kses_post( $notice['text'] ) . '</p>';
+		$error = 'error' === $notice['type'];
+		return '<p class="acfk-msg acrwd-redeem-notice ' . ( $error ? 'acfk-msg--error' : 'acfk-msg--success' ) . '" data-acrwd-type="' . ( $error ? 'error' : 'success' ) . '">' . wp_kses_post( $notice['text'] ) . '</p>';
 	}
 
 	/**
@@ -821,7 +1131,7 @@ final class CartPointsNotice {
 			$template,
 			array(
 				'{points}'       => esc_html( number_format_i18n( $points ) ),
-				'{points_label}' => esc_html( 1 === $points ? $settings->points_label_singular : $settings->points_label_plural ),
+				'{points_label}' => esc_html( 1 === $points ? $settings->singular_label() : $settings->plural_label() ),
 				'{discount}'     => wp_kses_post( wc_price( $amount ) ),
 			)
 		);
@@ -832,7 +1142,7 @@ final class CartPointsNotice {
 		return sprintf(
 			/* translators: %s: points label (plural). */
 			esc_html__( 'Your %s were removed from this order.', 'australcode-points-rewards' ),
-			esc_html( $this->settings->get()->points_label_plural )
+			esc_html( $this->settings->get()->plural_label() )
 		);
 	}
 
@@ -848,7 +1158,7 @@ final class CartPointsNotice {
 					/* translators: 1: minimum amount of points the store requires per redemption, 2: points label (plural). */
 					esc_html__( 'You need at least %1$s %2$s before you can redeem on this store.', 'australcode-points-rewards' ),
 					esc_html( number_format_i18n( $this->settings->get()->min_points_to_redeem ) ),
-					esc_html( $this->settings->get()->points_label_plural )
+					esc_html( $this->settings->get()->plural_label() )
 				);
 			case 'user_blocked':
 			case 'role_not_allowed':
@@ -861,13 +1171,13 @@ final class CartPointsNotice {
 				return sprintf(
 					/* translators: %s: points label (plural). */
 					esc_html__( 'That many %s is not worth a discount yet — try a larger amount.', 'australcode-points-rewards' ),
-					esc_html( $this->settings->get()->points_label_plural )
+					esc_html( $this->settings->get()->plural_label() )
 				);
 			default:
 				return sprintf(
 					/* translators: %s: points label (plural). */
 					esc_html__( 'We could not apply your %s to this order. Please try again.', 'australcode-points-rewards' ),
-					esc_html( $this->settings->get()->points_label_plural )
+					esc_html( $this->settings->get()->plural_label() )
 				);
 		}
 	}

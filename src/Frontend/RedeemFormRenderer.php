@@ -53,7 +53,8 @@ final class RedeemFormRenderer {
 	 * The redeem card, or '' when redemption is disabled, the cart is empty or nothing is
 	 * redeemable.
 	 *
-	 * @param array<string,mixed> $atts   `heading_level` (2–4) y `class`.
+	 * @param array<string,mixed> $atts   `heading_level` (2–4), `title`, `button_text`, `layout`
+	 *                                    (`row`/`stacked`) y los comunes de SurfaceRenderer.
 	 * @param bool                $nested Dentro de la pestaña Rewards: sin `acfk acrwd-scope`, hereda los
 	 *                                    tokens de la raíz de la pestaña (tienda/T-28).
 	 */
@@ -72,6 +73,23 @@ final class RedeemFormRenderer {
 			$base,
 			'redeem-form.php'
 		);
+	}
+
+	/**
+	 * `[acrwd_redeem]`, su bloque y su elemento de Bricks: el control que corresponde a la página
+	 * (1.6.0, fase 2b). En el checkout, el de «junto al pago» SIN `<form>` (el checkout ya es uno, y
+	 * Bricks v2 no dispara los hooks donde el plugin lo pone solo: lo pone el comerciante); en el
+	 * carrito, el del carrito; en el resto, la tarjeta de html(). Los tres escriben por la misma
+	 * sesión y el mismo handler (CartPointsNotice).
+	 *
+	 * @param array<string,mixed> $atts Los del shortcode.
+	 */
+	public function contextual_html( int $user_id, array $atts ): string {
+		$context = CartPointsNotice::redeem_context();
+		if ( '' !== $context && null !== $this->notice ) {
+			return $this->notice->surface_html( $context, $atts );
+		}
+		return $this->html( $user_id, $atts, false );
 	}
 
 	/**
@@ -97,7 +115,7 @@ final class RedeemFormRenderer {
 		// Lo APLICADO de verdad (recortado por el mismo quote del fee), no la sesión cruda.
 		$applied = $this->session->applied_points();
 		$raw     = $this->session->session_points();
-		$label   = $settings->points_label_plural;
+		$label   = $settings->plural_label();
 
 		if ( $applied > 0 && null !== $this->notice ) {
 			$message = $this->notice->applied_html( $applied );
@@ -127,18 +145,21 @@ final class RedeemFormRenderer {
 			$message = '';
 		}
 
-		$level = max( 2, min( 4, absint( $atts['heading_level'] ?? 2 ) ) );
+		$level  = max( 2, min( 4, absint( $atts['heading_level'] ?? 2 ) ) );
+		$title  = SurfaceRenderer::plain( $atts['title'] ?? '' );
+		$button = SurfaceRenderer::plain( $atts['button_text'] ?? '' );
 
-		/* translators: %s: points label (plural), capitalized, e.g. "Points". */
-		$input_label = sprintf( __( '%s to use', 'australcode-points-rewards' ), HistoryPresenter::capitalize( $label ) );
+		/* translators: %s: points label (plural), e.g. "points". The sentence is capitalized after the substitution. */
+		$input_label = HistoryPresenter::capitalize( sprintf( __( '%s to use', 'australcode-points-rewards' ), $label ) );
 		/* translators: %s: points label (plural), e.g. "points". */
-		$apply = sprintf( __( 'Apply %s', 'australcode-points-rewards' ), $label );
+		$apply = '' !== $button ? $button : sprintf( __( 'Apply %s', 'australcode-points-rewards' ), $label );
 		if ( $applied > 0 ) {
+			// Con puntos ya aplicados el botón actualiza: `button_text` es el texto de aplicar.
 			$apply = __( 'Update', 'australcode-points-rewards' );
 		}
 
 		return array(
-			'heading'      => __( 'Discount your current cart', 'australcode-points-rewards' ),
+			'heading'      => '' !== $title ? $title : __( 'Discount your current cart', 'australcode-points-rewards' ),
 			'heading_tag'  => 'h' . $level,
 			'message'      => $message,
 			'input_id'     => wp_unique_id( 'acrwd-redeem-points-' ),
@@ -148,6 +169,7 @@ final class RedeemFormRenderer {
 			'apply'        => $apply,
 			'remove'       => $raw > 0 ? __( 'Remove', 'australcode-points-rewards' ) : '',
 			'button_class' => self::button_class(),
+			'layout'       => 'stacked' === SurfaceRenderer::enum( $atts['layout'] ?? 'row', array( 'stacked' ) ) ? 'stacked' : 'row',
 		);
 	}
 

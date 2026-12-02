@@ -51,6 +51,10 @@ defined( 'ABSPATH' ) || exit;
 	$acds_slug = esc_attr( $acds_menu_slug );
 	$acds_url  = esc_url( $acds_glyph_url );
 	$acds_css  = "#adminmenu li.toplevel_page_{$acds_slug} .wp-menu-image::before{content:'';display:block;width:20px;height:20px;margin:7px auto 0;background-color:currentColor;-webkit-mask:url('{$acds_url}') center/20px no-repeat;mask:url('{$acds_url}') center/20px no-repeat;}";
+	// Kit 1.2.0: el nombre «Australcode X» parte en palabras, nunca con guion. admin-menu.css de
+	// core pone `hyphens:auto` en `.wp-menu-name`, y con el admin en español el sidebar mostraba
+	// «Australcode Pro-duct Reviews» y «Uni-form Images» (captura de Rey, 2026-12-02).
+	$acds_css .= "#adminmenu li.toplevel_page_{$acds_slug} .wp-menu-name{-webkit-hyphens:manual;hyphens:manual;word-break:normal;overflow-wrap:break-word;}";
 
 	// Deliver the icon CSS through the WordPress stylesheet pipeline — WP.org
 	// requires wp_enqueue / wp_add_inline_style, not a hand-printed <style> tag. A

@@ -27,6 +27,6 @@ final class Activator {
 		// `flush_rewrite_rules()` acá no servía (ciclo/C-14): el `init` del plugin todavía no corrió en
 		// el request de activación, así que escribía reglas SIN el endpoint y el init siguiente las
 		// volvía a escribir.
-		update_option( 'acrwd_flush_rewrite', '1', false );
+		update_option( 'acrwd_flush_rewrite', '1', true );
 	}
 }

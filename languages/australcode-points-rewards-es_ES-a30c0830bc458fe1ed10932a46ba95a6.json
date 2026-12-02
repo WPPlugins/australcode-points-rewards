@@ -10,14 +10,17 @@
                 "lang": "es_ES",
                 "plural-forms": "nplurals=2; plural=(n != 1);"
             },
-            "Settings": [
-                "Ajustes"
+            "Message": [
+                "Mensaje"
             ],
-            "Earn points message \u2014 shows the points a product earns here.": [
-                "Mensaje de puntos a ganar \u2014 muestra aqu\u00ed los puntos que otorga un producto."
+            "Placeholders: {points}, {points_label}, {value}. Empty = the store\u2019s wording.": [
+                "Marcadores: {points}, {points_label}, {value}. Vac\u00edo = el texto de la tienda."
             ],
             "Product ID (0 = current product)": [
                 "ID de producto (0 = producto actual)"
+            ],
+            "Earn points message \u2014 shows the points a product earns here.": [
+                "Mensaje de puntos a ganar \u2014 muestra aqu\u00ed los puntos que otorga un producto."
             ]
         }
     }

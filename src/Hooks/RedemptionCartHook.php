@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Australcode\Rewards\Hooks;
 
+use Australcode\Rewards\Domain\Redemption\RedemptionQuote;
 use Australcode\Rewards\Domain\Wallet\LedgerReason;
 use Australcode\Rewards\Infrastructure\Wallet\OrderLock;
+use Australcode\Rewards\Service\RedemptionBase;
 use Australcode\Rewards\Service\RedemptionCoupon;
 use Australcode\Rewards\Service\RedemptionService;
 use Australcode\Rewards\Service\RefundMeasure;
@@ -71,6 +73,16 @@ final class RedemptionCartHook {
 		?RefundMeasure $measure = null,
 	) {
 		$this->measure = $measure ?? new RefundMeasure( $redemption->settings_repository() );
+	}
+
+	/**
+	 * A quién se le devuelven (o se le vuelven a cobrar) los puntos del canje de un pedido: a
+	 * quien los gastó, según el ledger; el cliente actual del pedido sólo si no hay débito escrito
+	 * (wp-auditor/A-12, mitad del canje: el admin puede reasignar el pedido después del pago).
+	 */
+	private function redeemer( WC_Order $order ): int {
+		$who = $this->redemption->redeemer_for_order( $order->get_id() );
+		return $who > 0 ? $who : (int) $order->get_customer_id();
 	}
 
 	public function register(): void {
@@ -161,7 +173,7 @@ final class RedemptionCartHook {
 	 * `acrwd_text` es API pública desde 1.4.0 (catálogo del Help y readme).
 	 */
 	public function redemption_label(): string {
-		$label = $this->redemption->settings_repository()->get()->points_label_plural;
+		$label = $this->redemption->settings_repository()->get()->plural_label();
 		$label = '' !== trim( $label ) ? $label : __( 'points', 'australcode-points-rewards' );
 		/* translators: %s: the store's plural label for points, capitalised (e.g. "Points"). */
 		$texto = sprintf( __( '%s redemption', 'australcode-points-rewards' ), ucfirst( $label ) );
@@ -288,7 +300,7 @@ final class RedemptionCartHook {
 		// más de lo que el comprador vio, y nunca queda saldo negativo por carrera.
 		$limits = $this->redemption->order_limits( $order );
 		$quote  = $this->redemption->quote( $user_id, $points, $limits['base'], $limits['ceiling'] );
-		$debit  = $quote->valid ? $this->points_to_debit( $order, $quote->points ) : 0;
+		$debit  = $quote->valid ? $this->points_to_debit( $order, $quote ) : 0;
 		if ( $debit <= 0 || ! $this->redemption->redeem( $user_id, $debit, $order->get_id() ) ) {
 			$this->clear_session();
 			if ( RefundMeasure::redemption_paid( $order ) > 0.0 ) {
@@ -318,9 +330,19 @@ final class RedemptionCartHook {
 	 * descuento que WooCommerce DE VERDAD aplicó: si recortó el cupón (otro cupón se comió parte de
 	 * las líneas, un producto en oferta quedó afuera), se cobra sólo lo que llegó. Nunca más que el
 	 * quote. Sin cupón en el pedido, 0: no hubo descuento que cobrar.
+	 *
+	 * 🔴 wp-auditor/A-01 (1.6.0). Si el re-cotizado ya NO cubre el descuento que el pedido trae, 0: el
+	 * checkout se aborta. `quote()` recorta al saldo vigente, así que con 8.000 de saldo y dos sesiones
+	 * que aplican 5.000 cada una, el pedido B se quedaba con el fee de −5.000 y se le debitaban 3.000.
+	 * La tolerancia es una unidad mínima de la moneda: el cupón reparte el descuento por línea e IVA y
+	 * la suma puede pasarse un centavo de lo cotizado (por eso el `min()` de abajo).
 	 */
-	private function points_to_debit( WC_Order $order, int $quoted ): int {
+	private function points_to_debit( WC_Order $order, RedemptionQuote $quote ): int {
 		$settings = $this->redemption->settings_repository()->get();
+		$quoted   = $quote->points;
+		if ( $quote->amount + 10 ** -RedemptionBase::store_decimals() < RefundMeasure::redemption_paid( $order ) ) {
+			return 0;
+		}
 		if ( ! $settings->redeems_as_coupon() ) {
 			return $quoted;
 		}
@@ -489,7 +511,7 @@ final class RedemptionCartHook {
 		if ( ! $order->needs_payment() ) {
 			return;
 		}
-		$user_id = $order->get_customer_id();
+		$user_id = $this->redeemer( $order );
 		$points  = (int) $order->get_meta( self::ORDER_META );
 		if ( $user_id <= 0 || $points <= 0 || '' !== (string) $order->get_meta( self::REVERT_META ) ) {
 			return;
@@ -525,7 +547,7 @@ final class RedemptionCartHook {
 			return;
 		}
 
-		$user_id = $order->get_customer_id();
+		$user_id = $this->redeemer( $order );
 		if ( $user_id <= 0 ) {
 			return;
 		}
@@ -567,7 +589,7 @@ final class RedemptionCartHook {
 		if ( '' === (string) $order->get_meta( self::REVERT_META ) ) {
 			return; // nunca se revirtió: no hay nada que volver a cobrar.
 		}
-		$user_id = $order->get_customer_id();
+		$user_id = $this->redeemer( $order );
 		if ( $user_id <= 0 ) {
 			return;
 		}
@@ -620,7 +642,7 @@ final class RedemptionCartHook {
 	}
 
 	private function reconcile_partial_refund( WC_Order $order, bool $may_unreturn = false ): void {
-		$user_id = $order->get_customer_id();
+		$user_id = $this->redeemer( $order );
 		if ( $user_id <= 0 ) {
 			return;
 		}

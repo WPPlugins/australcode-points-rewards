@@ -17,6 +17,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings {
 
+	/** Los defaults de las etiquetas, en inglés: se guardan así y se traducen al leerlos. */
+	public const DEFAULT_LABEL_SINGULAR = 'point';
+	public const DEFAULT_LABEL_PLURAL   = 'points';
+
 	/** Esquemas de color del storefront (D6). */
 	public const SCHEMES = array( 'auto', 'light', 'dark' );
 
@@ -229,6 +233,39 @@ final class Settings {
 	/** Si el canje y los demás cupones se excluyen. */
 	public function redemption_excludes_coupons(): bool {
 		return 'exclusive' === $this->redemption_coupon_policy;
+	}
+
+	/**
+	 * La etiqueta singular que ve el cliente. Mientras el comerciante no la cambie, el valor
+	 * guardado es el default en inglés (`point`), y una tienda en español mostraba «Gana 100
+	 * points» y «Aplicar points». El default se traduce al leerlo; lo que el comerciante escribió
+	 * se respeta tal cual.
+	 */
+	public function singular_label(): string {
+		return self::localized_label( $this->points_label_singular, self::DEFAULT_LABEL_SINGULAR );
+	}
+
+	/** La etiqueta plural que ve el cliente: {@see self::singular_label()}. */
+	public function plural_label(): string {
+		return self::localized_label( $this->points_label_plural, self::DEFAULT_LABEL_PLURAL );
+	}
+
+	/**
+	 * Traduce sólo el default intacto, y sólo desde `init`: antes, WordPress avisa que la
+	 * traducción se cargó demasiado temprano (6.7+) y devolvería el inglés de todos modos.
+	 */
+	private static function localized_label( string $value, string $default_label ): string {
+		if ( $value !== $default_label || ! function_exists( '__' ) || ! function_exists( 'did_action' ) ) {
+			return $value;
+		}
+		if ( ! did_action( 'init' ) && ! doing_action( 'init' ) ) {
+			return $value;
+		}
+		// Literales para que el extractor de cadenas las vea: son las del .pot.
+		$translated = self::DEFAULT_LABEL_SINGULAR === $default_label
+			? __( 'point', 'australcode-points-rewards' )
+			: __( 'points', 'australcode-points-rewards' );
+		return '' !== $translated ? $translated : $value;
 	}
 
 	/**

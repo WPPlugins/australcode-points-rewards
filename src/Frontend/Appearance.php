@@ -76,15 +76,7 @@ final class Appearance {
 
 		$accent = self::accent( $settings, $theme_accent );
 		if ( null !== $accent ) {
-			$vars['--acrwd-accent']    = $accent;
-			$vars['--acrwd-on-accent'] = self::on_color( $accent );
-			// La barra de progreso NO lleva texto encima, pero su relleno tiene que contrastar 3:1
-			// con su pista (casi blanca en un tema claro). Un acento claro no llega: la barra usa
-			// entonces el color de texto derivado, que por construcción contrasta con el acento y
-			// con la pista clara.
-			if ( self::contrast( $accent, '#ffffff' ) < 3.0 ) {
-				$vars['--acrwd-meter'] = self::on_color( $accent );
-			}
+			$vars = self::accent_vars( $accent );
 		}
 
 		$gap = self::GAP[ $settings->appearance_density ] ?? null;
@@ -165,6 +157,53 @@ final class Appearance {
 		return null;
 	}
 
+	/**
+	 * Las variables de un acento: el relleno, el texto DERIVADO por contraste (regla 2) y, si el
+	 * relleno es tan claro que no llega a 3:1 contra una pista clara, el de la barra de progreso.
+	 * Vacío si el valor no es un hex. Lo usan el panel (inline_css()) y el atributo `accent` de cada
+	 * superficie (SurfaceRenderer): un solo cálculo para las dos vías.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function accent_vars( string $value ): array {
+		$accent = self::hex( $value );
+		if ( null === $accent ) {
+			return array();
+		}
+		$vars = array(
+			'--acrwd-accent'    => $accent,
+			'--acrwd-on-accent' => self::on_color( $accent ),
+		);
+		// La barra de progreso NO lleva texto encima, pero su relleno tiene que contrastar 3:1
+		// con su pista (casi blanca en un tema claro). Un acento claro no llega: la barra usa
+		// entonces el color de texto derivado, que por construcción contrasta con el acento y
+		// con la pista clara.
+		if ( self::contrast( $accent, '#ffffff' ) < 3.0 ) {
+			$vars['--acrwd-meter'] = self::on_color( $accent );
+		}
+		return $vars;
+	}
+
+	/**
+	 * Las declaraciones `nombre:valor;` de unas variables, re-validadas al emitir (regla 1): un
+	 * nombre que no sea `--acrwd-…` o un valor que no sea hex o px no sale.
+	 *
+	 * @param array<string,string> $vars
+	 */
+	public static function declarations( array $vars ): string {
+		$decl = '';
+		foreach ( $vars as $name => $value ) {
+			if ( 1 !== preg_match( '/^--acrwd-_?[a-z][a-z0-9-]*$/', $name ) ) {
+				continue;
+			}
+			if ( 1 !== preg_match( '/^(#[0-9a-f]{6}|\d{1,2}px)$/', $value ) ) {
+				continue;
+			}
+			$decl .= $name . ':' . $value . ';';
+		}
+		return $decl;
+	}
+
 	/** El color de texto que más contrasta sobre $fill: casi-negro o blanco. */
 	public static function on_color( string $fill ): string {
 		return self::contrast( $fill, self::INK_LIGHT ) >= self::contrast( $fill, self::INK_DARK ) ? self::INK_LIGHT : self::INK_DARK;
@@ -209,16 +248,7 @@ final class Appearance {
 	 * @param array<string,string> $vars
 	 */
 	private static function rule( array $vars ): string {
-		$decl = '';
-		foreach ( $vars as $name => $value ) {
-			if ( 1 !== preg_match( '/^--acrwd-_?[a-z][a-z0-9-]*$/', $name ) ) {
-				continue;
-			}
-			if ( 1 !== preg_match( '/^(#[0-9a-f]{6}|\d{1,2}px)$/', $value ) ) {
-				continue;
-			}
-			$decl .= $name . ':' . $value . ';';
-		}
+		$decl = self::declarations( $vars );
 		return '' === $decl ? '' : '.acrwd-scope{' . $decl . '}';
 	}
 }

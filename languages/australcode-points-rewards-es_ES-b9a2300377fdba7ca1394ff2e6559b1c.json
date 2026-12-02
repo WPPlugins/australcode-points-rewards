@@ -10,14 +10,32 @@
                 "lang": "es_ES",
                 "plural-forms": "nplurals=2; plural=(n != 1);"
             },
-            "Settings": [
-                "Ajustes"
+            "Rows to show": [
+                "Filas a mostrar"
+            ],
+            "Title": [
+                "T\u00edtulo"
+            ],
+            "Empty = no title.": [
+                "Vac\u00edo = sin t\u00edtulo."
+            ],
+            "Text when there is no activity yet": [
+                "Texto cuando todav\u00eda no hay movimientos"
+            ],
+            "Empty = how points are earned.": [
+                "Vac\u00edo = c\u00f3mo se ganan puntos."
+            ],
+            "Layout": [
+                "Disposici\u00f3n"
+            ],
+            "Table": [
+                "Tabla"
+            ],
+            "List": [
+                "Lista"
             ],
             "Points history \u2014 shows the logged-in customer\u2019s recent activity here.": [
                 "Historial de puntos \u2014 muestra aqu\u00ed la actividad reciente del cliente con sesi\u00f3n iniciada."
-            ],
-            "Rows to show": [
-                "Filas a mostrar"
             ]
         }
     }

@@ -42,7 +42,8 @@ final class OptionsSettingsRepository implements SettingsRepository {
 	}
 
 	public function save( Settings $settings ): void {
-		update_option( self::OPTION_NAME, $settings->to_array(), false );
+		// Autoloadeada: se lee en cada request (los hooks de la tienda la consultan al registrarse).
+		update_option( self::OPTION_NAME, $settings->to_array(), true );
 		$this->cached = $settings;
 	}
 }

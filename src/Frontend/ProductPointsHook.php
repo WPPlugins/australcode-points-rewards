@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Australcode\Rewards\Frontend;
 
+use Australcode\Rewards\Domain\Settings\Settings;
 use Australcode\Rewards\Domain\Settings\SettingsRepository;
 use Australcode\Rewards\Service\EarningCalculator;
 use Australcode\Rewards\Service\RedemptionService;
+use Australcode\Rewards\Service\WalletService;
 use WC_Product;
 
 defined( 'ABSPATH' ) || exit;
@@ -42,6 +44,7 @@ final class ProductPointsHook {
 		private readonly SettingsRepository $settings,
 		private readonly ?RedemptionService $redemption = null,
 		private readonly SurfaceRenderer $surface = new SurfaceRenderer(),
+		private readonly ?WalletService $wallet = null,
 	) {
 	}
 
@@ -106,13 +109,13 @@ final class ProductPointsHook {
 	/**
 	 * La superficie `earn-message` para un producto (la ficha y el shortcode la comparten).
 	 *
-	 * @param array<string,mixed> $atts Atributos ya resueltos (`class`).
+	 * @param array<string,mixed> $atts Atributos ya resueltos (`text` y los comunes de SurfaceRenderer).
 	 */
 	public function render( WC_Product $product, array $atts ): string {
 		return $this->surface->render(
 			'earn-message',
 			$atts + array( 'product_id' => $product->get_id() ),
-			fn (): ?array => $this->message_data( $product ),
+			fn ( array $a ): ?array => $this->message_data( $product, is_string( $a['text'] ?? null ) ? $a['text'] : '' ),
 			array( 'acfk', 'acrwd-scope', 'acfk-msg', 'acrwd-points-message' ),
 			'earn-message.php'
 		);
@@ -120,17 +123,27 @@ final class ProductPointsHook {
 
 	/**
 	 * Los datos de la frase, o null cuando no corresponde prometer nada (earning apagado, producto
-	 * que no gana —p. ej. en oferta con «sin puntos sobre ofertas»—).
+	 * que no gana —p. ej. en oferta con «sin puntos sobre ofertas»—, cliente bloqueado o rol que no gana).
 	 *
+	 * @param string $text El atributo `text` (1.6.0): la frase de ESTA instancia para el cliente con
+	 *                     cuenta, con `{points}`, `{points_label}` y `{value}` (el monto pelado, sin
+	 *                     «(worth …)»: el conector lo escribe quien escribe la frase). '' = el wording
+	 *                     de siempre (`earn_product` / `msg_product`). El invitado sigue viendo
+	 *                     `earn_guest`: no gana (D1) y no se le promete.
 	 * @return array{message:string,value_html:string,points:int,parts:string}|null
 	 */
-	public function message_data( WC_Product $product ): ?array {
+	public function message_data( WC_Product $product, string $text = '' ): ?array {
 		$settings = $this->settings->get();
 		if ( ! $settings->earning_enabled ) {
 			return null;
 		}
 
 		$user_id = get_current_user_id();
+		// A-07 (1.6.0): bloqueado o con un rol que no gana, recibe 0 al pagar: ninguna promesa. Al
+		// invitado se le sigue invitando a crear cuenta.
+		if ( $user_id > 0 && null !== $this->wallet && ( $this->wallet->is_blocked( $user_id ) || ! $this->wallet->role_can_earn( $user_id ) ) ) {
+			return null;
+		}
 		// La regla del pedido (W1) más los multiplicadores que se pueden estimar sin un pedido: el
 		// tier del cliente y la campaña vigente (listeners Pro de `acrwd_estimate_multiplier`).
 		$points = CartPointsNotice::estimate_multiplier( $this->calculator->points_for_product( $product, $user_id ), $user_id );
@@ -138,7 +151,22 @@ final class ProductPointsHook {
 			return null;
 		}
 
-		$label = 1 === $points ? $settings->points_label_singular : $settings->points_label_plural;
+		$label = 1 === $points ? $settings->singular_label() : $settings->plural_label();
+		if ( $user_id > 0 && '' !== trim( $text ) ) {
+			return array(
+				'message'    => SurfaceRenderer::message(
+					$text,
+					array(
+						'{points}'       => esc_html( number_format_i18n( $points ) ),
+						'{points_label}' => esc_html( $label ),
+						'{value}'        => $this->money_html( $points ),
+					)
+				),
+				'value_html' => $this->value_html( $points ),
+				'points'     => $points,
+				'parts'      => CartPointsNotice::multipliers_text( $user_id, array( $product->get_id() ) ),
+			);
+		}
 		if ( $user_id > 0 ) {
 			// La plantilla del comerciante (`msg_product`) la aplica TextRegistry por esta clave.
 			/* translators: keep the {points} and {points_label} placeholders. */
@@ -193,19 +221,35 @@ final class ProductPointsHook {
 	 * sólo si el canje está encendido y la tienda quiere mostrar el valor (ui/U-12).
 	 */
 	public function value_html( int $points ): string {
-		$settings = $this->settings->get();
-		if ( null === $this->redemption || ! $settings->redemption_enabled || ! $settings->show_points_value || $points <= 0 ) {
-			return '';
-		}
-		$amount = $this->redemption->points_to_amount( $points );
-		if ( $amount <= 0 ) {
+		$money = $this->money_html( $points );
+		if ( '' === $money ) {
 			return '';
 		}
 		// U-24 (W6): el conector no se corta del monto («(worth / $1,417)» medido en Bricks a 375): los
 		// espacios del texto traducido pasan a no separables. El monto se inserta después, intacto.
 		/* translators: %s: money value of the points, already formatted (e.g. $9.00). */
 		$conector = str_replace( ' ', "\u{00A0}", esc_html__( '(worth %s)', 'australcode-points-rewards' ) );
-		return sprintf( $conector, wp_kses_post( wc_price( $amount ) ) );
+		return sprintf( $conector, wp_kses_post( $money ) );
+	}
+
+	/**
+	 * El monto pelado (`wc_price()`) de esos puntos, con las mismas condiciones que value_html():
+	 * canje encendido y la tienda mostrando el valor. Es el `{value}` del atributo `text`.
+	 */
+	public function money_html( int $points ): string {
+		return self::money( $this->settings->get(), $this->redemption, $points );
+	}
+
+	/**
+	 * Lo mismo para quien no tiene un ProductPointsHook a mano (la línea «ganarás X», los puntos del
+	 * pedido): una sola regla de cuándo se muestra lo que valen unos puntos.
+	 */
+	public static function money( Settings $settings, ?RedemptionService $redemption, int $points ): string {
+		if ( null === $redemption || ! $settings->redemption_enabled || ! $settings->show_points_value || $points <= 0 ) {
+			return '';
+		}
+		$amount = $redemption->points_to_amount( $points );
+		return $amount > 0 ? (string) wc_price( $amount ) : '';
 	}
 
 	/**
@@ -243,8 +287,8 @@ final class ProductPointsHook {
 		wp_enqueue_script( self::VARIATION_HANDLE );
 		wp_add_inline_script(
 			self::VARIATION_HANDLE,
-			'jQuery(function($){var $m=$(".acrwd-points-message").first(),o=$m.html();'
-			. '$("form.variations_form").on("found_variation",function(e,v){if(v&&typeof v.acrwd_points_html==="string"&&v.acrwd_points_html){$m.html(v.acrwd_points_html).attr("data-acrwd-points",v.acrwd_points).show();}else if(v){$m.hide();}})'
+			'jQuery(function($){var $m=$(".acrwd-points-message").first(),o=$m.html(),i=$m.children(".acrwd-icon").prop("outerHTML")||"";'
+			. '$("form.variations_form").on("found_variation",function(e,v){if(v&&typeof v.acrwd_points_html==="string"&&v.acrwd_points_html){$m.html(i+v.acrwd_points_html).attr("data-acrwd-points",v.acrwd_points).show();}else if(v){$m.hide();}})'
 			. '.on("reset_data",function(){$m.html(o).show();});});'
 		);
 	}

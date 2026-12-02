@@ -58,7 +58,7 @@ final class HistoryPresenter {
 		return array(
 			'date'     => __( 'Date', 'australcode-points-rewards' ),
 			'activity' => __( 'Activity', 'australcode-points-rewards' ),
-			'points'   => self::capitalize( $this->settings->get()->points_label_plural ),
+			'points'   => self::capitalize( $this->settings->get()->plural_label() ),
 		);
 	}
 
@@ -69,7 +69,7 @@ final class HistoryPresenter {
 	 */
 	public function empty_state(): array {
 		/* translators: %s: points label (plural), e.g. "points". */
-		$title = sprintf( __( 'No %s yet', 'australcode-points-rewards' ), $this->settings->get()->points_label_plural );
+		$title = sprintf( __( 'No %s yet', 'australcode-points-rewards' ), $this->settings->get()->plural_label() );
 		return array(
 			'title'   => $title,
 			'text'    => $this->earning_sentence(),
@@ -87,11 +87,11 @@ final class HistoryPresenter {
 		$settings = $this->settings->get();
 		$ratio    = $settings->earning_ratio();
 		$points   = (float) $ratio['points'];
-		$label    = 1.0 === $points ? $settings->points_label_singular : $settings->points_label_plural;
+		$label    = 1.0 === $points ? $settings->singular_label() : $settings->plural_label();
 
 		if ( ! $settings->earning_enabled || $points <= 0.0 ) {
 			/* translators: %s: points label (plural). */
-			return sprintf( __( '%s from your orders will show up here.', 'australcode-points-rewards' ), self::capitalize( $settings->points_label_plural ) );
+			return self::capitalize( sprintf( __( '%s from your orders will show up here.', 'australcode-points-rewards' ), $settings->plural_label() ) );
 		}
 
 		$per = html_entity_decode( wp_strip_all_tags( wc_price( (float) $ratio['per'] ) ), ENT_QUOTES, 'UTF-8' );

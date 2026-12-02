@@ -12,8 +12,9 @@ namespace Australcode\Rewards\Domain\Wallet;
  * `acrwd_points_credited` (tiers, integraciones). Para 59.000 movimientos de los últimos años eso es
  * fechar mal la historia, disparar 59.000 avisos y una consulta de consumo por fila. Esta puerta es
  * sólo para el importador: escribe las filas tal como las planificó la reproducción del ledger
- * (`LotReplay`), y quien la usa recalcula después el saldo DESDE el ledger (`BalanceRecalculator`),
- * así que el saldo nunca queda sin respaldo — el daño que D-07 midió en el import viejo.
+ * (`LotReplay`), y quien la usa mueve después el saldo por el delta de esas mismas filas, atómico (no
+ * un absoluto recalculado, que pisaba un débito concurrente: wp-auditor/A-08), así que el saldo nunca
+ * queda sin respaldo — el daño que D-07 midió en el import viejo.
  */
 interface LedgerImport {
 

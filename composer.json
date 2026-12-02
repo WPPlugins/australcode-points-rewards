@@ -45,7 +45,8 @@
         }
     },
     "scripts": {
-        "test": "phpunit --testsuite unit",
+        "test": "phpunit --testsuite unit --exclude-group s",
+        "test:s": "phpunit --testsuite unit --group s",
         "test:integration": "phpunit --testsuite integration",
         "test:all": "phpunit",
         "lint": "phpcs",

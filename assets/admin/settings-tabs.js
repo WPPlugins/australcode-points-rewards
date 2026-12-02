@@ -69,4 +69,32 @@
 	} );
 	var requested = window.location.hash.replace( '#acrwd-tab-', '' );
 	activate( ids.indexOf( requested ) !== -1 ? requested : ids[ 0 ] );
+
+	// Un campo inválido dentro de una pestaña oculta o de «Más opciones» plegado bloqueaba el
+	// guardado sin mostrar dónde: el navegador no puede señalar un campo invisible. Antes de que
+	// lo marque, se abre su pestaña y su `<details>`.
+	container.addEventListener( 'invalid', function ( event ) {
+		var field = event.target;
+		var panel = field.closest ? field.closest( '.acrwd-tab-panel' ) : null;
+		if ( panel ) {
+			activate( panel.getAttribute( 'data-acrwd-panel' ), false );
+		}
+		var more = field.closest ? field.closest( 'details' ) : null;
+		if ( more ) {
+			more.open = true;
+		}
+	}, true );
+
+	// Filas que dependen de un interruptor («Posición del widget» sin widget): se pliegan con él.
+	container.querySelectorAll( '[data-acrwd-depends]' ).forEach( function ( group ) {
+		var toggle = container.querySelector( 'input[type="checkbox"][name="' + group.getAttribute( 'data-acrwd-depends' ) + '"]' );
+		if ( ! toggle ) {
+			return;
+		}
+		var sync = function () {
+			group.hidden = ! toggle.checked;
+		};
+		toggle.addEventListener( 'change', sync );
+		sync();
+	} );
 }() );
